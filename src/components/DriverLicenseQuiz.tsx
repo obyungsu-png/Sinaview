@@ -1279,16 +1279,18 @@ function QuestionCard({
         </h2>
         {headerRight}
       </div>
-      {bi && lv > 0 && (
+      {bi && lv > 0 && !fullScoreKorean && (
         <div className={`flex flex-wrap items-center gap-1.5 ${compact ? '-mt-1 mb-3' : 'mb-4'}`}>
-          <button
-            type="button"
-            onClick={() => speakZh(bi.zhQ + (q.t === 's' ? '。' + bi.zhO.map((o, i) => `${LETTERS[i]}，${o}`).join('。') : ''))}
-            aria-label="중국어로 읽어 주기"
-            className="w-7 h-7 rounded-full bg-[#eef7fe] text-[#2a8bc9] text-xs flex items-center justify-center hover:bg-[#d9edfb]"
-          >
-            <i className="fa-solid fa-volume-high"></i>
-          </button>
+          {!fullScoreKorean && (
+            <button
+              type="button"
+              onClick={() => speakZh(bi.zhQ + (q.t === 's' ? '。' + bi.zhO.map((o, i) => `${LETTERS[i]}，${o}`).join('。') : ''))}
+              aria-label="중국어로 읽어 주기"
+              className="w-7 h-7 rounded-full bg-[#eef7fe] text-[#2a8bc9] text-xs flex items-center justify-center hover:bg-[#d9edfb]"
+            >
+              <i className="fa-solid fa-volume-high"></i>
+            </button>
+          )}
           {words.map(([zh, pinyin, meaning]) => {
             // 1단계·2단계(중국어)는 눌러야 병음·뜻 표시, 복습용(lv=2)만 항상 표시
             const open = lv === 2 || openWords.includes(zh);
@@ -1447,9 +1449,11 @@ function ExplanationBox({
           <div className="flex items-center gap-1.5 mb-1 text-xs font-bold text-[#b9560e]">
             <span aria-hidden>⚡</span>
             {fullScoreKorean ? '암기 요령' : <>速记口诀 <span className="font-normal text-gray-500">암기 요령</span></>}
-            <button type="button" onClick={() => speakZh(q.kj![0].replace(/[【】]/g, ''))} aria-label="암기 요령 읽어 주기" className="ml-auto w-7 h-7 rounded-full text-[#2a8bc9] hover:bg-[#eef7fe]">
-              <i className="fa-solid fa-volume-high text-xs"></i>
-            </button>
+            {!fullScoreKorean && (
+              <button type="button" onClick={() => speakZh(q.kj![0].replace(/[【】]/g, ''))} aria-label="암기 요령 읽어 주기" className="ml-auto w-7 h-7 rounded-full text-[#2a8bc9] hover:bg-[#eef7fe]">
+                <i className="fa-solid fa-volume-high text-xs"></i>
+              </button>
+            )}
           </div>
           <p lang="zh-CN" className="text-[17px] font-medium text-gray-900 leading-snug">
             {fullScoreKorean ? (

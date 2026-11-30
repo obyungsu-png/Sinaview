@@ -11,7 +11,7 @@ import {
   WrongNotesPage,
   readSequentialStats,
 } from '../components/DriverLicenseQuiz';
-import { RETENTION_DAYS, startDriverLicenseSync, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
+import { useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 import { EXAM_GUIDE } from '../data/driverLicenseGuide';
 import { FullScorePage, preloadFullScore } from '../components/DriverLicenseFullScore';
 import { XuefaPage, preloadXuefa } from '../components/DriverLicenseXuefa';
@@ -21,36 +21,12 @@ interface DriverLicensePageProps {
   onLoginClick?: () => void;
 }
 
-// 학습 기록 저장 안내: 회원은 휴대폰·PC 어디서든 이어서, 비회원은 이 기기에만
-function RecordSyncNotice({ onLoginClick }: { onLoginClick?: () => void }) {
-  const { loggedIn, status } = useDriverLicenseRecords();
-  if (!loggedIn) {
-    return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 px-4 py-3 rounded-lg bg-[#fff8e6] border border-[#f5d58a] text-sm text-gray-700">
-        <i className="fa-solid fa-mobile-screen-button text-[#e0a100]"></i>
-        <span className="flex-1 min-w-[200px]">
-          지금은 이 기기에만 저장돼요. <strong>로그인하면 휴대폰·PC 어디서 풀어도</strong> 틀린 문제·진도·모의고사 점수가 이어집니다
-          (최근 {RETENTION_DAYS / 7}주 기록 보관).
-        </span>
-        {onLoginClick && (
-          <button onClick={onLoginClick} className="px-4 py-1.5 rounded text-white bg-[#37a7f0] hover:bg-[#2a8bc9] shrink-0">
-            로그인
-          </button>
-        )}
-      </div>
-    );
-  }
-  const statusText =
-    status === 'syncing' ? '기록을 맞추는 중…' : status === 'error' ? '서버에 연결하지 못해 이 기기에 먼저 저장 중 (연결되면 자동 저장)' : '저장됨';
+function RecordSyncNotice() {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-6 px-4 py-3 rounded-lg bg-[#eef7fe] border border-[#bfe2fa] text-sm text-gray-700">
-      <i className="fa-solid fa-cloud text-[#37a7f0]"></i>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 px-4 py-3 rounded-lg bg-[#fff8e6] border border-[#f5d58a] text-sm text-gray-700">
+      <i className="fa-solid fa-mobile-screen-button text-[#e0a100]"></i>
       <span className="flex-1 min-w-[200px]">
-        회원 기록 저장 중 · 휴대폰·PC 어디서 풀어도 이어집니다 (최근 {RETENTION_DAYS / 7}주 기록 보관)
-      </span>
-      <span className={`text-xs ${status === 'error' ? 'text-[#e74c3c]' : 'text-gray-500'}`}>
-        {status === 'syncing' && <i className="fa-solid fa-rotate fa-spin mr-1"></i>}
-        {statusText}
+        틀린 문제·진도·모의고사 점수·즐겨찾기는 <strong>이 기기에만 저장돼요.</strong> Supabase 서버에는 저장하지 않습니다.
       </span>
     </div>
   );
@@ -252,15 +228,12 @@ const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
-export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePageProps) {
+export function DriverLicensePage({ onBack }: DriverLicensePageProps) {
   const [selectedCity, setSelectedCity] = useState('대련');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [currentView, setCurrentView] = useState<'home' | 'practice' | 'lecture' | 'faq' | 'favorites' | 'sequential' | 'chapter' | 'fast' | 'mock' | 'wrong' | 'app123' | 'fullscore' | 'xuefa'>('home');
   const [introOpen, setIntroOpen] = useState(false);
   useDriverLicenseRecords();
-  useEffect(() => {
-    startDriverLicenseSync();
-  }, []);
   // 만점 교육·학법 감점 문제 데이터를 화면이 뜬 뒤 쉬는 틈에 미리 받아 둠 (탭을 누르면 바로 뜨게)
   useEffect(() => {
     const idle = (cb: () => void) =>
@@ -913,7 +886,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
               {/* 통계 섹션 */}
               <div className="mt-10">
                 <h3 className="text-xl mb-5 pb-3 border-b border-gray-200">운전면허 필기시험 연습 및 시험 통계</h3>
-                <RecordSyncNotice onLoginClick={onLoginClick} />
+                <RecordSyncNotice />
                 
                 <div className="flex items-center justify-between flex-wrap gap-8">
                   {/* 차트 영역 */}

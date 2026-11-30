@@ -1,7 +1,7 @@
 // 만점 교육 (满分学习考试): 1년(벌점 주기)에 벌점 12점이 되면 받는 교육·시험
-// - 형식은 과목1과 같지만(100문제·45분·90점) 시험은 중국어로만 보고, 법규·처벌·사고·안전 문명·응급처치 비중이 큼
+// - 형식은 과목1과 같지만(100문제·45분·90점) 시험은 중국어로만 볼 수 있고 일부 지역은 한국어 가능, 법규·처벌·사고·안전 문명·응급처치 비중이 큼
 // - 틀은 필기시험과 같음: 주제별 연습 · 모의고사(회차별) · ⚡속성 과정(핵심 정리 카드 → 전체 문제 → 시험 전날 100문제)
-// - 문제·카드는 중국어 원문 + 보기 단계(1단계 한국어·한자는 흐리게 / 2단계 중국어만), 문제마다 速记口诀·핵심 요약·단어 공부
+// - 문제·카드는 중국어 원문 + 보기 단계(1단계 한국어 / 2단계 중국어만), 1단계 문제 해설은 한자를 흐리게 하고 카드는 한자를 그대로 표시
 // - 데이터: data/driverLicenseManjeom.json (만점 문제은행 정리본, scratchpad 빌드 스크립트로 생성)
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -33,7 +33,6 @@ import {
   type Progress,
 } from './DriverLicenseQuiz';
 import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
-import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
 import { getMockResults, getProgress, getWrongMap, recordAnswers, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
@@ -304,7 +303,7 @@ const COMPARE: [string, string, string][] = [
   ['시험 시간', '45분', '45분'],
   ['합격 기준', '90점', '90점'],
   ['문제 유형', '판단형 + 단일 선택형', '판단형 + 단일 선택형 (C1은 다중 선택 없음)'],
-  ['시험 언어', '중국어 (지역에 따라 외국어 선택 가능)', '중국어만'],
+  ['시험 언어', '중국어 (지역에 따라 외국어 선택 가능)', '중국어로만 (일부지역 한국어 가능)'],
   ['응시 조건', '학습 기록만 등록하면 예약 가능', '7일 만점 교육을 먼저 끝내야 예약 가능 (현장 2일 이상 + 온라인 포함 5일 이상, 나머지는 자율 학습)'],
   ['출제 내용', '기본 이론, 차량 상식, 표지·노면 표시 위주', '기본 법규 + 실제 사고 사례 경고 + 안전·문명 상식 + 응급처치 + 새 규정'],
 ];
@@ -312,7 +311,7 @@ const COMPARE: [string, string, string][] = [
 const STEPS: { title: string; desc: string }[] = [
   { title: '벌점 12점', desc: '면허증 압수, "만점 교육 통지서" 받음 (30일 안에 안 받으면 면허 사용 정지)' },
   { title: '7일 교육', desc: '交管12123 앱 "满分学习考试"에서 신청. 현장 2일 이상, 현장+온라인 5일 이상 (하루 3시간 = 1일)' },
-  { title: '시험 예약·응시', desc: '100문제 45분, 90점 이상 합격. 중국어로만 출제' },
+  { title: '시험 예약·응시', desc: '100문제 45분, 90점 이상 합격. 중국어로만 출제 (일부지역 한국어 가능)' },
   { title: '불합격하면', desc: '10일 뒤에 다시 예약' },
   { title: '면허 반환', desc: '합격 + 벌금 납부를 마치면 벌점이 지워지고 면허증을 돌려받음' },
 ];
@@ -337,11 +336,11 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
           만점 교육 시험 <span className="text-gray-500 text-base sm:text-xl">(满分学习考试 · 소형차 C1)</span>
         </h2>
         <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-3 sm:mb-4">
-          {['100문제', '45분', '90점 이상 합격', '중국어로만 출제'].map((fact) => (
+          {['100문제', '45분', '90점 이상 합격', '중국어로만 출제 (일부지역 한국어 가능)'].map((fact) => (
             <span
               key={fact}
               className={`px-2.5 py-1 rounded-full border text-xs sm:text-sm ${
-                fact === '중국어로만 출제' ? 'bg-[#fdf0ef] border-[#f1b7b1] text-[#c0392b] font-medium' : 'bg-white border-gray-200 text-gray-700'
+                fact.startsWith('중국어로만') ? 'bg-[#fdf0ef] border-[#f1b7b1] text-[#c0392b] font-medium' : 'bg-white border-gray-200 text-gray-700'
               }`}
             >
               {fact}
@@ -350,7 +349,7 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
         </div>
         <p className="text-sm sm:text-[15px] text-gray-700 leading-relaxed">
           1년(벌점 주기) 안에 벌점이 12점이 되면 면허증을 압수당하고, 7일 동안 만점 교육을 받은 뒤 이 시험에 합격해야 면허증을 돌려받습니다. 외국인도 이 시험은{' '}
-          <b>중국어로만</b> 볼 수 있어서, 여기 있는 만점 문제은행 {qCount}문제는 모두 중국어 원문으로 나옵니다. <b>보기 단계</b>(1단계 한국어 → 2단계
+          <b>중국어로만 출제되며, 일부지역에서는 한국어 응시가 가능합니다.</b> 여기 있는 만점 문제은행 {qCount}문제는 모두 중국어 원문으로 나옵니다. <b>보기 단계</b>(1단계 한국어 → 2단계
           중국어)로 한국어 도움을 줄여 가며 익히세요. 모의고사는 실제 시험처럼 중국어로만 나옵니다.
         </p>
       </div>
@@ -519,7 +518,7 @@ function MockPage({ sets, onBack, onStart }: { sets: DLQuestion[][]; onBack: () 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
         {[
           { icon: 'fa-list-check', label: '문제 수', value: '100문제', sub: '판단형 + 단일 선택형' },
-          { icon: 'fa-language', label: '시험 언어', value: '중국어만', sub: '번역은 결과 화면에서' },
+          { icon: 'fa-language', label: '시험 언어', value: '중국어만', sub: '실제 시험은 일부지역 한국어 가능 · 번역은 결과 화면에서' },
           { icon: 'fa-clock', label: '시험 시간', value: '45분', sub: '시간이 끝나면 자동 제출' },
           { icon: 'fa-award', label: '합격 기준', value: `${PASS_SCORE}점 이상`, sub: '100점 만점, 오답 10문제까지' },
         ].map((item) => (
@@ -683,11 +682,9 @@ function LineView({
   if (level === 1)
     return (
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] sm:text-base text-gray-900 leading-snug"><BlurredChineseParts text={ko} /></div>
-        <div className="mt-0.5 text-[13px] text-[#b9560e] leading-snug break-words">
-          {open ? zhText : (
-            <BlurredChinese>{zhText}</BlurredChinese>
-          )}
+        <div className="text-[15px] sm:text-base text-gray-900 leading-snug">{ko}</div>
+        <div lang="zh-CN" className="mt-0.5 text-[13px] text-[#b9560e] leading-snug break-words">
+          {zhText}
         </div>
       </div>
     );
@@ -907,21 +904,18 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
                 <span className="shrink-0 px-2 py-0.5 rounded bg-[#eef7fe] text-[#2a8bc9] text-xs">{card.topic}</span>
                 {card.new && <span className="shrink-0 px-2 py-0.5 rounded bg-[#d35400] text-white text-xs font-medium">만점 신규</span>}
                 <h3 className="flex-1 font-medium text-gray-800">
-                  {level === 1 ? <BlurredChineseParts key={`title-ko-${i}`} text={card.title} /> : card.title}{' '}
-                  {level === 1 ? (
-                    <BlurredChinese key={`${i}:${level}`} inline className="text-sm font-normal text-gray-500">{card.zh}</BlurredChinese>
-                  ) : (
-                    <span lang="zh-CN" className="text-sm font-normal text-gray-500">{card.zh}</span>
-                  )}
+                  {card.title} <span lang="zh-CN" className="text-sm font-normal text-gray-500">{card.zh}</span>
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => speakZh(card.lines.map((l) => l[0]).join('。'))}
-                  aria-label="중국어로 듣기"
-                  className="shrink-0 w-8 h-8 rounded-full bg-[#eef7fe] text-[#2a8bc9] text-sm flex items-center justify-center hover:bg-[#d9edfb]"
-                >
-                  <i className="fa-solid fa-volume-high"></i>
-                </button>
+                {level !== 1 && (
+                  <button
+                    type="button"
+                    onClick={() => speakZh(card.lines.map((l) => l[0]).join('。'))}
+                    aria-label="중국어로 듣기"
+                    className="shrink-0 w-8 h-8 rounded-full bg-[#eef7fe] text-[#2a8bc9] text-sm flex items-center justify-center hover:bg-[#d9edfb]"
+                  >
+                    <i className="fa-solid fa-volume-high"></i>
+                  </button>
+                )}
               </div>
               <ul className="flex flex-col gap-2">
                 {card.lines.map((line, j) => (
