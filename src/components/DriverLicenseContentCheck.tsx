@@ -1,8 +1,9 @@
 // 암기 카드·핵심 내용 바로 아래에서 여는 인라인 체크
 // - 모두 맞히면 '체크 완료'로 저장하고 다음 내용으로 스크롤
 // - 하나라도 틀리면 해설을 보여 주고 다시 체크
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getProgress, setProgress } from '../utils/driverLicenseRecords';
+import { ChineseParts } from './DriverLicenseChinese';
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
 
 export const CHECK_KEY = 'fast-check';
@@ -27,17 +28,22 @@ export function ContentCheck({
   itemKey,
   questions,
   onDone,
+  blurChinese = false,
 }: {
   itemKey: string;
   questions: CheckQuestion[];
   onDone?: () => void;
+  blurChinese?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [wrong, setWrong] = useState(0);
   const [result, setResult] = useState<'ok' | 'retry' | null>(null);
+  const [showChinese, setShowChinese] = useState(false);
   const [, bump] = useState(0);
+  const questionId = questions[index]?.id;
+  useEffect(() => setShowChinese(false), [questionId, blurChinese]);
 
   if (questions.length === 0) return null;
 
@@ -50,6 +56,7 @@ export function ContentCheck({
     setPicked(null);
     setWrong(0);
     setResult(null);
+    setShowChinese(false);
   };
 
   const start = () => {
@@ -128,7 +135,7 @@ export function ContentCheck({
                 <span className="mr-1.5 px-1.5 py-0.5 rounded bg-[#eef7fe] text-[#2a8bc9] text-xs align-middle">
                   {q.kind === 'judge' ? '판단형' : '선택형'}
                 </span>
-                {q.prompt}
+                <ChineseParts text={q.prompt} open={!blurChinese || showChinese} onOpen={() => setShowChinese(true)} />
               </p>
               {q.img && (
                 <div className="flex flex-wrap gap-2 mt-2">
@@ -162,15 +169,15 @@ export function ContentCheck({
                       disabled={picked !== null}
                       className={`text-left leading-relaxed px-1.5 py-0.5 rounded transition-colors ${style}`}
                     >
-                      {'ABCD'[i]}. {choice}
+                      {'ABCD'[i]}. <ChineseParts text={choice} open={!blurChinese || showChinese} />
                     </button>
                   );
                 })}
               </div>
               {picked !== null && (
                 <div className="mt-2 leading-relaxed">
-                  <b className="text-green-700">정답 {'ABCD'[q.answer]}. {q.choices[q.answer]}</b>
-                  {q.explain && <span className="text-gray-600"> — {q.explain}</span>}
+                  <b className="text-green-700">정답 {'ABCD'[q.answer]}. <ChineseParts text={q.choices[q.answer]} open={!blurChinese || showChinese} /></b>
+                  {q.explain && <span className="text-gray-600"> — <ChineseParts text={q.explain} open={!blurChinese || showChinese} /></span>}
                 </div>
               )}
               <div className="mt-3 flex justify-end">

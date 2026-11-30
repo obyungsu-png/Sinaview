@@ -3,6 +3,7 @@ import { STAGE_INFO, type StageInfo } from '../data/driverLicenseStages';
 import { FAST_CARDS } from '../data/driverLicenseFastCards';
 import { bankCheckQuestions, buildSectionGalleries, cardCheckQuestions, sectionCheckQuestions } from '../data/driverLicenseCheckQuestions';
 import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
+import { BlurredChinese, BlurredChineseParts, ChineseParts } from './DriverLicenseChinese';
 import {
   getFavorites,
   getMockResults,
@@ -825,7 +826,7 @@ function HandwritingPractice({ word, entry, onClose }: { word: string; entry: Wo
   );
 }
 
-// 1단계(한국어 중심): 한국어 문장은 그대로 읽히게 두고, 보기의 핵심 단어는 그 보기 맨 끝에 작은 중국어+병음으로
+// 학법 감점 1단계: 한국어 문장 끝에 작은 중국어 핵심 단어와 병음을 붙임
 function withTailWords(text: string, words: string[], dict: MjWords['d']): ReactNode {
   const tags = words.filter((w) => dict[w]);
   if (tags.length === 0) return text;
@@ -1088,9 +1089,11 @@ function QuestionCard({
   // 번역을 가린 단계에서 눌러서 잠깐 보기 / 실전 단계에서 누른 핵심 단어
   const [peek, setPeek] = useState(false);
   const [openWords, setOpenWords] = useState<string[]>([]);
+  const [showChinese, setShowChinese] = useState(false);
   useEffect(() => {
     setPeek(false);
     setOpenWords([]);
+    setShowChinese(false);
     closeWordPopup();
   }, [q.id]);
   // 보기 단계(값): 1 한국어(+핵심 단어) / 3 = 화면의 '2단계 중국어'(중국어만, 누르면 한국어) / 2 중국어+회색 한국어(결과·틀린 문제 복습용)
@@ -1102,12 +1105,13 @@ function QuestionCard({
   const subQ = bi && lv >= 2 ? bi.koQ : null;
   const showSub = lv === 2 || peek;
   const subO = bi && (lv === 2 || (lv === 3 && peek)) ? bi.koO : [];
-  // 만점/학법 단어장: 1단계는 문제 아래 핵심 단어 한 줄 + 보기 끝에 작은 중국어+병음, 2단계는 중국어 낱말 팝업
+  // 만점 1단계는 한국어만 표시하고, 학법 1단계는 핵심 단어를 작은 중국어+병음으로 표시
   const qIsXf = isXuefaQuestion(q.id);
+  const fullScoreKorean = !!bi && lv === 1 && !qIsXf;
   const mjwMj = useMjWords(!!q.ko && !qIsXf);
   const mjwXf = useXfWords(!!q.ko && qIsXf);
   const mjw = qIsXf ? mjwXf : mjwMj;
-  const inline = q.ko && lv === 1 && mjw ? mjw.k[q.id] : null;
+  const inline = q.ko && lv === 1 && !fullScoreKorean && mjw ? mjw.k[q.id] : null;
   const toks = q.ko && mjw ? mjw.t[q.id] : undefined;
   const optionMode: ZhMode = onSelect ? 'press' : 'tap'; // 답하기 전 보기는 톡 = 답 고르기, 꾹 = 뜻
   const words: [string, string, string][] =
@@ -1184,7 +1188,9 @@ function QuestionCard({
                 {lv >= 2 ? (
                   <ZhText tokens={toks?.[i + 1]} dict={mjw?.d} mode={optionMode} fallback={<span lang={zhLang}>{text}</span>} />
                 ) : (
-                  <span lang={zhLang}>{inline && mjw ? withTailWords(text, inline[i + 1] ?? [], mjw.d) : text}</span>
+                  <span lang={zhLang}>
+                    {fullScoreKorean ? <ChineseParts text={text} open={showChinese} /> : inline && mjw ? withTailWords(text, inline[i + 1] ?? [], mjw.d) : text}
+                  </span>
                 )}
                 {subO[i] && <span className="ml-1.5 text-[14px] sm:text-[15px] text-gray-500">{subO[i]}</span>}
               </span>
@@ -1219,7 +1225,11 @@ function QuestionCard({
             <span className="shrink-0 w-7 flex justify-center">{mark}</span>
             <span>
               {LETTERS[i]}.{' '}
-              {lv >= 2 ? <ZhText tokens={toks?.[i + 1]} dict={mjw?.d} mode={optionMode} fallback={<span lang={zhLang}>{text}</span>} /> : <span lang={zhLang}>{text}</span>}
+              {lv >= 2 ? (
+                <ZhText tokens={toks?.[i + 1]} dict={mjw?.d} mode={optionMode} fallback={<span lang={zhLang}>{text}</span>} />
+              ) : (
+                <span lang={zhLang}>{fullScoreKorean ? <ChineseParts text={text} open={showChinese} /> : text}</span>
+              )}
               {subO[i] && <span className="block text-sm text-gray-500">{subO[i]}</span>}
             </span>
           </button>
@@ -1235,7 +1245,7 @@ function QuestionCard({
           {label}{' '}
           {q.t === 'm' && (
             <span className="inline-block align-middle mr-1.5 px-1.5 py-0.5 rounded bg-[#eef7fe] text-[#1c66c0] text-xs font-medium" title="여러 개를 고르는 문제">
-              多选 · 여러 개
+              {fullScoreKorean ? '여러 개' : '多选 · 여러 개'}
             </span>
           )}
           {isFast(q) && !q.ko && (
@@ -1250,6 +1260,8 @@ function QuestionCard({
               hl={lv === 2 ? new Set(bi.kw.map((w) => w[0])) : undefined}
               fallback={<span lang="zh-CN">{lv === 2 ? highlightWords(mainQ, bi.kw.map((w) => w[0])) : mainQ}</span>}
             />
+          ) : fullScoreKorean ? (
+            <ChineseParts text={mainQ} open={showChinese} onOpen={() => setShowChinese(true)} />
           ) : (
             mainQ
           )}
@@ -1368,6 +1380,44 @@ function explainPrompt(q: DLQuestion, selected?: number) {
     .join('\n');
 }
 
+function fullScoreKoreanExplainPrompt(q: DLQuestion, selected?: number) {
+  const bi = bilingualOf(q);
+  const options = bi?.koO.length ? bi.koO : optionsOf(q);
+  const answer = q.t === 'm'
+    ? (q.ma ?? '').split('').map((letter) => `${letter}. ${options[LETTERS.indexOf(letter)]}`).join(' / ')
+    : `${LETTERS[q.a]}. ${options[q.a]}`;
+  return [
+    '[만점교육 1단계 한국어 상세 해설 요청]',
+    `문제: ${bi?.koQ ?? q.q}`,
+    '보기:',
+    ...options.map((text, i) => `${LETTERS[i]}. ${text}`),
+    `공식 정답: ${answer}`,
+    selected !== undefined && selected !== q.a ? `내가 고른 답: ${LETTERS[selected]}. ${options[selected]}` : '',
+    q.e ? `기존 해설(참고): ${q.e}` : '',
+    q.sm ? `핵심 요약(참고): ${q.sm[2]}` : '',
+    q.kj ? `암기 요령(참고): ${q.kj[2].replace(/[【】]/g, '')}` : '',
+    q.img ? '(그림이 있는 문제입니다. 그림은 볼 수 없으니 문제 글과 보기를 근거로 설명해 주세요.)' : '',
+    '',
+    '반드시 한국어로만 답변해 주세요. 중국어 원문, 한자, 병음은 쓰지 마세요.',
+    '공식 정답과 제공된 기존 해설을 최우선 근거로 삼고, 그 내용과 어긋나는 주장은 하지 마세요. 중요한 정답·조건·숫자·핵심 키워드는 반드시 **굵게** 표시해 주세요.',
+    '벌점 주기(1년) 내 12점이 되면 면허를 압수하고 만점 교육·시험을 받습니다. 이 규정을 설명할 때는 압수와 만점 교육이라는 표현을 사용하세요.',
+    '학법 감점은 12점이 되기 전에 신청해 최대 6점을 줄이는 제도입니다. 만점 교육은 12점이 되었을 때 받는 의무 교육이며, 시험에 합격하고 벌금 납부를 마치면 벌점이 삭제됩니다. 두 제도의 시기와 목적을 구분해 설명하세요.',
+    '제공된 문제·해설·핵심 요약에 없는 위반 유형이나 규정을 새로 만들지 마세요. 직접 관련이 없는 벌금·속도·거리·기간 이야기를 덧붙이지 말고, 확실한 추가 지식이 없으면 추가 설명 대신 문제의 구분 기준을 명확히 정리해 주세요.',
+    '다음 마크다운 소제목과 목록을 사용해 체계적이고 충분히 자세하게 정리해 주세요.',
+    '### 1. 정답과 핵심 이유',
+    '- 정답을 먼저 분명히 말하고, 그렇게 판단하는 핵심 근거를 설명해 주세요.',
+    '### 2. 보기별 판단',
+    '- 모든 보기를 빠짐없이 다루면서 각각 **정답** 또는 **오답**인 이유를 설명해 주세요. 내가 고른 오답이 있으면 왜 틀리기 쉬운지도 짚어 주세요.',
+    '### 3. 관련 규정과 헷갈리는 상황',
+    '- 이 문제와 직접 관련된 법규, 예외, 유사 규정 비교, 관련 문제에서 자주 나오는 주의점을 폭넓게 설명해 주세요. 벌점·벌금·속도·거리·기간 같은 숫자가 관련되면 빠뜨리지 마세요.',
+    '### 4. 시험에서 기억할 점',
+    '- 비슷한 문제를 풀 때 적용할 판단 순서와 핵심 요약을 제시해 주세요.',
+    '법 조문 번호나 수치가 확실하지 않으면 지어내지 말고, 확실한 내용만 설명해 주세요. 같은 내용을 반복하지 말고 문제와 무관한 설명은 생략해 주세요.',
+  ]
+    .filter((line, i, all) => line !== '' || (i > 0 && all[i - 1] !== ''))
+    .join('\n');
+}
+
 function ExplanationBox({
   q,
   selected,
@@ -1385,6 +1435,7 @@ function ExplanationBox({
   const correct = multi ? (picks?.length ? isCorrect(q, picks) : null) : selected === undefined ? null : selected === q.a;
   const bi = bilingualOf(q);
   const lvl = level ?? (q.ko ? 2 : 1);
+  const fullScoreKorean = !!bi && lvl === 1 && !isXuefaQuestion(q.id);
   const answerMain = multi ? null : bi ? (lvl === 1 ? bi.koO[q.a] : bi.zhO[q.a]) : optionsOf(q)[q.a];
   const answerSub = multi ? null : bi ? (lvl === 1 ? bi.zhO[q.a] : bi.koO[q.a]) : null;
   const mjw = useMjWords(!!q.kj);
@@ -1394,17 +1445,28 @@ function ExplanationBox({
         // 速记口诀: 정답 바로 위에 먼저 (노란 부분이 외울 핵심)
         <div className="mb-2.5 px-3 py-2.5 rounded-lg bg-white/90 border border-[#f5d58a]">
           <div className="flex items-center gap-1.5 mb-1 text-xs font-bold text-[#b9560e]">
-            <span aria-hidden>⚡</span>速记口诀 <span className="font-normal text-gray-500">암기 요령</span>
+            <span aria-hidden>⚡</span>
+            {fullScoreKorean ? '암기 요령' : <>速记口诀 <span className="font-normal text-gray-500">암기 요령</span></>}
             <button type="button" onClick={() => speakZh(q.kj![0].replace(/[【】]/g, ''))} aria-label="암기 요령 읽어 주기" className="ml-auto w-7 h-7 rounded-full text-[#2a8bc9] hover:bg-[#eef7fe]">
               <i className="fa-solid fa-volume-high text-xs"></i>
             </button>
           </div>
           <p lang="zh-CN" className="text-[17px] font-medium text-gray-900 leading-snug">
-            <ZhText tokens={mjw?.kt[q.id]} dict={mjw?.d} fallback={<Marked text={q.kj[0]} />} />
+            {fullScoreKorean ? (
+              <BlurredChinese key={`kj-${q.id}`}>
+                <Marked text={q.kj[0]} />
+              </BlurredChinese>
+            ) : (
+              <ZhText tokens={mjw?.kt[q.id]} dict={mjw?.d} fallback={<Marked text={q.kj[0]} />} />
+            )}
           </p>
-          <p className="text-[12.5px] text-[#c98b2f] leading-snug">{q.kj[1]}</p>
+          {!fullScoreKorean && <p className="text-[12.5px] text-[#c98b2f] leading-snug">{q.kj[1]}</p>}
           <p className="mt-0.5 text-[14px] text-gray-700 leading-snug">
-            <Marked text={q.kj[2]} mark="bg-transparent font-bold text-gray-900" />
+            {fullScoreKorean ? (
+              <BlurredChineseParts key={`kj-ko-${q.id}`} text={q.kj[2].replace(/[【】]/g, '')} />
+            ) : (
+              <Marked text={q.kj[2]} mark="bg-transparent font-bold text-gray-900" />
+            )}
           </p>
         </div>
       )}
@@ -1412,19 +1474,28 @@ function ExplanationBox({
         {correct === true && <span className="mr-2 text-green-600">⭕ 정답이에요!</span>}
         {correct === false && <span className="mr-2 text-[#e74c3c]">❌ 틀렸어요.</span>}
         <span className={correct === null ? '' : 'text-gray-600 font-normal'}>
-          {multi ? `정답 ${(q.ma ?? '').split('').join('·')}` : `정답 ${LETTERS[q.a]}. ${answerMain}`}
-          {answerSub && <span className="text-gray-500 font-normal"> ({answerSub})</span>}
+          {multi ? `정답 ${(q.ma ?? '').split('').join('·')}` : fullScoreKorean ? (
+            <>정답 {LETTERS[q.a]}. <BlurredChineseParts key={`answer-ko-${q.id}`} text={answerMain ?? ''} /></>
+          ) : (
+            `정답 ${LETTERS[q.a]}. ${answerMain}`
+          )}
+          {answerSub && (fullScoreKorean ? (
+            <BlurredChinese key={`answer-${q.id}`} inline className="ml-1.5 text-gray-500 font-normal">
+              ({answerSub})
+            </BlurredChinese>
+          ) : (
+            <span className="text-gray-500 font-normal"> ({answerSub})</span>
+          ))}
         </span>
       </h4>
       {q.e && (
         <p className="text-[15px] text-gray-700 leading-relaxed">
           <i className="fa-solid fa-lightbulb mr-1.5 text-[#f1b10f]"></i>
-          {q.e}
+          {fullScoreKorean ? <BlurredChineseParts key={`e-${q.id}`} text={q.e} /> : q.e}
         </p>
       )}
       {fastTip(q) && <p className="mt-1.5 text-[15px] text-[#b9560e] leading-relaxed">⚡ {fastTip(q)}</p>}
-      {q.sm && (
-        // 기존 핵심 요약은 유지한다.
+      {q.sm && !fullScoreKorean && (
         <div className="mt-2 px-3 py-2 rounded-lg bg-white/80 border border-gray-200">
           <div className="mb-0.5 text-xs font-bold text-[#2a8bc9]">📌 핵심 요약</div>
           <p lang="zh-CN" className="text-[15px] text-gray-900 leading-snug">
@@ -1435,7 +1506,7 @@ function ExplanationBox({
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        {q.ko && (
+        {q.ko && !fullScoreKorean && (
           <button
             type="button"
             onClick={() => openWordStudy(q)}
@@ -1449,7 +1520,8 @@ function ExplanationBox({
           onClick={() =>
             askAi({
               label: correct === false && !multi ? `${LETTERS[selected!]}번이 왜 틀렸는지 설명해 줘` : '이 문제 정답 이유를 자세히 설명해 줘',
-              prompt: explainPrompt(q, multi ? undefined : selected),
+              prompt: fullScoreKorean ? fullScoreKoreanExplainPrompt(q, multi ? undefined : selected) : explainPrompt(q, multi ? undefined : selected),
+              fresh: fullScoreKorean,
             })
           }
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#bfe2fa] bg-white text-sm text-[#2a8bc9] hover:bg-[#eef7fe]"

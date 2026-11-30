@@ -26,7 +26,9 @@ export function getAiContext() {
   return current;
 }
 
-export function askAi(context: Pick<AiContext, 'label' | 'prompt'>) {
+export type AiAsk = Pick<AiContext, 'label' | 'prompt'> & { fresh?: boolean };
+
+export function askAi(context: AiAsk) {
   window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: context }));
 }
 
@@ -35,7 +37,7 @@ export function onAiContextChange(listener: () => void) {
   return () => window.removeEventListener(CONTEXT_EVENT, listener);
 }
 
-export function onAiAsk(listener: (context: Pick<AiContext, 'label' | 'prompt'>) => void) {
+export function onAiAsk(listener: (context: AiAsk) => void) {
   const handler = (e: Event) => listener((e as CustomEvent).detail);
   window.addEventListener(ASK_EVENT, handler);
   return () => window.removeEventListener(ASK_EVENT, handler);

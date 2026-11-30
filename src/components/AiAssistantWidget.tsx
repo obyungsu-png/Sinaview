@@ -201,9 +201,10 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
   useEffect(() => onAiContextChange(() => setContext(getAiContext())), []);
   useEffect(
     () =>
-      onAiAsk(({ label, prompt }) => {
+      onAiAsk(({ label, prompt, fresh }) => {
         setIsOpen(true);
-        void sendMessage(label, prompt);
+        if (fresh) setChatMessages([]);
+        void sendMessage(label, prompt, fresh);
       }),
     [],
   );
@@ -218,12 +219,12 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
     if (await sendMessage(userMessage)) setChatInput('');
   };
 
-  const sendMessage = async (userMessage: string, prompt?: string) => {
+  const sendMessage = async (userMessage: string, prompt?: string, fresh = false) => {
     if (loadingRef.current) return false;
     loadingRef.current = true;
 
     const newHistory: ChatMessage[] = [
-      ...messagesRef.current,
+      ...(fresh ? [] : messagesRef.current),
       { role: 'user', content: userMessage, prompt, timestamp: Date.now() }
     ];
     setChatMessages(newHistory);

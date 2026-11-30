@@ -1,7 +1,7 @@
 // 만점 교육 (满分学习考试): 1년(벌점 주기)에 벌점 12점이 되면 받는 교육·시험
 // - 형식은 과목1과 같지만(100문제·45분·90점) 시험은 중국어로만 보고, 법규·처벌·사고·안전 문명·응급처치 비중이 큼
 // - 틀은 필기시험과 같음: 주제별 연습 · 모의고사(회차별) · ⚡속성 과정(핵심 정리 카드 → 전체 문제 → 시험 전날 100문제)
-// - 문제·카드는 중국어 원문 + 보기 단계(1단계 한국어 / 2단계 중국어만), 문제마다 速记口诀·핵심 요약·단어 공부
+// - 문제·카드는 중국어 원문 + 보기 단계(1단계 한국어·한자는 흐리게 / 2단계 중국어만), 문제마다 速记口诀·핵심 요약·단어 공부
 // - 데이터: data/driverLicenseManjeom.json (만점 문제은행 정리본, scratchpad 빌드 스크립트로 생성)
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -33,6 +33,7 @@ import {
   type Progress,
 } from './DriverLicenseQuiz';
 import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
+import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
 import { getMockResults, getProgress, getWrongMap, recordAnswers, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
@@ -581,7 +582,7 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
       no: 2,
       title: `만점 문제은행 ${total}문제`,
       when: '그다음',
-      desc: '주제 순서대로 전체 문제를 풀어요. 처음에는 1단계(한국어 + 작은 중국어 핵심 단어)로 뜻을 익히고, 익숙해지면 2단계(시험처럼 중국어만)로 바꿔 보세요.',
+      desc: '주제 순서대로 전체 문제를 풀어요. 처음에는 1단계(한국어)로 뜻을 익히고, 익숙해지면 2단계(시험처럼 중국어만)로 바꿔 보세요.',
       progress: pct(solved, total),
       status: `${solved}/${total}문제 풀이${wrongCount ? ` · 틀린 문제 ${wrongCount}개` : ''}`,
       actions: [
@@ -652,8 +653,8 @@ function checkQuestions(questions: DLQuestion[], key: string, level: MjLevel): C
     const koOptions = q.t === 'j' ? ['맞음', '틀림'] : ko?.o ?? [];
     return {
       id: `${key}#${q.id}`,
-      prompt: !ko || level === 3 ? q.q : level === 1 ? `${ko.q}\n(${q.q})` : `${q.q}\n(${ko.q})`,
-      choices: options.map((o, i) => (!koOptions[i] || level === 3 ? o : level === 1 ? `${koOptions[i]} (${o})` : `${o} (${koOptions[i]})`)),
+      prompt: !ko || level === 3 ? q.q : level === 1 ? ko.q : `${q.q}\n(${ko.q})`,
+      choices: options.map((o, i) => (!koOptions[i] || level === 3 ? o : level === 1 ? koOptions[i] : `${o} (${koOptions[i]})`)),
       answer: q.a,
       explain: q.e,
       img: q.img,
@@ -682,9 +683,11 @@ function LineView({
   if (level === 1)
     return (
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] sm:text-base text-gray-900 leading-snug">{ko}</div>
-        <div lang="zh-CN" className="text-[13px] text-[#b9560e] leading-snug break-words">
-          {zhText}
+        <div className="text-[15px] sm:text-base text-gray-900 leading-snug"><BlurredChineseParts text={ko} /></div>
+        <div className="mt-0.5 text-[13px] text-[#b9560e] leading-snug break-words">
+          {open ? zhText : (
+            <BlurredChinese>{zhText}</BlurredChinese>
+          )}
         </div>
       </div>
     );
@@ -870,7 +873,7 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
       {zoomPic && <ImageLightbox src={zoomPic.src} caption={zoomPic.caption} onClose={() => setZoomPic(null)} />}
       <h1 className="text-2xl font-bold text-[#2c3e50] mb-1">① 핵심 정리 카드</h1>
       <p className="text-sm text-gray-500 mb-4">
-        시험에 나오는 중국어 표현으로 정리했어요. 처음에는 1단계(한국어)로 뜻을 익히고, 익숙해지면 2단계(중국어만, 누르면 뜻)로 바꿔 보세요. 카드마다 <b>📖 단어</b>를 누르면 단어 정리가 나와요. ({done.size}/
+        시험에 나오는 중국어 표현으로 정리했어요. 처음에는 1단계(한국어)로 뜻을 익히고, 익숙해지면 2단계(중국어만, 누르면 뜻)로 바꿔 보세요. 2단계에서는 카드마다 <b>📖 단어</b>를 누르면 단어 정리가 나와요. ({done.size}/
         {data.cards.length}장 외움 · 체크 {checkedCount('mj:')}/{data.cards.length}장)
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -904,7 +907,12 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
                 <span className="shrink-0 px-2 py-0.5 rounded bg-[#eef7fe] text-[#2a8bc9] text-xs">{card.topic}</span>
                 {card.new && <span className="shrink-0 px-2 py-0.5 rounded bg-[#d35400] text-white text-xs font-medium">만점 신규</span>}
                 <h3 className="flex-1 font-medium text-gray-800">
-                  {card.title} <span className="text-sm font-normal text-gray-500">{card.zh}</span>
+                  {level === 1 ? <BlurredChineseParts key={`title-ko-${i}`} text={card.title} /> : card.title}{' '}
+                  {level === 1 ? (
+                    <BlurredChinese key={`${i}:${level}`} inline className="text-sm font-normal text-gray-500">{card.zh}</BlurredChinese>
+                  ) : (
+                    <span lang="zh-CN" className="text-sm font-normal text-gray-500">{card.zh}</span>
+                  )}
                 </h3>
                 <button
                   type="button"
@@ -956,11 +964,12 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
               >
                 {isDone ? '✓ 외웠어요' : '외웠어요'}
               </button>
-              <CardWords index={i} />
+              {level !== 1 && <CardWords index={i} />}
               <ContentCheck
                 key={`${i}-${level}`}
                 itemKey={`mj:${i}`}
                 questions={checkQuestions(checks, `mj:${i}`, level)}
+                blurChinese={level === 1}
                 onDone={() => {
                   scrollToId(`mj-card-${i + 1}`);
                   rerender((n) => n + 1);
