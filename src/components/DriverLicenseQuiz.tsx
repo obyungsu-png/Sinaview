@@ -117,6 +117,24 @@ const answerText = (q: DLQuestion) =>
   q.t === 'm' ? (q.ma ?? '').split('').map((l) => `${l}. ${optionsOf(q)[LETTERS.indexOf(l)]}`).join(' / ') : `${LETTERS[q.a]}. ${optionsOf(q)[q.a]}`;
 export const imageUrl = (name: string) => `${import.meta.env.BASE_URL}driver-license/img/${name}`;
 
+const prefetchedImages = new Set<string>();
+
+function useQuestionImagePrefetch(questions: DLQuestion[], index: number, count = 2) {
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g') return;
+    for (const question of questions.slice(index + 1, index + 1 + count)) {
+      for (const name of question.img ?? []) {
+        const url = imageUrl(name);
+        if (prefetchedImages.has(url)) continue;
+        prefetchedImages.add(url);
+        const image = new Image();
+        image.src = url;
+      }
+    }
+  }, [questions, index, count]);
+}
+
 let fastIdSet: Set<number> | null = null;
 const isFast = (q: DLQuestion) => {
   if (!fastIdSet && dataCache?.fast) fastIdSet = new Set(dataCache.fast.ids);
@@ -1130,7 +1148,9 @@ function QuestionCard({
           key={name}
           src={imageUrl(name)}
           alt="문제 그림"
-          loading="lazy"
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
           style={imageStyle(name, q.img!.length, compact)}
           onClick={compact ? () => setZoom(true) : undefined}
           className={`max-w-full h-auto rounded border border-gray-200 bg-white object-contain ${compact ? `cursor-zoom-in ${q.img!.length === 1 ? 'dl-qimg' : ''}` : ''}`}
@@ -1582,6 +1602,7 @@ export function PracticeQuiz({
 
   const index = Math.min(progress.index, questions.length - 1);
   const q = questions[index];
+  useQuestionImagePrefetch(questions, index);
   const answered = progress.answers[q.id];
   const isMultiQ = q.t === 'm';
   // 다답형: 고르는 중인 보기들 ('답 확인'을 눌러야 채점)
@@ -3134,6 +3155,7 @@ export function ExamRunner({
   const answeredCount = Object.keys(session.answers).length;
   const q = session.questions[index];
   const total = session.questions.length;
+  useQuestionImagePrefetch(session.questions, index);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -3411,7 +3433,9 @@ export function ExamRunner({
                       key={name}
                       src={imageUrl(name)}
                       alt="문제 그림"
-                      loading="lazy"
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
                       style={{ height: q.img!.length > 1 ? '24vh' : '36vh', width: 'auto' }}
                       onClick={() => setZoom(true)}
                       className="max-w-full border border-[#d5d5d5] bg-white object-contain cursor-zoom-in"
@@ -3441,7 +3465,9 @@ export function ExamRunner({
                     key={name}
                     src={imageUrl(name)}
                     alt="문제 그림"
-                    loading="lazy"
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
                     style={{ height: q.img!.length > 1 ? '150px' : '200px', width: 'auto' }}
                     onClick={() => setZoom(true)}
                     className="max-w-full border border-[#d5d5d5] bg-white object-contain"
