@@ -3,7 +3,7 @@ import { STAGE_INFO, type StageInfo } from '../data/driverLicenseStages';
 import { FAST_CARDS } from '../data/driverLicenseFastCards';
 import { bankCheckQuestions, buildSectionGalleries, cardCheckQuestions, sectionCheckQuestions } from '../data/driverLicenseCheckQuestions';
 import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
-import { BlurredChinese, BlurredChineseParts, ChineseParts } from './DriverLicenseChinese';
+import { BlurredChineseParts, ChineseParts } from './DriverLicenseChinese';
 import {
   getFavorites,
   getMockResults,
@@ -1349,18 +1349,37 @@ function QuestionCard({
 }
 
 // AI 도우미에게 보낼 해설 요청 (공식 정답을 전제로 정답·오답 이유를 짧게)
-/** AI 창 '요점 포인트': 이 문제의 요점을 정리된 자료로 (정답 · 핵심 요약 · 速记口诀 · 해설 · 핵심 단어) */
-function keyPointsReply(q: DLQuestion) {
+function koreanOnlyText(text: string) {
+  return text
+    .replace(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .trim();
+}
+
+/** AI 창 '요점 포인트': 만점 1단계는 한국어만, 그 외에는 중국어 원문과 한국어를 함께 정리 */
+function keyPointsReply(q: DLQuestion, koreanOnly = false) {
   const zhO = optionsOf(q);
   const koO = (i: number) => (q.t === 'j' ? JUDGE_OPTIONS[i] : q.ko?.o?.[i]);
-  const one = (i: number) => `${LETTERS[i]}. ${zhO[i]}${koO(i) && koO(i) !== zhO[i] ? ` (${koO(i)})` : ''}`;
+  const one = (i: number) => koreanOnly
+    ? `${LETTERS[i]}. ${koreanOnlyText(koO(i) ?? zhO[i])}`
+    : `${LETTERS[i]}. ${zhO[i]}${koO(i) && koO(i) !== zhO[i] ? ` (${koO(i)})` : ''}`;
   const answer = q.t === 'm' ? (q.ma ?? '').split('').map((l) => one(LETTERS.indexOf(l))).join(' / ') : one(q.a);
   const bold = (s: string) => s.replace(/【(.+?)】/g, '**$1**');
   const lines = ['### 📖 요점 포인트', `**정답** ${answer}`];
-  if (q.sm) lines.push('', '### 핵심', `- ${q.sm[2]}`, `- ${q.sm[0]} (${q.sm[1]})`);
-  if (q.kj) lines.push('', '### 외우기 (速记口诀)', `- ${bold(q.kj[2])}`, `- ${bold(q.kj[0])} (${q.kj[1]})`);
-  if (q.e) lines.push('', '### 해설', q.e);
-  if (q.kw?.length) lines.push('', '### 핵심 단어', ...q.kw.slice(0, 5).map(([w, p, m]) => `- **${w}** ${p} — ${m}`));
+  if (q.sm) {
+    lines.push('', '### 핵심', `- ${koreanOnly ? koreanOnlyText(q.sm[2]) : q.sm[2]}`);
+    if (!koreanOnly) lines.push(`- ${q.sm[0]} (${q.sm[1]})`);
+  }
+  if (q.kj) {
+    lines.push('', koreanOnly ? '### 외우기' : '### 외우기 (速记口诀)', `- ${bold(koreanOnly ? koreanOnlyText(q.kj[2]) : q.kj[2])}`);
+    if (!koreanOnly) lines.push(`- ${bold(q.kj[0])} (${q.kj[1]})`);
+  }
+  if (q.e) lines.push('', '### 해설', koreanOnly ? koreanOnlyText(q.e) : q.e);
+  if (q.kw?.length) {
+    lines.push('', '### 핵심 단어', ...q.kw.slice(0, 5).map(([w, p, m]) => koreanOnly ? `- **${m}**` : `- **${w}** ${p} — ${m}`));
+  }
   return lines.join('\n');
 }
 
@@ -1456,21 +1475,11 @@ function ExplanationBox({
             )}
           </div>
           <p lang="zh-CN" className="text-[17px] font-medium text-gray-900 leading-snug">
-            {fullScoreKorean ? (
-              <BlurredChinese key={`kj-${q.id}`}>
-                <Marked text={q.kj[0]} />
-              </BlurredChinese>
-            ) : (
-              <ZhText tokens={mjw?.kt[q.id]} dict={mjw?.d} fallback={<Marked text={q.kj[0]} />} />
-            )}
+            {fullScoreKorean ? <Marked text={q.kj[0]} /> : <ZhText tokens={mjw?.kt[q.id]} dict={mjw?.d} fallback={<Marked text={q.kj[0]} />} />}
           </p>
           {!fullScoreKorean && <p className="text-[12.5px] text-[#c98b2f] leading-snug">{q.kj[1]}</p>}
           <p className="mt-0.5 text-[14px] text-gray-700 leading-snug">
-            {fullScoreKorean ? (
-              <BlurredChineseParts key={`kj-ko-${q.id}`} text={q.kj[2].replace(/[【】]/g, '')} />
-            ) : (
-              <Marked text={q.kj[2]} mark="bg-transparent font-bold text-gray-900" />
-            )}
+            <Marked text={q.kj[2]} mark="bg-transparent font-bold text-gray-900" />
           </p>
         </div>
       )}
@@ -1479,17 +1488,11 @@ function ExplanationBox({
         {correct === false && <span className="mr-2 text-[#e74c3c]">❌ 틀렸어요.</span>}
         <span className={correct === null ? '' : 'text-gray-600 font-normal'}>
           {multi ? `정답 ${(q.ma ?? '').split('').join('·')}` : fullScoreKorean ? (
-            <>정답 {LETTERS[q.a]}. <BlurredChineseParts key={`answer-ko-${q.id}`} text={answerMain ?? ''} /></>
+            <>정답 {LETTERS[q.a]}. {koreanOnlyText(answerMain ?? '')}</>
           ) : (
             `정답 ${LETTERS[q.a]}. ${answerMain}`
           )}
-          {answerSub && (fullScoreKorean ? (
-            <BlurredChinese key={`answer-${q.id}`} inline className="ml-1.5 text-gray-500 font-normal">
-              ({answerSub})
-            </BlurredChinese>
-          ) : (
-            <span className="text-gray-500 font-normal"> ({answerSub})</span>
-          ))}
+          {answerSub && !fullScoreKorean && <span className="text-gray-500 font-normal"> ({answerSub})</span>}
         </span>
       </h4>
       {q.e && (
@@ -1597,9 +1600,9 @@ export function PracticeQuiz({
       label: selected !== undefined && selected !== q.a ? `${LETTERS[selected]}번이 왜 틀렸는지 설명해 줘` : '이 문제 정답·오답 이유를 설명해 줘',
       prompt: explainPrompt(q, selected),
       // 만점 교육·학법 감점 문제는 AI 질문 대신 '요점 포인트': 정답·핵심 요약·速记口诀·해설·핵심 단어를 바로 정리해 보여 줌
-      action: q.ko ? { label: '📖 요점 포인트', ask: `${index + 1}번 문제 요점 포인트 정리해 줘`, reply: keyPointsReply(q) } : undefined,
+      action: q.ko ? { label: '📖 요점 포인트', ask: `${index + 1}번 문제 요점 포인트 정리해 줘`, reply: keyPointsReply(q, level === 1 && !isXuefaQuestion(q.id)) } : undefined,
     });
-  }, [q, index, title, answered]);
+  }, [q, index, title, answered, level]);
   useEffect(() => () => setAiContext(null), []);
 
   // 풀이 화면이 열려 있는 동안 뒤 페이지가 스크롤되지 않게

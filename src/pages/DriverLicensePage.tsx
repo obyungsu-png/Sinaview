@@ -21,13 +21,18 @@ interface DriverLicensePageProps {
   onLoginClick?: () => void;
 }
 
-function RecordSyncNotice() {
+function RecordSyncNotice({ onLoginClick }: { onLoginClick?: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 px-4 py-3 rounded-lg bg-[#fff8e6] border border-[#f5d58a] text-sm text-gray-700">
       <i className="fa-solid fa-mobile-screen-button text-[#e0a100]"></i>
       <span className="flex-1 min-w-[200px]">
-        틀린 문제·진도·모의고사 점수·즐겨찾기는 <strong>이 기기에만 저장돼요.</strong> Supabase 서버에는 저장하지 않습니다.
+        지금은 이 기기에만 저장돼요. <strong>로그인핸도 틀린 문제·진도·모의고사 점수는 이 기기에만 저장됩니다.</strong> Supabase 서버에는 저장하지 않습니다.
       </span>
+      {onLoginClick && (
+        <button onClick={onLoginClick} className="px-4 py-1.5 rounded text-white bg-[#37a7f0] hover:bg-[#2a8bc9] shrink-0">
+          로그인
+        </button>
+      )}
     </div>
   );
 }
@@ -228,7 +233,7 @@ const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
-export function DriverLicensePage({ onBack }: DriverLicensePageProps) {
+export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePageProps) {
   const [selectedCity, setSelectedCity] = useState('대련');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [currentView, setCurrentView] = useState<'home' | 'practice' | 'lecture' | 'faq' | 'favorites' | 'sequential' | 'chapter' | 'fast' | 'mock' | 'wrong' | 'app123' | 'fullscore' | 'xuefa'>('home');
@@ -886,11 +891,11 @@ export function DriverLicensePage({ onBack }: DriverLicensePageProps) {
               {/* 통계 섹션 */}
               <div className="mt-10">
                 <h3 className="text-xl mb-5 pb-3 border-b border-gray-200">운전면허 필기시험 연습 및 시험 통계</h3>
-                <RecordSyncNotice />
+                <RecordSyncNotice onLoginClick={onLoginClick} />
                 
-                <div className="flex items-center justify-between flex-wrap gap-8">
+                <div className="flex items-center justify-between gap-8 overflow-x-auto">
                   {/* 차트 영역 */}
-                  <div className="flex items-center gap-8 flex-wrap">
+                  <div className="flex items-center gap-8 shrink-0">
                     <div
                       className="w-24 h-24 rounded-full flex items-center justify-center"
                       style={{
@@ -913,17 +918,10 @@ export function DriverLicensePage({ onBack }: DriverLicensePageProps) {
                         <span>미풀이 {sequentialStats ? `${100 - correctPercent - wrongPercent}%` : '*%'}</span>
                       </div>
                     </div>
-                    <button
-                      onClick={() => setCurrentView('sequential')}
-                      className="text-sm underline ml-5 hover:text-blue-600"
-                      style={{ color: '#37a7f0' }}
-                    >
-                      계속 풀기
-                    </button>
                   </div>
 
                   {/* 하단 아이콘 버튼 */}
-                  <div className="flex gap-10 flex-wrap">
+                  <div className="ml-auto flex items-center gap-10 shrink-0">
                     <div onClick={() => setCurrentView('favorites')} className="flex flex-col items-center cursor-pointer hover:scale-105 transition-transform">
                       <div className="w-16 h-16 rounded-full flex justify-center items-center text-white text-2xl mb-2 shadow-lg" style={{ backgroundColor: '#ff7675' }}>
                         <i className="fa-solid fa-star"></i>
@@ -942,6 +940,13 @@ export function DriverLicensePage({ onBack }: DriverLicensePageProps) {
                       </div>
                       <span className="text-sm">랭킹</span>
                     </div>
+                    <button
+                      onClick={() => setCurrentView('sequential')}
+                      className="text-sm underline hover:text-blue-600 shrink-0"
+                      style={{ color: '#37a7f0' }}
+                    >
+                      계속 풀기
+                    </button>
                   </div>
                 </div>
               </div>

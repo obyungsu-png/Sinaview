@@ -1,7 +1,7 @@
 // 만점 교육 (满分学习考试): 1년(벌점 주기)에 벌점 12점이 되면 받는 교육·시험
 // - 형식은 과목1과 같지만(100문제·45분·90점) 시험은 중국어로만 볼 수 있고 일부 지역은 한국어 가능, 법규·처벌·사고·안전 문명·응급처치 비중이 큼
 // - 틀은 필기시험과 같음: 주제별 연습 · 모의고사(회차별) · ⚡속성 과정(핵심 정리 카드 → 전체 문제 → 시험 전날 100문제)
-// - 문제·카드는 중국어 원문 + 보기 단계(1단계 한국어 / 2단계 중국어만), 1단계 문제 해설은 한자를 흐리게 하고 카드는 한자를 그대로 표시
+// - 문제·카드는 중국어 원문 + 보기 단계(1단계 한국어 / 2단계 중국어만), 1단계 카드는 한자를 흐리게 하고 암기 요령은 한자를 그대로 표시
 // - 데이터: data/driverLicenseManjeom.json (만점 문제은행 정리본, scratchpad 빌드 스크립트로 생성)
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -33,6 +33,7 @@ import {
   type Progress,
 } from './DriverLicenseQuiz';
 import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
+import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
 import { getMockResults, getProgress, getWrongMap, recordAnswers, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
@@ -682,9 +683,9 @@ function LineView({
   if (level === 1)
     return (
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] sm:text-base text-gray-900 leading-snug">{ko}</div>
-        <div lang="zh-CN" className="mt-0.5 text-[13px] text-[#b9560e] leading-snug break-words">
-          {zhText}
+        <div className="text-[15px] sm:text-base text-gray-900 leading-snug"><BlurredChineseParts text={ko} /></div>
+        <div className="mt-0.5 text-[13px] text-[#b9560e] leading-snug break-words">
+          {open ? zhText : <BlurredChinese>{zhText}</BlurredChinese>}
         </div>
       </div>
     );
@@ -904,7 +905,12 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
                 <span className="shrink-0 px-2 py-0.5 rounded bg-[#eef7fe] text-[#2a8bc9] text-xs">{card.topic}</span>
                 {card.new && <span className="shrink-0 px-2 py-0.5 rounded bg-[#d35400] text-white text-xs font-medium">만점 신규</span>}
                 <h3 className="flex-1 font-medium text-gray-800">
-                  {card.title} <span lang="zh-CN" className="text-sm font-normal text-gray-500">{card.zh}</span>
+                  {level === 1 ? <BlurredChineseParts key={`title-ko-${i}`} text={card.title} /> : card.title}{' '}
+                  {level === 1 ? (
+                    <BlurredChinese key={`${i}:${level}`} inline className="text-sm font-normal text-gray-500">{card.zh}</BlurredChinese>
+                  ) : (
+                    <span lang="zh-CN" className="text-sm font-normal text-gray-500">{card.zh}</span>
+                  )}
                 </h3>
                 {level !== 1 && (
                   <button

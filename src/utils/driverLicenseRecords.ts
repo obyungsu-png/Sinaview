@@ -40,8 +40,6 @@ function persist() {
 
 function saveLocal() {
   persist();
-  version++;
-  listeners.forEach((listener) => listener());
 }
 
 // 예전 방식(항목별 localStorage 키)으로 저장된 기록을 한 곳으로 옮긴다
