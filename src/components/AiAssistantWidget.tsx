@@ -21,8 +21,18 @@ const suggestedQuestions = [
   '상하이/베이징 날씨는 어떤가요?',
 ];
 
-// 페이지별 기본 질문 (운전면허는 전용 화면이 있어 기본값 유지)
+const DRIVER_LICENSE_AI_GUIDE = `[중국 운전면허 전용 안내]
+이 대화는 중국 운전면허와 중국 도로 운전에 관한 내용만 다룹니다. 한국 도로교통법, 한국 운전면허 제도, 한국의 벌점·면허 규정을 기준으로 설명하지 마세요. 모든 답변은 중국 도로교통안전법과 공안부령 제163호의 운전면허·벌점·만점 교육·학법 감점 제도를 기준으로 하고, 지역마다 다를 수 있는 사항은 그 점을 명시해 주세요. 질문이 다른 나라 제도와 비슷하더라도 중국 제도를 기준으로 답해 주세요.
+답변 첫 문장에는 반드시 '중국 도로교통 규정 기준'임을 명시하세요. 중국의 벌점 종류는 12·9·6·3·1점입니다. 벌점 주기 1년 내 12점이 되면 면허를 압수하고 만점 교육·시험을 받으며, 시험 합격과 벌금 납부를 마치면 벌점이 삭제됩니다. 학법 감점은 12점이 되기 전에 신청해 최대 6점을 줄이는 제도입니다. 이 기본 규칙과 다른 설명이나 확인되지 않은 규정은 쓰지 마세요.`;
+
+// 페이지별 기본 질문
 const pageSuggestedQuestions: Record<string, string[]> = {
+  driverlicense: [
+    '중국 운전면허 벌점 제도를 알려주세요',
+    '중국에서 벌점 12점이 되면 어떻게 되나요?',
+    '만점 교육과 학법 감점의 차이를 알려줘',
+    '중국 도로의 신호·양보 규정을 알려줘',
+  ],
   visadocument: [
     '거류증 연장은 어떻게 신청하나요?',
     '비자 종류(Z·X·F)는 어떻게 다른가요?',
@@ -232,13 +242,14 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
 
     try {
       const historyForRequest = newHistory.slice(0, -1).slice(-10).map(msg => ({ role: msg.role, content: msg.prompt ?? msg.content }));
+      const message = prompt ?? userMessage;
       const response = await fetch(`${serverUrl}/api/ai-chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          message: prompt ?? userMessage,
+          message: page === 'driverlicense' ? `${DRIVER_LICENSE_AI_GUIDE}\n\n${message}` : message,
           history: historyForRequest,
         })
       });
@@ -477,10 +488,10 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
               <div className="flex-1 overflow-y-auto px-5 py-6">
                 <p className="text-2xl font-bold text-gray-800 mb-1">hi~</p>
                 <p className="text-2xl font-bold text-gray-800 mb-1 flex items-center gap-1">
-                  중국 생활 도우미예요 <Sparkles className="w-5 h-5 text-yellow-400" />
+                  {page === 'driverlicense' ? '중국 운전면허 도우미예요' : '중국 생활 도우미예요'} <Sparkles className="w-5 h-5 text-yellow-400" />
                 </p>
                 <p className="text-sm text-gray-500 mt-2 mb-6">
-                  비자, 거류증, 병원, 부동산 등 무엇이든 편하게 물어보세요
+                  {page === 'driverlicense' ? '중국 도로교통 규정과 운전면허 제도를 기준으로 답해 드려요' : '비자, 거류증, 병원, 부동산 등 무엇이든 편하게 물어보세요'}
                 </p>
                 {contextButton && <div className="mb-4">{contextButton}</div>}
                 <div className="bg-gray-50 rounded-2xl px-4">

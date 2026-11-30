@@ -1185,7 +1185,7 @@ async function runMorningBriefing() {
   return data;
 }
 
-// --- 중국소식 (12:00): 생활·정책 뉴스 2건 ---
+// --- 중국소식 (12:00): 생활·정책 뉴스 2건 + 연태·청도 소식이 있으면 각 1건 ---
 const CHINA_NEWS_KEY = "news:china";
 const AI_ARTICLES_MAX_STORED = 100; // 중국소식·비자 공지 보관 개수 (고정 기사는 별도)
 const CHINA_NEWS_SOURCES = [
@@ -1200,9 +1200,20 @@ const CHINA_TOPIC: ArticleTopic = {
   categories: ["교통", "결제·금융", "물가", "휴일", "의료", "교육", "생활"],
 };
 
+const CHINA_CITY_KEYWORDS: Record<string, string[]> = {
+  연태: ["烟台"],
+  청도: ["青岛"],
+};
+
 async function runChinaNews() {
   const raws = await fetchChineseNews(CHINA_NEWS_SOURCES);
-  return writeAndStoreArticles(CHINA_NEWS_KEY, raws, CHINA_TOPIC, 2, AI_ARTICLES_MAX_STORED);
+  const local = Object.values(CHINA_CITY_KEYWORDS)
+    .flatMap((keywords) => raws.filter((raw) => keywords.some((keyword) => `${raw.title} ${raw.intro}`.includes(keyword))).slice(0, 1))
+    .filter((raw, index, array) => array.findIndex((item) => item.url === raw.url) === index);
+  const localUrls = new Set(local.map((raw) => raw.url));
+  const general = raws.filter((raw) => !localUrls.has(raw.url));
+  // 도시 소식이 있으면 각 1건을 먼저 쓰고, 전국 생활·정책 소식은 매번 2건을 유지한다
+  return writeAndStoreArticles(CHINA_NEWS_KEY, [...local, ...general], CHINA_TOPIC, 2 + local.length, AI_ARTICLES_MAX_STORED);
 }
 
 // --- 비자/서류 공지 (17:00): 새 공지가 있을 때만 ---

@@ -6,8 +6,9 @@ interface NewsSectionProps {
   category?: string;
   onMoreClick?: (sub?: string) => void;
   onArticleClick?: (item: BoardItem) => void;
+  userRegion?: string;
 }
 
-export function NewsSection({ onMoreClick, onArticleClick }: NewsSectionProps) {
-  return <BoardSection board="news" onOpen={onArticleClick} onMore={onMoreClick} />;
+export function NewsSection({ onMoreClick, onArticleClick, userRegion }: NewsSectionProps) {
+  return <BoardSection board="news" onOpen={onArticleClick} onMore={onMoreClick} userRegion={userRegion} />;
 }

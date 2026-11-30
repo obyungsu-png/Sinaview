@@ -21,6 +21,7 @@ export interface BoardItem {
   content?: string; // AI 기사 본문
   ai?: boolean;
   isSample?: boolean;
+  city?: string;
 }
 
 export interface BoardMeta {
@@ -44,6 +45,21 @@ const GUIDES: Record<Exclude<BoardKey, 'news'>, Guide[]> = { visa: VISA_GUIDES, 
 
 const fromGuide = (board: BoardKey) => (g: Guide): BoardItem => ({ ...g, board });
 
+const REGION_ALIASES: Record<string, string[]> = {
+  연태: ['연태', '옌타이', '烟台', 'yantai'],
+  청도: ['청도', '칭다오', '青岛', 'qingdao'],
+};
+
+function canonicalRegion(region?: string) {
+  if (!region) return undefined;
+  return Object.entries(REGION_ALIASES).find(([, aliases]) => aliases.includes(region))?.[0] ?? region;
+}
+
+function articleCity(article: MarketNewsItem) {
+  const text = [article.title, article.originalTitle, article.summary, article.content, article.source].join(' ').toLowerCase();
+  return Object.entries(REGION_ALIASES).find(([, aliases]) => aliases.some((alias) => text.includes(alias.toLowerCase())))?.[0];
+}
+
 const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem => ({
   id: 'ai-' + (a.id || a.url),
   board,
@@ -55,18 +71,23 @@ const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem
   content: a.content,
   ai: true,
   isSample: a.isSample,
+  city: articleCity(a),
 });
 
 const byDate = (a: BoardItem, b: BoardItem) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0);
 
-/** 게시판 글 목록 (안내 글 + AI 소식, 최신순). AI 기사가 아직 안 왔으면 안내 글만 */
-export function useBoardItems(board: BoardKey): { items: BoardItem[]; subs: string[] } {
+/** 게시판 글 목록 (안내 글 + AI 소식). 중국소식은 사용자 도시 기사 최대 2건을 먼저 보여 준다 */
+export function useBoardItems(board: BoardKey, region?: string): { items: BoardItem[]; subs: string[] } {
   const news = useAiArticles('/news/china');
   const notices = useAiArticles('/notices/visa');
   if (board === 'news') {
     const items = news.map(fromAi('news')).sort(byDate);
     const subs = [...new Set(items.map((i) => i.sub))];
-    return { items, subs };
+    const city = canonicalRegion(region);
+    if (!city) return { items, subs };
+    const local = items.filter((item) => item.city === city).slice(0, 2);
+    const localIds = new Set(local.map((item) => item.id));
+    return { items: [...local, ...items.filter((item) => !localIds.has(item.id))], subs };
   }
   const guides = GUIDES[board].map(fromGuide(board));
   const ai =

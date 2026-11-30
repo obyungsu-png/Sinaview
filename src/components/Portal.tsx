@@ -449,6 +449,7 @@ export function Portal() {
                         category={activeNewsCategory} 
                         onMoreClick={(sub?: string) => openBoard('news', undefined, sub)}
                         onArticleClick={handleNewsArticleClick}
+                        userRegion={currentUser?.region}
                       />
                     </div>
                   </div>

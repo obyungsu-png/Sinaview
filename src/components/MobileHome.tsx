@@ -181,7 +181,7 @@ export function MobileHome({
       </div>
       <div className="mobile-compact">
       <Suspense fallback={<Spinner/>}>
-        {contentTab==='news'       && <NewsSection category="중국소식" onMoreClick={(sub)=>onBoardOpen?.('news',undefined,sub)} onArticleClick={(it)=>onBoardOpen?.('news',it.id)}/>}
+        {contentTab==='news'       && <NewsSection category="중국소식" onMoreClick={(sub)=>onBoardOpen?.('news',undefined,sub)} onArticleClick={(it)=>onBoardOpen?.('news',it.id)} userRegion={currentUser?.region}/>}
         {contentTab==='visa'       && <VisaDocumentSection category="비자/서류" onMoreClick={(sub)=>onBoardOpen?.('visa',undefined,sub)} onArticleClick={onVisaArticleClick}/>}
         {contentTab==='education'  && <EducationSection category="교육" onMoreClick={(sub)=>onBoardOpen?.('education',undefined,sub)} onArticleClick={onEducationArticleClick} userRegion={currentUser?.region}/>}
         {contentTab==='yellow'     && <YellowPagesSection category="엘로우 페이지" onMoreClick={()=>onNavigate?.('yellowpages')}/>}

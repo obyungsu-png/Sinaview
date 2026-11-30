@@ -237,12 +237,12 @@ export function BoardPage({
   target?: BoardTarget | null;
   onBack: () => void;
   onLink: BoardLinkHandler;
-  currentUser?: { id: string; name: string } | null;
+  currentUser?: { id: string; name: string; region?: string } | null;
   isAdmin?: boolean;
   top?: ReactNode; // 목록 위에 넣을 내용 (예: 자동차의 운전면허 바로가기)
 }) {
   const meta = BOARD_META[board];
-  const { items, subs } = useBoardItems(board);
+  const { items, subs } = useBoardItems(board, currentUser?.region);
   const base = BOARD_PATH[board];
   // 지금 열린 글은 주소에서 읽음 (#/visa-documents/글id) → 휴대폰 뒤로 가기·새로고침·공유가 됨
   const readId = () => {
@@ -373,6 +373,7 @@ export function BoardSection({
   extra,
   top,
   footer,
+  userRegion,
 }: {
   board: BoardKey;
   onOpen?: (item: BoardItem) => void;
@@ -381,9 +382,10 @@ export function BoardSection({
   extra?: ReactNode; // 탭 줄 오른쪽 끝
   top?: ReactNode; // 제목 바로 아래, 탭보다 먼저 (예: 자동차의 운전면허 연습)
   footer?: ReactNode;
+  userRegion?: string;
 }) {
   const meta = BOARD_META[board];
-  const { items, subs } = useBoardItems(board);
+  const { items, subs } = useBoardItems(board, userRegion);
   const [sub, setSub] = useState('전체');
   const shown = items.filter((i) => sub === '전체' || i.sub === sub).slice(0, count);
   return (
