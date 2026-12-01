@@ -3128,6 +3128,7 @@ export function ExamRunner({
   onExit,
   seconds = EXAM_SECONDS,
   requireAnswer = false,
+  allowLanguageSwitch = false,
 }: {
   session: ExamSession;
   onChange: (session: ExamSession) => void;
@@ -3135,6 +3136,7 @@ export function ExamRunner({
   onExit: () => void;
   seconds?: number; // 시험 시간(초). 기본 45분
   requireAnswer?: boolean; // 답을 골라야 다음 문제로 넘어감 (학법 감점 시험)
+  allowLanguageSwitch?: boolean; // 만점 교육만 1단계 한국어 / 2단계 중국어
 }) {
   const [index, setIndex] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -3149,12 +3151,17 @@ export function ExamRunner({
   const panelRef = useRef<HTMLDivElement>(null);
   usePhoneFullscreen();
   const [slide, setSlide] = useState<'next' | 'prev' | null>(null);
+  const [level, setLevel] = useMjLevel();
 
   // 일시정지 중에는 멈춘 시각 기준으로 남은 시간을 계산해 타이머가 얼어붙게 함
   const remaining = seconds - Math.floor(((pausedAt ?? now) - session.startedAt) / 1000);
   const answeredCount = Object.keys(session.answers).length;
   const q = session.questions[index];
   const total = session.questions.length;
+  const koreanMode = allowLanguageSwitch && level === 1 && !!q.ko;
+  const mainQ = koreanMode ? q.ko!.q : q.q;
+  const mainO = koreanMode ? (q.t === 'j' ? JUDGE_OPTIONS : q.ko!.o ?? []) : optionsOf(q);
+  const questionLang = koreanMode ? 'ko-KR' : q.ko ? 'zh-CN' : undefined;
   useQuestionImagePrefetch(session.questions, index);
 
   useEffect(() => {
@@ -3259,6 +3266,7 @@ export function ExamRunner({
           <button onClick={onExit} aria-label="시험 그만두기" className="w-11 h-11 rounded-full flex items-center justify-center text-gray-700 active:bg-gray-100">
             <i className="fa-solid fa-chevron-left text-xl"></i>
           </button>
+          {allowLanguageSwitch && <LevelSwitch level={level} onChange={setLevel} size="sm" />}
           <div className="flex-1"></div>
           <button
             onClick={togglePause}
@@ -3285,6 +3293,7 @@ export function ExamRunner({
             {answeredCount}/{total}
             <span className="hidden sm:inline"> 답함</span>
           </span>
+          {allowLanguageSwitch && <LevelSwitch level={level} onChange={setLevel} size="sm" />}
           <span className={`shrink-0 whitespace-nowrap font-mono text-base sm:text-lg px-2 sm:px-3 py-1 rounded ${remaining <= 300 ? 'bg-red-50 text-[#e74c3c]' : 'bg-white text-gray-800'}`}>
             <i className="fa-regular fa-clock mr-1.5"></i>
             {formatTime(remaining)}
@@ -3344,13 +3353,13 @@ export function ExamRunner({
               <div className="flex-none px-4 py-2 border-b border-[#d5d5d5] font-bold text-[14px] text-gray-800">시험 문제</div>
               <div ref={panelRef} className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
                 <h2 className="text-[21px] font-bold text-gray-900 leading-relaxed">
-                  {index + 1}. <span lang={q.ko ? 'zh-CN' : undefined}>{q.q}</span>
+                  {index + 1}. <span lang={questionLang}>{mainQ}</span>
                 </h2>
                 {/* 실전처럼 보기 글자는 읽기 전용 */}
                 <div className="mt-5 space-y-4 text-[17px] text-gray-800">
-                  {optionsOf(q).map((text, i) => (
+                  {mainO.map((text, i) => (
                     <div key={i}>
-                      {LETTERS[i]}、<span lang={q.ko ? 'zh-CN' : undefined}>{text}</span>
+                      {LETTERS[i]}、<span lang={questionLang}>{text}</span>
                     </div>
                   ))}
                 </div>
@@ -3361,7 +3370,7 @@ export function ExamRunner({
                   </div>
                   <div className="flex items-center gap-2 mr-8">
                     <span className="text-[14px] text-gray-600 mr-1">답 고르기:</span>
-                    {optionsOf(q).map((text, i) => (
+                    {mainO.map((text, i) => (
                       <button
                         key={i}
                         onClick={() => select(i)}
@@ -3456,7 +3465,7 @@ export function ExamRunner({
           <div {...swipe} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-3">
             <div key={index} className={slide === 'next' ? 'dl-swipe-next' : slide === 'prev' ? 'dl-swipe-prev' : ''}>
             <h2 className="text-[19px] font-medium text-gray-900 leading-snug">
-              {index + 1}. <span lang={q.ko ? 'zh-CN' : undefined}>{q.q}</span>
+              {index + 1}. <span lang={questionLang}>{mainQ}</span>
             </h2>
             {q.img && (
               <div className="my-3 flex flex-wrap justify-center gap-2">
@@ -3477,7 +3486,7 @@ export function ExamRunner({
             )}
             {/* 보기를 직접 눌러 답 고르기 (네모 칸 없이, 고른 보기는 초록 동그라미) */}
             <div className="mt-4 flex flex-col gap-1" role="radiogroup" aria-label="답 고르기">
-              {optionsOf(q).map((text, i) => {
+              {mainO.map((text, i) => {
                 const chosen = session.answers[index] === i;
                 return (
                   <button
@@ -3497,7 +3506,7 @@ export function ExamRunner({
                     >
                       {chosen ? <i className="fa-solid fa-check"></i> : LETTERS[i]}
                     </span>
-                    <span className="flex-1" lang={q.ko ? 'zh-CN' : undefined}>{text}</span>
+                    <span className="flex-1" lang={questionLang}>{text}</span>
                   </button>
                 );
               })}

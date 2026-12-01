@@ -36,7 +36,7 @@ import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCh
 import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
-import { getMockResults, getProgress, getWrongMap, recordAnswers, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
+import { getFavorites, getMockResults, getProgress, getWrongMap, recordAnswers, setFavorites, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 
 type MjTopic = { c: number; key: string; title: string; zh: string; desc: string; count: number; cards: number[] };
 type MjLine = [string, string, string]; // 중국어, 병음, 한국어
@@ -127,7 +127,8 @@ type View =
   | { mode: 'mock' }
   | { mode: 'fast' }
   | { mode: 'cards' }
-  | { mode: 'quiz'; title: string; questions: DLQuestion[]; storageKey?: string; pool: DLQuestion[]; from: 'topics' | 'fast'; key: number; back?: View }
+  | { mode: 'favorites'; back?: View }
+  | { mode: 'quiz'; title: string; questions: DLQuestion[]; storageKey?: string; pool: DLQuestion[]; from: 'topics' | 'fast' | 'favorites'; key: number; back?: View }
   | { mode: 'wrong'; title: string; pool: DLQuestion[]; from: 'topics' | 'fast'; back?: View }
   | { mode: 'vocab'; start?: 'dict' | 'test'; questionIds?: number[]; title?: string; back?: View };
 
@@ -208,6 +209,7 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
     return (
       <ExamRunner
         session={session}
+        allowLanguageSwitch
         onChange={(next) => setSession({ ...next, resultKey: session.resultKey, back: session.back })}
         onSubmit={finishExam}
         onExit={() => {
@@ -239,16 +241,17 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
     );
   }
 
+  if (view.mode === 'favorites') return <FavoritesHome data={data} onBack={() => go(view.back ?? { mode: 'home' })} onStart={go} />;
   if (view.mode === 'quiz') {
     return (
       <PracticeQuiz
         key={view.key}
         questions={view.questions}
         title={view.title}
-        breadcrumb={view.from === 'fast' ? `${BREADCRUMB} > 속성 과정` : `${BREADCRUMB} > 주제별 연습`}
+        breadcrumb={view.from === 'fast' ? `${BREADCRUMB} > 속성 과정` : view.from === 'favorites' ? `${BREADCRUMB} > 즐겨찾기` : `${BREADCRUMB} > 주제별 연습`}
         storageKey={view.storageKey}
         onBack={() => go(view.back ?? { mode: view.from })}
-        backLabel={view.from === 'fast' ? '속성 과정으로 돌아가기' : '주제별 연습으로 돌아가기'}
+        backLabel={view.from === 'fast' ? '속성 과정으로 돌아가기' : view.from === 'favorites' ? '즐겨찾기로 돌아가기' : '주제별 연습으로 돌아가기'}
         onReviewWrong={() => go({ mode: 'wrong', title: view.title, pool: view.pool, from: view.from, back: view.back })}
       />
     );
@@ -322,11 +325,14 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
   const topicCount = data?.topics.length ?? MJ_SUMMARY.topics;
   const results = getMockResults<MockResult>();
   const best = Math.max(0, ...Object.entries(results).filter(([k]) => k.startsWith('mj-')).map(([, r]) => r.best));
+  const favoriteIds = new Set(getFavorites());
+  const favoriteCount = data ? data.questions.filter((q) => favoriteIds.has(q.id)).length : 0;
   const cards = [
     { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 문제은행 ${qCount}문제를\n${topicCount}개 주제로 나눠 연습` },
     { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `회차별 ${SET_COUNT * SET_ROUNDS}회분 + 랜덤\n중국어 100문제 · 45분` },
     { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '핵심 정리 카드 → 전체 문제\n→ 시험 전날 실전 100문제', hot: true },
     { view: { mode: 'vocab' } as View, icon: 'fa-language', color: '#2E7D7A', title: '📘 단어 시험', desc: '핵심 단어를 한자 + 병음 + 뜻으로\n단어장 · 4지선다 시험 · 틀린 문제 단어', wide: true },
+    { view: { mode: 'favorites' } as View, icon: 'fa-star', color: '#f1b10f', title: '⭐ 즐겨찾기', desc: favoriteCount ? `${favoriteCount}문제 저장됨\n다시 풀고 관리하기` : '저장한 문제를 한곳에서\n다시 풀고 관리하기' },
   ];
   return (
     <div className="max-w-[1100px] mx-auto px-4 pb-12">
@@ -495,16 +501,73 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
   );
 }
 
+function FavoritesHome({ data, onBack, onStart }: { data: MjData; onBack: () => void; onStart: (view: View) => void }) {
+  const [ids, setIds] = useState<number[]>(getFavorites);
+  const questions = data.questions.filter((q) => ids.includes(q.id));
+  const start = (list: DLQuestion[]) => onStart({ mode: 'quiz', title: '⭐ 만점 즐겨찾기', questions: list, storageKey: 'mj-favorites', pool: list, from: 'favorites', key: Date.now(), back: { mode: 'favorites' } });
+  const toggle = (id: number) => {
+    const next = getFavorites().filter((item) => item !== id);
+    setFavorites(next);
+    setIds(next);
+  };
+  return (
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-10">
+      <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
+      <div className="flex flex-wrap items-center gap-3 mb-2">
+        <i className="fa-solid fa-star text-2xl text-[#f1b10f]"></i>
+        <h1 className="text-2xl font-bold text-[#2c3e50]">만점 즐겨찾기</h1>
+        <span className="text-sm text-gray-500">{questions.length}문제</span>
+      </div>
+      <p className="text-sm sm:text-[15px] text-gray-500 mb-5">별표를 눌러 저장한 만점 문제를 모아서 다시 풀어요.</p>
+      {questions.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-5 py-12 text-center">
+          <i className="fa-regular fa-star text-3xl text-[#f1b10f] mb-3"></i>
+          <p className="font-medium text-gray-700 mb-2">아직 즐겨찾기한 문제가 없어요.</p>
+          <p className="text-sm text-gray-500 leading-relaxed">문제 풀이 화면에서 별표를 누륩면 이곳에 저장돼요.</p>
+        </div>
+      ) : (
+        <>
+          <div className="mb-5 p-4 rounded-xl border border-[#bfe2fa] bg-[#eef7fe] flex flex-wrap items-center gap-2">
+            <span className="mr-auto text-[15px] text-gray-700">즐겨찾기한 <b>{questions.length}문제</b>를 복습해 보세요.</span>
+            <button className={btn.primary} onClick={() => start(questions)}>전체 풀기</button>
+            <button className={btn.plain} onClick={() => start(shuffle(questions))}>랜덤으로 풀기</button>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {questions.map((q) => {
+              const topic = data.topics.find((item) => item.c === q.c);
+              return (
+                <article key={q.id} className="flex items-start gap-3 p-4 rounded-xl border border-gray-200 bg-white">
+                  <button type="button" onClick={() => toggle(q.id)} aria-label={`${q.id}번 문제 즐겨찾기 해제`} className="shrink-0 w-8 h-8 rounded-full text-[#f1b10f] hover:bg-[#fff8e1]">
+                    <i className="fa-solid fa-star"></i>
+                  </button>
+                  <div className="min-w-0">
+                    <div className="mb-1 text-xs text-[#2a8bc9]">{topic?.title ?? '만점 교육'} · 문제 {q.id}</div>
+                    <p className="text-[15px] text-gray-800 leading-relaxed">{q.ko?.q ?? q.q}</p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ───────── 모의고사 (필기시험 모의고사와 같은 틀) ─────────
 function MockPage({ sets, onBack, onStart }: { sets: DLQuestion[][]; onBack: () => void; onStart: (no: number | null) => void }) {
   const results = getMockResults<MockResult>();
   const random = results[RANDOM_KEY];
+  const [level, setLevel] = useMjLevel();
   return (
     <div className="max-w-[1200px] mx-auto px-4 py-8">
       <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
       <header className="text-center mb-4">
         <h1 className="text-2xl font-bold text-[#2c3e50] mb-2">만점 교육 모의고사</h1>
-        <p className="text-sm text-gray-500">실제 시험처럼 중국어로만 100문제를 45분 동안 풀어요. 번역은 제출한 뒤 결과 화면에서 볼 수 있어요.</p>
+        <p className="text-sm text-gray-500">1단계는 한국어로, 2단계는 실제 시험처럼 중국어로만 100문제를 45분 동안 풀어요. 시험 중에도 단계를 바꿀 수 있어요.</p>
+        <div className="mt-3 flex justify-center">
+          <LevelSwitch level={level} onChange={setLevel} />
+        </div>
       </header>
       <div className="text-center mb-6">
         <button onClick={() => onStart(null)} className="w-full sm:w-auto px-6 py-3 rounded-lg text-white bg-[#37a7f0] hover:bg-[#2a8bc9]">
@@ -519,7 +582,7 @@ function MockPage({ sets, onBack, onStart }: { sets: DLQuestion[][]; onBack: () 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
         {[
           { icon: 'fa-list-check', label: '문제 수', value: '100문제', sub: '판단형 + 단일 선택형' },
-          { icon: 'fa-language', label: '시험 언어', value: '중국어만', sub: '실제 시험은 일부지역 한국어 가능 · 번역은 결과 화면에서' },
+          { icon: 'fa-language', label: '시험 언어', value: level === 1 ? '한국어' : '중국어만', sub: level === 1 ? '1단계 · 한국어로 문제와 보기 표시' : '2단계 · 실제 시험처럼 중국어로 표시' },
           { icon: 'fa-clock', label: '시험 시간', value: '45분', sub: '시간이 끝나면 자동 제출' },
           { icon: 'fa-award', label: '합격 기준', value: `${PASS_SCORE}점 이상`, sub: '100점 만점, 오답 10문제까지' },
         ].map((item) => (
@@ -568,6 +631,8 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
   const exam = getMockResults<MockResult>()[EXAM100_KEY];
   const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
   const title = `⚡ 만점 문제 ${total}`;
+  const favoriteCount = ordered.filter((q) => getFavorites().includes(q.id)).length;
+  const [level, setLevel] = useMjLevel();
   const steps = [
     {
       no: 1,
@@ -599,7 +664,7 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
       no: 3,
       title: '시험 전날 실전 100문제',
       when: '시험 1일 전',
-      desc: '자주 나오는 주제 비중대로 고른 100문제를 실제 시험처럼 중국어로만 45분 동안 풀어요.',
+      desc: level === 1 ? '자주 나오는 주제 비중대로 고른 100문제를 한국어로 45분 동안 풀어요.' : '자주 나오는 주제 비중대로 고른 100문제를 실제 시험처럼 중국어로만 45분 동안 풀어요.',
       progress: exam ? Math.min(100, exam.best) : 0,
       status: exam ? `최고 ${exam.best}점 · 최근 ${exam.last}점 (${exam.attempts}회)` : '아직 안 봤어요',
       actions: [{ label: '실전 시험 보기', cls: btn.primary, onClick: onExam }],
@@ -609,7 +674,15 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
     <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-12">
       <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
       <header className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50] mb-2">⚡ 만점 교육 속성 과정</h1>
+        <div className="flex flex-wrap items-center gap-3 mb-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50]">⚡ 만점 교육 속성 과정</h1>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <LevelSwitch level={level} onChange={setLevel} size="sm" />
+            <button onClick={() => onGo({ mode: 'favorites' })} className="px-3 py-1.5 rounded-full border border-[#f5d58a] bg-[#fff8e6] text-sm text-[#b9560e] hover:bg-[#ffecb8]">
+              <i className="fa-solid fa-star mr-1.5"></i>즐겨찾기 ({favoriteCount})
+            </button>
+          </div>
+        </div>
         <p className="text-[15px] text-gray-600 leading-relaxed">시험이 얼마 안 남았을 때, 꼭 나오는 것만 3단계로 빠르게 끝내요.</p>
       </header>
       <ol className="flex flex-col gap-4">
