@@ -233,6 +233,7 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
           go(outcome.back);
         }}
         listLabel={outcome.back.mode === 'fast' ? '속성 과정으로' : '모의고사 목록'}
+        allowLanguageSwitch
         groups={{
           title: '주제별 결과',
           rows: data.topics.map((t) => ({ key: t.key, label: `${t.title} (${t.zh})`, ids: new Set(data.questions.filter((q) => q.c === t.c).map((q) => q.id)) })),
@@ -329,7 +330,7 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
   const favoriteCount = data ? data.questions.filter((q) => favoriteIds.has(q.id)).length : 0;
   const cards = [
     { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 문제은행 ${qCount}문제를\n${topicCount}개 주제로 나눠 연습` },
-    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `회차별 ${SET_COUNT * SET_ROUNDS}회분 + 랜덤\n중국어 100문제 · 45분` },
+    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `회차별 ${SET_COUNT}회분 + 랜덤\n중국어 100문제 · 45분` },
     { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '핵심 정리 카드 → 전체 문제\n→ 시험 전날 실전 100문제', hot: true },
     { view: { mode: 'vocab' } as View, icon: 'fa-language', color: '#2E7D7A', title: '📘 단어 시험', desc: '핵심 단어를 한자 + 병음 + 뜻으로\n단어장 · 4지선다 시험 · 틀린 문제 단어', wide: true },
     { view: { mode: 'favorites' } as View, icon: 'fa-star', color: '#f1b10f', title: '⭐ 즐겨찾기', desc: favoriteCount ? `${favoriteCount}문제 저장됨\n다시 풀고 관리하기` : '저장한 문제를 한곳에서\n다시 풀고 관리하기' },
@@ -559,6 +560,8 @@ function MockPage({ sets, onBack, onStart }: { sets: DLQuestion[][]; onBack: () 
   const results = getMockResults<MockResult>();
   const random = results[RANDOM_KEY];
   const [level, setLevel] = useMjLevel();
+  // 7~24회(2바퀴째부터)는 다른 구성으로 바꿀 예정이라 지금은 1~6회만 보여 줌
+  const shown = sets.slice(0, SET_COUNT);
   return (
     <div className="max-w-[1200px] mx-auto px-4 py-8">
       <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
@@ -594,10 +597,10 @@ function MockPage({ sets, onBack, onStart }: { sets: DLQuestion[][]; onBack: () 
           </div>
         ))}
       </div>
-      <h2 className="text-lg font-medium text-gray-800 mb-1">회차별 모의고사 ({sets.length}회분)</h2>
-      <p className="text-xs text-gray-500 mb-4">회차마다 모든 주제에서 골고루 나와요. {SET_COUNT}회씩 한 묶음(1~{SET_COUNT}회, {SET_COUNT + 1}~{SET_COUNT * 2}회 …)을 다 풀면 만점 문제은행 {sets.length * 100 / SET_ROUNDS}문제를 한 번씩 보게 되고, 묶음마다 문제 순서와 조합이 달라요.</p>
+      <h2 className="text-lg font-medium text-gray-800 mb-1">회차별 모의고사 ({shown.length}회분)</h2>
+      <p className="text-xs text-gray-500 mb-4">회차마다 모든 주제에서 골고루 나와요. 1~{shown.length}회를 다 풀면 만점 문제은행 {sets.length * 100 / SET_ROUNDS}문제를 한 번씩 보게 돼요.</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {sets.map((_, i) => {
+        {shown.map((_, i) => {
           const no = i + 1;
           const result = results[`mj-set${no}`];
           return (

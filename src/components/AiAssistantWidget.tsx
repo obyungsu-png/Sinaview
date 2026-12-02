@@ -198,6 +198,13 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
   const [chatInput, setChatInput] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [context, setContext] = useState<AiContext | null>(getAiContext);
+  const [aiProvider, setAiProvider] = useState<'glm' | 'claude'>(() => {
+    try {
+      return localStorage.getItem('driverlicense-ai-provider') === 'claude' ? 'claude' : 'glm';
+    } catch {
+      return 'glm';
+    }
+  });
   const chatEndRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = chatMessages;
@@ -242,15 +249,22 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
 
     try {
       const historyForRequest = newHistory.slice(0, -1).slice(-10).map(msg => ({ role: msg.role, content: msg.prompt ?? msg.content }));
-      const message = prompt ?? userMessage;
+      const user = prompt ?? userMessage;
+      const system = page === 'driverlicense'
+        ? `${DRIVER_LICENSE_AI_GUIDE}\n\n중국 운전면허와 도로교통 질문에만 답변하세요. 다른 국가의 제도를 기준으로 설명하지 마세요.`
+        : "당신은 중국에 거주하는 한국인(재중 한인)을 위한 생활 도우미 AI입니다. 비자, 거류증, 생활정보, 병원, 부동산, 교육, 교통 등 중국 생활 전반에 대해 한국어로 친절하고 정확하게 답변해주세요. 답변은 간결하고 실용적으로 해주세요.";
       const response = await fetch(`${serverUrl}/api/ai-chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          message: page === 'driverlicense' ? `${DRIVER_LICENSE_AI_GUIDE}\n\n${message}` : message,
+          message: page === 'driverlicense' ? `${system}\n\n${user}` : user,
           history: historyForRequest,
+          provider: page === 'driverlicense' ? aiProvider : 'glm',
+          system,
+          user,
+          maxTokens: 2000,
         })
       });
 
@@ -483,6 +497,28 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {page === 'driverlicense' && (
+              <div className="flex items-center gap-3 border-b bg-gray-50 px-5 py-2.5" aria-label="AI 모델 선택">
+                <span className="text-xs font-medium text-gray-500">답변 모델</span>
+                <div role="group" aria-label="답변 모델 선택" className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5">
+                  {(['glm', 'claude'] as const).map((provider) => (
+                    <button
+                      key={provider}
+                      type="button"
+                      aria-pressed={aiProvider === provider}
+                      onClick={() => {
+                        setAiProvider(provider);
+                        try { localStorage.setItem('driverlicense-ai-provider', provider); } catch { /* 저장 불가 환경에서는 현재 세션에서만 유지 */ }
+                      }}
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${aiProvider === provider ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                    >
+                      {provider === 'glm' ? 'GLM' : 'Claude'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {chatMessages.length === 0 ? (
               <div className="flex-1 overflow-y-auto px-5 py-6">

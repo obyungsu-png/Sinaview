@@ -498,13 +498,21 @@ app.notFound((c) => {
 app.post("/make-server-c6687586/api/ai-chat", async (c) => {
   try {
     const body = await c.req.json();
-    const { message, history } = body;
+    const { message, history, provider = "glm" } = body;
     
     if (!message) {
       return c.json({ 
         success: false,
         error: "메시지 내용이 필요합니다." 
       }, 400);
+    }
+
+    if (provider !== "glm" && provider !== "claude") {
+      return c.json({ success: false, error: "지원하지 않는 AI 모델입니다." }, 400);
+    }
+    if (provider === "claude") {
+      const reply = await callClaude(body.system || "", body.user || "", body.maxTokens || 2000, history || []);
+      return c.json({ success: true, reply });
     }
 
     const apiKey = Deno.env.get("GLM_API_KEY");
@@ -752,20 +760,20 @@ async function callGLM(system: string, user: string, maxTokens = 4000, opts: { j
   }
 }
 
-// Claude Sonnet 5 호출 (apiclaude.cc 중계, OpenAI 호환 형식)
-// 키는 Supabase 비밀값 SINAVIEW_CLAUDE_KEY 에만 저장 (다른 곳에서 쓰는 Claude 키들과 구분, 코드·저장소에 넣지 않음). 키가 없으면 GLM 만 사용.
+// Claude API proxy configured by SINAVIEW_CLAUDE_URL; model name is selected by SINAVIEW_CLAUDE_MODEL.
+// Keep credentials in Supabase secrets only; never expose them to the browser.
 const CLAUDE_API_URL = Deno.env.get("SINAVIEW_CLAUDE_URL") || "https://apiclaude.cc/v1/chat/completions";
 const CLAUDE_MODEL = Deno.env.get("SINAVIEW_CLAUDE_MODEL") || "claude-sonnet-5";
 
-async function callClaude(system: string, user: string, maxTokens = 4000) {
+async function callClaude(system: string, user: string, maxTokens = 4000, history: Array<{ role: string; content: string }> = [], model = CLAUDE_MODEL) {
   const apiKey = Deno.env.get("SINAVIEW_CLAUDE_KEY");
   if (!apiKey) throw new Error("SINAVIEW_CLAUDE_KEY 미설정");
   const res = await fetchWithTimeout(CLAUDE_API_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", "User-Agent": "OBS", "Authorization": `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: CLAUDE_MODEL,
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      model,
+      messages: [{ role: "system", content: system }, ...history, { role: "user", content: user }],
       max_tokens: maxTokens,
       temperature: 0.3,
       stream: false,

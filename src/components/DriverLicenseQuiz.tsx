@@ -1117,7 +1117,7 @@ function QuestionCard({
   // 보기 단계(값): 1 한국어(+핵심 단어) / 3 = 화면의 '2단계 중국어'(중국어만, 누르면 한국어) / 2 중국어+회색 한국어(결과·틀린 문제 복습용)
   // 결과·오답 화면(compact 아님)은 만점 문제는 한·중, 필기시험은 한국어 그대로
   const bi = bilingualOf(q);
-  const lv: MjLevel | 0 = !bi ? 0 : compact ? level ?? 1 : q.ko ? 2 : 0;
+  const lv: MjLevel | 0 = !bi ? 0 : compact ? level ?? 1 : level ?? (q.ko ? 2 : 0);
   const mainQ = !bi || lv === 0 ? q.q : lv === 1 ? bi.koQ : bi.zhQ;
   const mainO = !bi || lv === 0 ? optionsOf(q) : lv === 1 ? bi.koO : bi.zhO;
   const subQ = bi && lv >= 2 ? bi.koQ : null;
@@ -3634,6 +3634,7 @@ export function ExamResult({
   onList,
   listLabel = '모의고사 목록',
   groups,
+  allowLanguageSwitch = false,
 }: {
   outcome: ExamOutcome;
   chapters: DLChapter[];
@@ -3641,7 +3642,11 @@ export function ExamResult({
   onList: () => void;
   listLabel?: string;
   groups?: { title: string; rows: { key: string; label: string; ids: Set<number> }[] }; // 단계별 대신 보여 줄 묶음 (만점 교육: 주제별)
+  allowLanguageSwitch?: boolean; // 만점 교육: 틀린 문제를 1단계(한국어) / 2단계(중국어+한국어)로
 }) {
+  const [mjLevel, setMjLevel] = useMjLevel();
+  // 결과 화면의 2단계는 복습용 표시(중국어 원문 + 회색 한국어)
+  const reviewLevel: MjLevel | undefined = allowLanguageSwitch ? (mjLevel === 1 ? 1 : 2) : undefined;
   const passed = outcome.score >= PASS_SCORE;
   const tally = (key: string, label: string, match: (q: DLQuestion) => boolean) => {
     const items = outcome.questions.map((q, i) => ({ q, i })).filter(({ q }) => match(q));
@@ -3705,13 +3710,16 @@ export function ExamResult({
 
       {wrong.length > 0 && (
         <>
-          <h3 className="text-lg font-medium text-gray-800 mb-4">틀린 문제 ({wrong.length}개)</h3>
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <h3 className="text-lg font-medium text-gray-800 mr-auto">틀린 문제 ({wrong.length}개)</h3>
+            {allowLanguageSwitch && <LevelSwitch level={mjLevel} onChange={setMjLevel} size="sm" />}
+          </div>
           <div className="flex flex-col gap-6">
             {wrong.map(({ q, i, selected }) => (
               <div key={q.id} className="p-5 border border-gray-200 rounded-lg">
-                <QuestionCard q={q} label={`${i + 1}.`} selected={selected === undefined ? [] : [selected]} reveal />
+                <QuestionCard q={q} label={`${i + 1}.`} selected={selected === undefined ? [] : [selected]} reveal level={reviewLevel} />
                 {selected === undefined && <div className="mt-3 text-sm text-[#e74c3c]">풀지 않은 문제</div>}
-                <ExplanationBox q={q} selected={selected} />
+                <ExplanationBox q={q} selected={selected} level={reviewLevel} />
               </div>
             ))}
           </div>
