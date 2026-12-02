@@ -3129,6 +3129,7 @@ export function ExamRunner({
   seconds = EXAM_SECONDS,
   requireAnswer = false,
   allowLanguageSwitch = false,
+  koreanSub = false,
 }: {
   session: ExamSession;
   onChange: (session: ExamSession) => void;
@@ -3137,6 +3138,7 @@ export function ExamRunner({
   seconds?: number; // 시험 시간(초). 기본 45분
   requireAnswer?: boolean; // 답을 골라야 다음 문제로 넘어감 (학법 감점 시험)
   allowLanguageSwitch?: boolean; // 만점 교육만 1단계 한국어 / 2단계 중국어
+  koreanSub?: boolean; // 새 실전 100문제의 2단계 중국어+한국어 병행
 }) {
   const [index, setIndex] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -3161,6 +3163,7 @@ export function ExamRunner({
   const koreanMode = allowLanguageSwitch && level === 1 && !!q.ko;
   const mainQ = koreanMode ? q.ko!.q : q.q;
   const mainO = koreanMode ? (q.t === 'j' ? JUDGE_OPTIONS : q.ko!.o ?? []) : optionsOf(q);
+  const subO = koreanSub && level === 3 && q.ko ? (q.t === 'j' ? JUDGE_OPTIONS : q.ko.o ?? []) : [];
   const questionLang = koreanMode ? 'ko-KR' : q.ko ? 'zh-CN' : undefined;
   useQuestionImagePrefetch(session.questions, index);
 
@@ -3354,12 +3357,14 @@ export function ExamRunner({
               <div ref={panelRef} className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
                 <h2 className="text-[21px] font-bold text-gray-900 leading-relaxed">
                   {index + 1}. <span lang={questionLang}>{mainQ}</span>
+                  {subO.length > 0 && <span className="block mt-1 text-[15px] font-normal text-gray-500 leading-snug">{q.ko!.q}</span>}
                 </h2>
                 {/* 실전처럼 보기 글자는 읽기 전용 */}
                 <div className="mt-5 space-y-4 text-[17px] text-gray-800">
                   {mainO.map((text, i) => (
                     <div key={i}>
                       {LETTERS[i]}、<span lang={questionLang}>{text}</span>
+                      {subO[i] && <span className="ml-2 text-[14px] text-gray-500">{subO[i]}</span>}
                     </div>
                   ))}
                 </div>
@@ -3466,6 +3471,7 @@ export function ExamRunner({
             <div key={index} className={slide === 'next' ? 'dl-swipe-next' : slide === 'prev' ? 'dl-swipe-prev' : ''}>
             <h2 className="text-[19px] font-medium text-gray-900 leading-snug">
               {index + 1}. <span lang={questionLang}>{mainQ}</span>
+              {subO.length > 0 && <span className="block mt-1 text-[14px] font-normal text-gray-500 leading-snug">{q.ko!.q}</span>}
             </h2>
             {q.img && (
               <div className="my-3 flex flex-wrap justify-center gap-2">
@@ -3506,7 +3512,10 @@ export function ExamRunner({
                     >
                       {chosen ? <i className="fa-solid fa-check"></i> : LETTERS[i]}
                     </span>
-                    <span className="flex-1" lang={questionLang}>{text}</span>
+                    <span className="flex-1">
+                      <span lang={questionLang}>{text}</span>
+                      {subO[i] && <span className="block text-[14px] font-normal text-gray-500">{subO[i]}</span>}
+                    </span>
                   </button>
                 );
               })}
