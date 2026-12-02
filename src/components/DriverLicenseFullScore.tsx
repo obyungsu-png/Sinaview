@@ -35,8 +35,9 @@ import {
 import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
 import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
+import { ReviewHub } from './DriverLicenseReview';
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
-import { getFavorites, getMockResults, getProgress, getWrongMap, recordAnswers, setFavorites, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
+import { getFavorites, getMockResults, getProgress, getWrongMap, recordAnswers, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 
 type MjTopic = { c: number; key: string; title: string; zh: string; desc: string; count: number; cards: number[] };
 type MjLine = [string, string, string]; // 중국어, 병음, 한국어
@@ -132,6 +133,7 @@ type View =
   | { mode: 'fast' }
   | { mode: 'cards' }
   | { mode: 'favorites'; back?: View }
+  | { mode: 'allWrong'; back?: View }
   | { mode: 'quiz'; title: string; questions: DLQuestion[]; storageKey?: string; pool: DLQuestion[]; from: 'topics' | 'fast' | 'favorites'; key: number; back?: View }
   | { mode: 'wrong'; title: string; pool: DLQuestion[]; from: 'topics' | 'fast'; back?: View }
   | { mode: 'vocab'; start?: 'dict' | 'test'; questionIds?: number[]; title?: string; back?: View };
@@ -250,7 +252,20 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
     );
   }
 
-  if (view.mode === 'favorites') return <FavoritesHome data={data} onBack={() => go(view.back ?? { mode: 'home' })} onStart={go} />;
+  if (view.mode === 'favorites' || view.mode === 'allWrong') {
+    const kind = view.mode === 'favorites' ? 'fav' : 'wrong';
+    return (
+      <ReviewHub
+        key={kind}
+        kind={kind}
+        source="mj"
+        breadcrumb={BREADCRUMB}
+        onBack={() => go(view.back ?? { mode: 'home' })}
+        backLabel="만점 교육으로 돌아가기"
+        onVocabTest={(qs) => go({ mode: 'vocab', start: 'test', questionIds: qs.map((q) => q.id), title: kind === 'fav' ? '즐겨찾기' : '틀린 문제', back: view })}
+      />
+    );
+  }
   if (view.mode === 'quiz') {
     return (
       <PracticeQuiz
@@ -337,7 +352,7 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
   const results = getMockResults<MockResult>();
   const best = Math.max(0, ...Object.entries(results).filter(([k]) => k.startsWith('mj-')).map(([, r]) => r.best));
   const favoriteIds = new Set(getFavorites());
-  const favoriteCount = data ? data.questions.filter((q) => favoriteIds.has(q.id)).length : 0;
+  const favoriteCount = data ? [...data.questions, ...data.real.flatMap((e) => e.questions)].filter((q) => favoriteIds.has(q.id)).length : 0;
   const cards = [
     { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 문제은행 ${qCount}문제를\n${topicCount}개 주제로 나눠 연습` },
     { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `실전 3회 + 회차별 ${SET_COUNT}회분 + 랜덤\n중국어 100문제 · 45분` },
@@ -512,59 +527,6 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
   );
 }
 
-function FavoritesHome({ data, onBack, onStart }: { data: MjData; onBack: () => void; onStart: (view: View) => void }) {
-  const [ids, setIds] = useState<number[]>(getFavorites);
-  const questions = data.questions.filter((q) => ids.includes(q.id));
-  const start = (list: DLQuestion[]) => onStart({ mode: 'quiz', title: '⭐ 만점 즐겨찾기', questions: list, storageKey: 'mj-favorites', pool: list, from: 'favorites', key: Date.now(), back: { mode: 'favorites' } });
-  const toggle = (id: number) => {
-    const next = getFavorites().filter((item) => item !== id);
-    setFavorites(next);
-    setIds(next);
-  };
-  return (
-    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-10">
-      <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
-      <div className="flex flex-wrap items-center gap-3 mb-2">
-        <i className="fa-solid fa-star text-2xl text-[#f1b10f]"></i>
-        <h1 className="text-2xl font-bold text-[#2c3e50]">만점 즐겨찾기</h1>
-        <span className="text-sm text-gray-500">{questions.length}문제</span>
-      </div>
-      <p className="text-sm sm:text-[15px] text-gray-500 mb-5">별표를 눌러 저장한 만점 문제를 모아서 다시 풀어요.</p>
-      {questions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-5 py-12 text-center">
-          <i className="fa-regular fa-star text-3xl text-[#f1b10f] mb-3"></i>
-          <p className="font-medium text-gray-700 mb-2">아직 즐겨찾기한 문제가 없어요.</p>
-          <p className="text-sm text-gray-500 leading-relaxed">문제 풀이 화면에서 별표를 누륩면 이곳에 저장돼요.</p>
-        </div>
-      ) : (
-        <>
-          <div className="mb-5 p-4 rounded-xl border border-[#bfe2fa] bg-[#eef7fe] flex flex-wrap items-center gap-2">
-            <span className="mr-auto text-[15px] text-gray-700">즐겨찾기한 <b>{questions.length}문제</b>를 복습해 보세요.</span>
-            <button className={btn.primary} onClick={() => start(questions)}>전체 풀기</button>
-            <button className={btn.plain} onClick={() => start(shuffle(questions))}>랜덤으로 풀기</button>
-          </div>
-          <div className="flex flex-col gap-2.5">
-            {questions.map((q) => {
-              const topic = data.topics.find((item) => item.c === q.c);
-              return (
-                <article key={q.id} className="flex items-start gap-3 p-4 rounded-xl border border-gray-200 bg-white">
-                  <button type="button" onClick={() => toggle(q.id)} aria-label={`${q.id}번 문제 즐겨찾기 해제`} className="shrink-0 w-8 h-8 rounded-full text-[#f1b10f] hover:bg-[#fff8e1]">
-                    <i className="fa-solid fa-star"></i>
-                  </button>
-                  <div className="min-w-0">
-                    <div className="mb-1 text-xs text-[#2a8bc9]">{topic?.title ?? '만점 교육'} · 문제 {q.id}</div>
-                    <p className="text-[15px] text-gray-800 leading-relaxed">{q.ko?.q ?? q.q}</p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 // ───────── 모의고사 (필기시험 모의고사와 같은 틀) ─────────
 function MockPage({
   sets,
@@ -675,11 +637,13 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
   const solved = solvedOf(ALL_KEY);
   const total = ordered.length;
   const wrong = getWrongMap();
-  const wrongCount = ordered.filter((q) => q.id in wrong).length;
+  // 틀린 문제·즐겨찾기 버튼은 실전 모의고사까지 포함한 만점 교육 전체 (통합 화면과 같은 수)
+  const allMj = useMemo(() => [...data.questions, ...data.real.flatMap((e) => e.questions)], [data]);
+  const wrongCount = allMj.filter((q) => q.id in wrong).length;
   const exam = getMockResults<MockResult>()[EXAM100_KEY];
   const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
   const title = `⚡ 만점 문제 ${total}`;
-  const favoriteCount = ordered.filter((q) => getFavorites().includes(q.id)).length;
+  const favoriteCount = allMj.filter((q) => getFavorites().includes(q.id)).length;
   const [level, setLevel] = useMjLevel();
   const steps = [
     {
@@ -705,7 +669,7 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
           onClick: () => onGo({ mode: 'quiz', title: `${title} (순서대로)`, questions: ordered, storageKey: ALL_KEY, pool: ordered, from: 'fast', key: Date.now() }),
         },
         { label: '랜덤으로 풀기', cls: btn.plain, onClick: () => onGo({ mode: 'quiz', title: `${title} (랜덤)`, questions: shuffle(ordered), pool: ordered, from: 'fast', key: Date.now() }) },
-        ...(wrongCount ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'wrong', title, pool: ordered, from: 'fast' }) }] : []),
+        ...(wrongCount ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'allWrong', back: { mode: 'fast' } }) }] : []),
       ],
     },
     {

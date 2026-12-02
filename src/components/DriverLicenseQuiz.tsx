@@ -16,6 +16,7 @@ import {
   useDriverLicenseRecords,
 } from '../utils/driverLicenseRecords';
 import { askAi, setAiContext } from '../utils/aiAssistant';
+import { ReviewHub } from './DriverLicenseReview';
 
 // 과목1 문제 데이터 (원본: 2026年科目一新规2309题, 한국어 번역본)
 // 과목1 공식 문제 유형은 판단형(判断题)과 단일 선택형(单选题) 두 가지뿐
@@ -1084,7 +1085,7 @@ export function ImageLightbox({ src, caption, onClose }: { src: string; caption?
 
 // 문제 한 개 (연습·오답 노트·결과 화면 공통)
 // compact: 연습 풀이 화면용 - 문제·그림·보기가 한 화면에 들어가도록 작게, 넓은 화면에서는 보기(왼쪽)와 그림(오른쪽)을 나란히
-function QuestionCard({
+export function QuestionCard({
   q,
   label,
   selected,
@@ -1459,7 +1460,7 @@ function fullScoreKoreanExplainPrompt(q: DLQuestion, selected?: number) {
     .join('\n');
 }
 
-function ExplanationBox({
+export function ExplanationBox({
   q,
   selected,
   picks,
@@ -2137,6 +2138,18 @@ export function WrongNotes({
         <div className="flex flex-col gap-6">
           {items.map(({ q, no }) => (
             <div key={q.id} className="p-5 border border-gray-200 rounded-lg">
+              <div className="flex justify-end -mt-1 mb-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    recordAnswers([{ id: q.id, selected: q.a, correct: true }]);
+                    setVersion((v) => v + 1);
+                  }}
+                  className="text-xs px-2.5 py-1 rounded-full border border-gray-200 text-gray-500 hover:border-[#e74c3c] hover:text-[#e74c3c]"
+                >
+                  <i className="fa-solid fa-xmark mr-1"></i>지우기
+                </button>
+              </div>
               <QuestionCard q={q} label={`${no}.`} selected={[wrong[q.id]]} reveal />
               <ExplanationBox q={q} selected={wrong[q.id]} />
             </div>
@@ -2147,11 +2160,9 @@ export function WrongNotes({
   );
 }
 
-// 상단 메뉴 '틀린문제': 모든 연습·모의고사에서 틀린 문제
+// 상단 메뉴 '틀린문제': 필기시험 · 만점 교육 · 학법 감점에서 틀린 문제를 모두 모아 봄 (DriverLicenseReview)
 export function WrongNotesPage({ onBack }: { onBack: () => void }) {
-  const { data, failed } = useDriverLicenseData();
-  if (!data) return <LoadingState failed={failed} onBack={onBack} />;
-  return <WrongNotes pool={data.questions} title="전체" breadcrumb="홈 > 틀린문제" onBack={onBack} backLabel="필기시험으로 돌아가기" />;
+  return <ReviewHub kind="wrong" onBack={onBack} backLabel="필기시험으로 돌아가기" />;
 }
 
 // 필기시험 홈의 통계용: 순서 연습 진행 상황
@@ -2528,54 +2539,9 @@ export function ChapterPracticePage({ onBack, selectedCity }: { onBack: () => vo
 }
 
 // 즐겨찾기한 문제 풀이
+// 상단 메뉴 '즐겨찾기': 모든 과정에서 별표한 문제 (DriverLicenseReview)
 export function FavoritesPractice() {
-  const { data, failed } = useDriverLicenseData();
-  const [started, setStarted] = useState(0);
-  const { version } = useDriverLicenseRecords();
-  const favorites = useMemo(() => {
-    if (!data) return [];
-    const ids = new Set(getFavorites());
-    return data.questions.filter((q) => ids.has(q.id));
-  }, [data, started, version]);
-
-  if (!data) return <LoadingState failed={failed} onBack={() => setStarted((n) => n + 1)} />;
-
-  if (started > 0 && favorites.length > 0) {
-    return (
-      <PracticeQuiz
-        key={started}
-        questions={favorites}
-        title="즐겨찾기 문제"
-        breadcrumb="홈 > 즐겨찾기"
-        onBack={() => setStarted(0)}
-        backLabel="즐겨찾기로 돌아가기"
-      />
-    );
-  }
-
-  return (
-    <div className="max-w-[900px] mx-auto px-4 py-8">
-      <div className="py-4 text-sm text-gray-500 border-b mb-6">현재 위치: 홈 &gt; 즐겨찾기</div>
-      <h2 className="text-2xl mb-3">즐겨찾기 문제 풀이</h2>
-      {favorites.length === 0 ? (
-        <p className="text-gray-600 leading-relaxed">
-          아직 즐겨찾기한 문제가 없습니다. 순서 연습이나 주제별 연습에서 풀이 화면 오른쪽 위의
-          <i className="fa-regular fa-star mx-1 text-[#f1b10f]"></i>
-          (별표)를 누르면 여기에 모입니다.
-        </p>
-      ) : (
-        <>
-          <p className="text-gray-600 mb-6">즐겨찾기한 문제 {favorites.length}개를 다시 풀어 보세요.</p>
-          <button
-            onClick={() => setStarted((n) => n + 1)}
-            className="px-6 py-3 rounded-lg text-white bg-[#37a7f0] hover:bg-[#2a8bc9]"
-          >
-            즐겨찾기 문제 풀기
-          </button>
-        </>
-      )}
-    </div>
-  );
+  return <ReviewHub kind="fav" />;
 }
 
 // ───────────────── ⚡ 속성 과정 ─────────────────

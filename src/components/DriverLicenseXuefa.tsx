@@ -27,6 +27,7 @@ import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCh
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
 import { getMockResults, getProgress, getWrongMap, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 import { VocabPage } from './DriverLicenseVocab';
+import { ReviewHub } from './DriverLicenseReview';
 
 type XfTopic = { c: number; key: string; title: string; zh: string; desc: string; count: number; cards: number[] };
 type XfLine = [string, string, string]; // 중국어, 병음, 한국어
@@ -141,7 +142,7 @@ function XuefaInner({ onBack }: { onBack: () => void }) {
         storageKey={ALL_KEY}
         onBack={() => setView({ mode: 'bank' })}
         backLabel="법규학습은행으로 돌아가기"
-        onReviewWrong={() => setView({ mode: 'wrong', title: '전체', pool: ordered })}
+        onReviewWrong={() => setView({ mode: 'allWrong' })}
       />
     );
   }
@@ -230,6 +231,18 @@ function XuefaInner({ onBack }: { onBack: () => void }) {
       />
     );
   }
+  if (view.mode === 'allWrong') {
+    return (
+      <ReviewHub
+        kind="wrong"
+        source="xf"
+        breadcrumb={BREADCRUMB}
+        onBack={() => go({ mode: 'bank' })}
+        backLabel="법규학습은행으로 돌아가기"
+        onVocabTest={(qs) => go({ mode: 'vocab', start: 'test', questionIds: qs.map((q) => q.id), title: '틀린 문제', back: view })}
+      />
+    );
+  }
   if (view.mode === 'wrong') {
     return (
       <WrongNotes
@@ -256,6 +269,7 @@ type View =
   | { mode: 'exams' }
   | { mode: 'quiz'; title: string; questions: DLQuestion[]; storageKey?: string; pool: DLQuestion[]; key: number; back?: View }
   | { mode: 'wrong'; title: string; pool: DLQuestion[] }
+  | { mode: 'allWrong' }
   | { mode: 'vocab'; start?: 'dict' | 'test'; questionIds?: number[]; title?: string; back?: View };
 
 // ───────── 홈: 시작 전 간단한 설명 + 속성 과정 단계 ─────────
@@ -321,7 +335,7 @@ function XfHome({ data, onBack, onGo }: { data: XfData | null; onBack: () => voi
           onClick: () =>
             onGo(data ? { mode: 'quiz', title: `법규학습은행 ${total}문제 (순서대로)`, questions: ordered, storageKey: ALL_KEY, pool: ordered, key: Date.now() } : { mode: 'quizAll' }),
         },
-        ...(wrongCount > 0 ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'wrong', title: '전체', pool: ordered }) }] : []),
+        ...(wrongCount > 0 ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'allWrong' }) }] : []),
       ],
     },
     {
@@ -442,7 +456,7 @@ function XfBank({ data, onBack, onGo }: { data: XfData; onBack: () => void; onGo
             랜덤으로 풀기
           </button>
           {wrongCount > 0 && (
-            <button className={btn.danger} onClick={() => onGo({ mode: 'wrong', title: '전체', pool: ordered })}>
+            <button className={btn.danger} onClick={() => onGo({ mode: 'allWrong' })}>
               틀린 문제만 ({wrongCount})
             </button>
           )}
