@@ -26,7 +26,7 @@ function RecordSyncNotice({ onLoginClick }: { onLoginClick?: () => void }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 px-4 py-3 rounded-lg bg-[#fff8e6] border border-[#f5d58a] text-sm text-gray-700">
       <i className="fa-solid fa-mobile-screen-button text-[#e0a100]"></i>
       <span className="flex-1 min-w-[200px]">
-        지금은 이 기기에만 저장돼요. <strong>로그인핸도 틀린 문제·진도·모의고사 점수는 이 기기에만 저장됩니다.</strong> Supabase 서버에는 저장하지 않습니다.
+        지금은 이 기기에만 저장돼요. <strong>로그인해도 틀린 문제·즐겨찾기·진도·모의고사 점수는 이 기기에만 저장됩니다.</strong> Supabase 서버에는 저장하지 않습니다.
       </span>
       {onLoginClick && (
         <button onClick={onLoginClick} className="px-4 py-1.5 rounded text-white bg-[#37a7f0] hover:bg-[#2a8bc9] shrink-0">
