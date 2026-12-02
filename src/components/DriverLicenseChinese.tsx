@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react';
 
+// 흐리게 가린 중국어: 가린 글자에는 pointer-events-none — 안쪽 단어(누르면 뜻 팝업)가 탭을 가로채면
+// 모바일에서 눌러도 안 풀리던 문제. 탭은 항상 감싼 버튼이 받아서 한자를 보여 줌
+
 const HAN_RUN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
 const HAN_ONLY = /^[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+$/;
 const HAN_ANY = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
@@ -14,10 +17,10 @@ export function ChineseParts({ text, open = false, onOpen }: { text: string; ope
         HAN_ONLY.test(part) ? (
           onOpen ? (
             <button key={i} type="button" onClick={onOpen} aria-label="한자 보기" className="inline text-inherit">
-              <span className="blur-[4px] select-none" aria-hidden>{part}</span>
+              <span className="blur-[4px] select-none pointer-events-none" aria-hidden>{part}</span>
             </button>
           ) : (
-            <span key={i} className="blur-[4px] select-none" aria-hidden>{part}</span>
+            <span key={i} className="blur-[4px] select-none pointer-events-none" aria-hidden>{part}</span>
           )
         ) : (
           part
@@ -37,7 +40,7 @@ export function BlurredChinese({ children, className = '', inline = false }: { c
       aria-label="한자 보기"
       className={`${inline ? 'inline-block max-w-full align-middle' : 'block w-full'} text-left`}
     >
-      <span className={`${inline ? 'inline-block' : 'block'} blur-[5px] select-none ${className}`} aria-hidden>
+      <span className={`${inline ? 'inline-block' : 'block'} blur-[5px] select-none pointer-events-none ${className}`} aria-hidden>
         {children}
       </span>
     </button>
