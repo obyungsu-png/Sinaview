@@ -197,7 +197,7 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
     recordAnswers(
       finished.questions
         .map((q, i) => ({ id: q.id, selected: finished.answers[i], correct: finished.answers[i] === q.a }))
-        .filter((r) => r.selected !== undefined),
+        .filter((r) => r.selected !== undefined && !r.correct), // 틀린 것만 기록 (맞혀도 목록에서 저절로 빠지지 않음, 지우기로 직접 뺌)
     );
     const prev = getMockResults<MockResult>()[session.resultKey];
     setMockResult(session.resultKey, {

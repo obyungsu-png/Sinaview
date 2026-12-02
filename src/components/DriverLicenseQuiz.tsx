@@ -95,7 +95,7 @@ const LETTERS = 'ABCD';
 const PRIMARY = '#37a7f0';
 const SEQUENTIAL_KEY = 'all';
 
-// 오답 노트: 문제 id → 마지막으로 틀리게 고른 답. 나중에 다시 맞히면 빠짐
+// 오답 노트: 문제 id → 마지막으로 틀리게 고른 답. '지우기'를 눌러야 빠짐 (다시 맞혀도 남아서 반복 복습)
 // (기록은 utils/driverLicenseRecords: 이 기기에 저장하고, 로그인한 회원은 서버에도 저장해 휴대폰·PC에서 이어서 풂)
 const readWrong = getWrongMap;
 
@@ -1690,7 +1690,8 @@ export function PracticeQuiz({
     const ok = isCorrect(q, chosen);
     playTone(ok);
     setProgress((p) => ({ ...p, answers: { ...p.answers, [q.id]: chosen } }));
-    recordAnswers([{ id: q.id, selected: chosen[0], correct: ok }]);
+    // 틀린 문제만 기록: 다시 맞혀도 목록에서 저절로 빠지지 않고, 목록의 '지우기'로 직접 뺌
+    if (!ok) recordAnswers([{ id: q.id, selected: chosen[0], correct: false }]);
     scrollToExplanation();
     setExplanationChoice(null);
     if (ok && autoNext && index < questions.length - 1) timer.current = window.setTimeout(() => goTo(index + 1), 1500);
@@ -2054,7 +2055,7 @@ export function SequentialPracticePage({ onBack }: { onBack: () => void }) {
   );
 }
 
-// 틀린 문제만 모아 보기 → 다시 풀기 (다시 맞히면 목록에서 빠짐)
+// 틀린 문제만 모아 보기 → 다시 풀기 (맞혀도 남음, 문제마다 '지우기'로 뺌)
 export function WrongNotes({
   pool,
   title,
@@ -2130,7 +2131,7 @@ export function WrongNotes({
           </>
         )}
       </div>
-      <p className="text-sm text-gray-500 mb-8">내가 고른 답은 빨간색, 정답은 초록색입니다. 다시 풀어서 맞히면 이 목록에서 빠집니다.</p>
+      <p className="text-sm text-gray-500 mb-8">내가 고른 답은 빨간색, 정답은 초록색입니다. 다시 풀어서 맞혀도 목록에 남아요. 다 익힌 문제는 '지우기'로 빼 주세요.</p>
 
       {items.length === 0 ? (
         <div className="p-8 text-center text-gray-500 bg-gray-50 rounded-lg">틀린 문제가 없어요. 잘하고 있어요!</div>
@@ -2702,7 +2703,7 @@ export function FastCoursePage({ onBack }: { onBack: () => void }) {
     recordAnswers(
       finished.questions
         .map((q, i) => ({ id: q.id, selected: finished.answers[i], correct: finished.answers[i] === q.a }))
-        .filter((r) => r.selected !== undefined),
+        .filter((r) => r.selected !== undefined && !r.correct), // 틀린 것만 기록 (맞혀도 목록에서 저절로 빠지지 않음, 지우기로 직접 뺌)
     );
     const prev = getMockResults<MockResult>()[FAST_EXAM_RESULT];
     setMockResult(FAST_EXAM_RESULT, {
@@ -2976,7 +2977,7 @@ export function MockExamPage({ onBack }: { onBack: () => void }) {
     recordAnswers(
       finished.questions
         .map((q, i) => ({ id: q.id, selected: finished.answers[i], correct: finished.answers[i] === q.a }))
-        .filter((r) => r.selected !== undefined),
+        .filter((r) => r.selected !== undefined && !r.correct), // 틀린 것만 기록 (맞혀도 목록에서 저절로 빠지지 않음, 지우기로 직접 뺌)
     );
     const seconds = Math.min(EXAM_SECONDS, Math.round((Date.now() - finished.startedAt) / 1000));
     if (finished.no !== null) {

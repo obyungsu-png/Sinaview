@@ -602,7 +602,7 @@ export function recordXfExam(outcome: XfExamOutcome) {
   recordAnswers(
     outcome.questions
       .map((q, i) => ({ id: q.id, selected: typeof outcome.answers[i] === 'number' ? (outcome.answers[i] as number) : undefined, correct: outcome.results[i] }))
-      .filter((r) => r.selected !== undefined && r.selected !== -1),
+      .filter((r) => r.selected !== undefined && r.selected !== -1 && !r.correct), // 틀린 것만 기록
   );
   const key = `xf2-exam${outcome.no}`; // 2026-11 판단5·단선10·다선5로 회차를 새로 짜서 기록 키도 새로
   const prev = getMockResults<MockResult>()[key];
