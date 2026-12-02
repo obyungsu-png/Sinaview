@@ -37,8 +37,6 @@ import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
 import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
 import { getFavorites, getMockResults, getProgress, getWrongMap, recordAnswers, setFavorites, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
-import featuredQuestions from '../data/driverLicenseManjeomFeatured.json';
-import featuredImageSizes from '../data/driverLicenseManjeomFeaturedImages.json';
 
 type MjTopic = { c: number; key: string; title: string; zh: string; desc: string; count: number; cards: number[] };
 type MjLine = [string, string, string]; // 중국어, 병음, 한국어
@@ -58,7 +56,6 @@ function loadData() {
         cache = { ...(m.default as unknown as Omit<MjData, 'real'>), real: real.exams };
         registerImageSizes(cache.imgSize);
         registerImageSizes(real.imgSize);
-        registerImageSizes(featuredImageSizes);
         return cache;
       })
       .catch((err) => {
@@ -74,7 +71,6 @@ export function preloadFullScore() {
 }
 // 데이터가 오기 전 첫 화면에 쓰는 숫자 (불러온 뒤에는 실제 값으로 바뀜)
 const MJ_SUMMARY = { questions: 600, topics: 8 };
-const FEATURED_QUESTIONS = featuredQuestions as unknown as DLQuestion[];
 
 function useMjData() {
   const [data, setData] = useState<MjData | null>(cache);
@@ -218,7 +214,6 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
       <ExamRunner
         session={session}
         allowLanguageSwitch
-        koreanSub={session.no === 0}
         onChange={(next) => setSession({ ...next, resultKey: session.resultKey, back: session.back })}
         onSubmit={finishExam}
         onExit={() => {
@@ -291,16 +286,13 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
     return (
       <MockPage
         sets={sets}
-        featured={FEATURED_QUESTIONS}
         real={data.real}
         onStartReal={(exam) => startExam(`만점 교육 ${exam.title}`, exam.questions, exam.key, { mode: 'mock' })}
         onBack={() => go({ mode: 'home' })}
         onStart={(no) =>
           no === null
             ? startExam('만점 교육 랜덤 모의고사', shuffle(data.questions).slice(0, 100), RANDOM_KEY, { mode: 'mock' })
-            : no === 0
-              ? startExam('만점 교육 최신 실전 100문제', FEATURED_QUESTIONS, 'mj-featured', { mode: 'mock' }, 0)
-              : startExam(`만점 교육 제${no}회 모의고사`, sets[no - 1], `mj-set${no}`, { mode: 'mock' }, no)
+            : startExam(`만점 교육 제${no}회 모의고사`, sets[no - 1], `mj-set${no}`, { mode: 'mock' }, no)
         }
       />
     );
@@ -348,7 +340,7 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
   const favoriteCount = data ? data.questions.filter((q) => favoriteIds.has(q.id)).length : 0;
   const cards = [
     { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 문제은행 ${qCount}문제를\n${topicCount}개 주제로 나눠 연습` },
-    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `실전 2회 + 회차별 ${SET_COUNT}회분 + 랜덤\n중국어 100문제 · 45분` },
+    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `실전 3회 + 회차별 ${SET_COUNT}회분 + 랜덤\n중국어 100문제 · 45분` },
     { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '핵심 정리 카드 → 전체 문제\n→ 시험 전날 실전 100문제', hot: true },
     { view: { mode: 'vocab' } as View, icon: 'fa-language', color: '#2E7D7A', title: '📘 단어 시험', desc: '핵심 단어를 한자 + 병음 + 뜻으로\n단어장 · 4지선다 시험 · 틀린 문제 단어', wide: true },
     { view: { mode: 'favorites' } as View, icon: 'fa-star', color: '#f1b10f', title: '⭐ 즐겨찾기', desc: favoriteCount ? `${favoriteCount}문제 저장됨\n다시 풀고 관리하기` : '저장한 문제를 한곳에서\n다시 풀고 관리하기' },
@@ -576,14 +568,12 @@ function FavoritesHome({ data, onBack, onStart }: { data: MjData; onBack: () => 
 // ───────── 모의고사 (필기시험 모의고사와 같은 틀) ─────────
 function MockPage({
   sets,
-  featured = [],
   real,
   onStartReal,
   onBack,
   onStart,
 }: {
   sets: DLQuestion[][];
-  featured?: DLQuestion[];
   real: MjRealExam[];
   onStartReal: (exam: MjRealExam) => void;
   onBack: () => void;
@@ -591,7 +581,6 @@ function MockPage({
 }) {
   const results = getMockResults<MockResult>();
   const random = results[RANDOM_KEY];
-  const featuredResult = results['mj-featured'];
   const [level, setLevel] = useMjLevel();
   // 7~24회(2바퀴째부터)는 다른 구성으로 바꿀 예정이라 지금은 1~6회만 보여 줌
   const shown = sets.slice(0, SET_COUNT);
@@ -606,17 +595,6 @@ function MockPage({
         </div>
       </header>
       <div className="text-center mb-6">
-        {featured.length > 0 && (
-          <div className="mb-4 p-4 rounded-xl border-2 border-[#f5d58a] bg-[#fff8e6]">
-            <button onClick={() => onStart(0)} className="w-full sm:w-auto px-6 py-3 rounded-lg text-white bg-[#d35400] hover:bg-[#b9560e]">
-              <i className="fa-solid fa-bolt mr-2"></i>최신 실전 100문제 시작
-            </button>
-            <div className="mt-2 text-xs text-gray-600">PDF 문항 · 한국어/중국어 병행 해설</div>
-            {featuredResult && (
-              <div className="mt-1 text-xs text-gray-500">최고 <b className={featuredResult.best >= PASS_SCORE ? 'text-[#2ecc71]' : 'text-[#e74c3c]'}>{featuredResult.best}점</b> · {featuredResult.attempts}회 응시</div>
-            )}
-          </div>
-        )}
         <button onClick={() => onStart(null)} className="w-full sm:w-auto px-6 py-3 rounded-lg text-white bg-[#37a7f0] hover:bg-[#2a8bc9]">
           <i className="fa-solid fa-shuffle mr-2"></i>랜덤 모의고사 시작
         </button>
