@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
-import { STAGE_INFO, type StageInfo } from '../data/driverLicenseStages';
+import { STAGE_INFO, type StageInfo, type StageSection } from '../data/driverLicenseStages';
 import { FAST_CARDS } from '../data/driverLicenseFastCards';
-import { bankCheckQuestions, buildSectionGalleries, cardCheckQuestions, sectionCheckQuestions } from '../data/driverLicenseCheckQuestions';
+import { bankCheckQuestions, buildPictureGuide, buildSectionGalleries, cardCheckQuestions, sectionCheckQuestions, type GuidePicture } from '../data/driverLicenseCheckQuestions';
 import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
 import { BlurredChineseParts, ChineseParts } from './DriverLicenseChinese';
 import {
@@ -2182,6 +2182,72 @@ type StageView =
 
 const STAGE_BREADCRUMB = '홈 > 모의고사 > 소형차 필기(과목1) > 주제별 연습';
 
+// 그림 사전 한 주제: 그림마다 이름(정답) + 해설, 처음엔 6장만 → '모두 보기' (그림 문제는 아래 '이 내용 체크'에 함께 들어감)
+const GUIDE_PREVIEW = 6;
+function PictureGuideBlock({
+  pictures,
+  onZoom,
+}: {
+  pictures: GuidePicture[];
+  onZoom: (pic: { src: string; caption?: string }) => void;
+}) {
+  const [all, setAll] = useState(false);
+  if (pictures.length === 0) return null;
+  const shown = all ? pictures : pictures.slice(0, GUIDE_PREVIEW);
+  return (
+    <div className="mt-4">
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-sm font-medium text-gray-700">
+          <i className="fa-regular fa-images mr-1.5 text-[#2a8bc9]"></i>그림으로 보기
+        </span>
+        <span className="text-xs text-gray-500">기출 그림 {pictures.length}장</span>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        {shown.map((pic) => (
+          <figure key={pic.img} className="flex flex-col rounded-lg border border-gray-200 bg-white overflow-hidden">
+            <img
+              src={imageUrl(pic.img)}
+              alt={pic.name ?? pic.desc}
+              loading="lazy"
+              onClick={() => onZoom({ src: pic.img, caption: [pic.name, pic.desc].filter(Boolean).join(' — ') })}
+              className="w-full h-28 sm:h-36 object-contain bg-white cursor-zoom-in p-1.5"
+            />
+            <figcaption className="px-2 pb-2 pt-1 border-t border-gray-100 text-left">
+              {pic.name && <div className="text-[13px] sm:text-sm font-medium text-gray-900 leading-snug">{pic.name}</div>}
+              {pic.desc && <div className="mt-0.5 text-[11.5px] sm:text-xs text-gray-600 leading-snug">{pic.desc}</div>}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      {pictures.length > GUIDE_PREVIEW && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          className="mt-2.5 w-full py-2 rounded-lg border border-gray-300 text-sm text-gray-600 hover:border-[#37a7f0] hover:text-[#2a8bc9]"
+        >
+          {all ? '그림 접기' : `그림 ${pictures.length}장 모두 보기 (${pictures.length - GUIDE_PREVIEW}장 더)`}
+          <i className={`fa-solid fa-chevron-${all ? 'up' : 'down'} ml-1.5 text-xs`}></i>
+        </button>
+      )}
+    </div>
+  );
+}
+
+// '이 내용 체크' 하나에: 소주제 기출 예시·관련 기출 + 그 소주제의 그림 기출 전체 (같은 문제는 한 번만)
+function sectionChecksWithPictures(
+  section: StageSection,
+  examples: DLQuestion[],
+  pool: DLQuestion[],
+  itemKey: string,
+  pictures?: DLQuestion[],
+) {
+  const base = sectionCheckQuestions(section, examples, pool, itemKey);
+  if (!pictures?.length) return base;
+  const seen = new Set(base.map((q) => q.id));
+  const extra = bankCheckQuestions(pictures as never, itemKey).filter((q) => !seen.has(q.id) && (seen.add(q.id), true));
+  return [...base, ...extra];
+}
+
 // 영역 설명: 영역 소개 · 소주제별 핵심 내용(내용 체크) · 함정 · 암기 요령을 보고 풀기 시작
 function StageIntro({
   group,
@@ -2209,6 +2275,9 @@ function StageIntro({
     () => buildSectionGalleries(info?.sections ?? [], group.questions),
     [info, group.questions],
   );
+  // 교통 신호·차량 기초·그림 문제 집중 연습: 표지·표시·신호·계기판 그림을 빠짐없이 (이름 + 설명 + 그림 체크)
+  const guide = useMemo(() => buildPictureGuide(group.key, info?.sections ?? [], group.questions, dataCache?.imgSize), [group.key, info, group.questions]);
+  const guideTotal = guide ? [...guide.pictures.values()].reduce((n, list) => n + list.length, 0) : 0;
   const stageCheckPrefix = `stage:${group.key}:`;
   const checked = info?.sections ? checkedCount(stageCheckPrefix) : 0;
   const [, bumpChecks] = useState(0);
@@ -2265,6 +2334,12 @@ function StageIntro({
               <i className="fa-solid fa-book-open mr-2 text-[#37a7f0]"></i>영역 설명
             </h2>
             <p className="text-[15px] text-gray-700 leading-relaxed">{info.summary}</p>
+            {guide && guideTotal > 0 && (
+              <p className="mt-3 px-3 py-2 rounded-lg bg-[#eef7fe] text-sm text-gray-700">
+                <i className="fa-regular fa-images mr-1.5 text-[#2a8bc9]"></i>
+                이 영역의 기출 그림 <b>{guideTotal}장</b>을 아래 주제별로 모두 넣고 하나씩 설명했어요. 그림을 누르면 크게 보이고, 주제마다 <b>이 내용 체크</b>에 그 그림이 나온 기출까지 모두 들어 있어요.
+              </p>
+            )}
           </section>
 
           {info.sections && info.sections.length > 0 && (
@@ -2316,7 +2391,13 @@ function StageIntro({
                               {section.memo}
                             </div>
                           )}
-                          {(() => {
+                          {guide && (guide.pictures.get(section.title)?.length ?? 0) > 0 ? (
+                            <PictureGuideBlock
+                              pictures={guide.pictures.get(section.title) ?? []}
+                              onZoom={setZoomPic}
+                            />
+                          ) : (
+                          (() => {
                             // 해당 소주제에 배정된 기출 그림 (다른 소주제와 중복 없음)
                             const pics = galleries.get(section.title) ?? [];
                             return pics.length > 0 ? (
@@ -2338,10 +2419,11 @@ function StageIntro({
                                 </div>
                               </div>
                             ) : null;
-                          })()}
+                          })()
+                          )}
                           <ContentCheck
                             itemKey={`${stageCheckPrefix}${section.title}`}
-                            questions={sectionCheckQuestions(section, examples, group.questions, `${stageCheckPrefix}${section.title}`)}
+                            questions={sectionChecksWithPictures(section, examples, group.questions, `${stageCheckPrefix}${section.title}`, guide?.questions.get(section.title))}
                             onDone={() => {
                               scrollToId(`stage-sec-${i + 1}`);
                               bumpChecks((n) => n + 1);

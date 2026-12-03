@@ -272,3 +272,263 @@ export function sectionCheckQuestions(
     : [];
   return bankCheckQuestions([...examples, ...matched], itemKey);
 }
+
+// ── 그림 사전: 교통 표지·노면 표시·신호등·수신호·계기판·조작 장치 그림을 '빠짐없이' 소주제에 나눠 보여 줌 ──
+// - 교통 신호(a4), 차량 기초 지식(a6), 그림 문제 집중 연습(k-sign·k-sig·k-pic의 차량 그림)에서 사용
+// - 사람·차가 나오는 상황 그림(k-pic의 도로 상황)은 넣지 않음 — 규칙·경고·표지·신호·차량 기초 그림만
+// - 그림 하나에 문제가 여럿이면 뜻이 가장 분명한 문제(선택형 정답 이름 > 판단형 '맞음')로 이름을 붙이고 해설로 설명
+// - 그 그림이 나온 기출 전체는 소주제의 '이 내용 체크'에 함께 넣음
+
+export type PictureBankQuestion = BankQuestion & { c?: number; k?: string };
+export type GuidePicture = { img: string; name?: string; desc: string; ids: number[] };
+export type PictureGuide = { pictures: Map<string, GuidePicture[]>; questions: Map<string, PictureBankQuestion[]> };
+
+type Cat =
+  | 'rail' | 'police' | 'lanesig' | 'signal' | 'warn1' | 'warn2' | 'prohibit' | 'yield' | 'instruct'
+  | 'guideHwy' | 'guide' | 'markLine' | 'markStop' | 'markOther' | 'scene'
+  | 'lamp' | 'engine' | 'alert' | 'air' | 'gauge' | 'switch' | 'pedal' | 'safety' | 'care';
+
+const has = (text: string, re: RegExp) => re.test(text);
+
+// 정답 이름(예: '폭 3m 제한', '직진·좌회전 공용 차로')만 보고 바로 알 수 있는 분류
+function nameCategory(name: string, q: PictureBankQuestion): Cat | null {
+  const n = name.trim();
+  if (q.k === 'sig') return null; // 신호등·수신호는 아래 신호 분류로
+  if (/철도|건널목/.test(n)) return 'rail';
+  if (/방향 화살표|화살표는/.test(q.q)) return 'markOther';
+  if (/양보선|정지선|정차 후 양보선|감속 후 양보선/.test(n)) return 'markStop';
+  if (/경계선|차로선|가장자리선|중앙선|도류선|유도선|대기 구역선|지시 표시선|금지 표시선|감속 표시선|폭 변화 표시선|출구 표시선|입구 표시선|접근 표시선|넘는 것|넘어 주행|넘을 수/.test(n)) return 'markLine';
+  if (/주차면|정류장$|격자선|중심 원|횡단보도선|횡단보도 예고|확인선|노면 돌출|노면 움푹|울퉁불퉁한 노면|물 넘치는 노면|최고 속도 d|최저 속도 d|속도 제한 표시|트램|노면전차/.test(n)) return 'markOther';
+  if (/주의$|주의 표지/.test(n)) return /어린이|학교|보행자|노인|장애인|자전거|비동력차|가축|동물/.test(n) ? 'warn2' : 'warn1';
+  if (/우회$|공사 구간|사고 다발/.test(n)) return 'warn2';
+  if (/신호가 잠시 해제|신호등 주의/.test(n)) return 'signal';
+  if (/할 수 없음|만 가능$/.test(n)) return 'prohibit';
+  if (/^횡단보도$/.test(n)) return 'instruct';
+  if (/^차로 수 (감소|증가)$/.test(n)) return 'guide';
+  if (/교차로$|양방향 통행|양쪽 통행/.test(n) && !/회전교차로|입체/.test(n)) return 'warn1';
+  if (/최저|교행 우선|간선도로 우선|우선$/.test(n)) return 'instruct';
+  if (/양보$|정지 후 양보|감속 후 양보|교행할 때|먼저 보냄|상대 차를 먼저/.test(n)) return 'yield';
+  if (/제한$|제한 해제|해제$|금지|검문|세관|진입 금지|통행 금지|높이 초과|오른쪽 통행$|왼쪽 통행$/.test(n)) return 'prohibit';
+  if (/ETC|요금|고속도로|통행권|나들목|인터체인지/.test(n)) return 'guideHwy';
+  if (/차로 수/.test(n)) return 'warn1';
+  if (/주차장|전망대|휴게|관광|거리$|까지 거리|예고$|번호$|출구|입구|대피|비상|전화|주유소|충전소|서비스|방송|기점|종점|막다른 길|지로|감시 장비|도시|마을 또는/.test(n)) return 'guide';
+  if (/차로$|공용 차로|일방통행로|주행$|통행$|입체교차|회전교차로|전용|지시$|허용$|보행|경적을 울려|끌고 가시오|점등 지시/.test(n)) return 'instruct';
+  if (/커브|좁아|오르막|내리막|교차로|낙석|옆바람|미끄러운|비탈|제방|터널|나루터|다리|서행$|위험|합류|선형 유도|조류|양방향 통행|양쪽 통행|구역$|갓길/.test(n)) return 'warn1';
+  return null;
+}
+
+// 표지·표시·신호의 '뜻'을 묻는 문제가 아니라, 장면 속 차·사람이 어떻게 해야 하는지 묻는 문제
+function isSceneQuestion(q: PictureBankQuestion): boolean {
+  const answer = q.t === 's' ? q.o?.[q.a] ?? '' : '';
+  const aboutSign = /표지|표시|선은|선이|신호|화살표|기호|뜻|의미|무엇|무슨/.test(q.q);
+  const action = q.t === 's' && /기다린다|정차|통과한다|지나간 뒤|한다$|해야|않았다|때문|쉬워서|밖$|줄을|서서|살핀다|보낸다/.test(answer);
+  const people = /행렬|보행자가|학생|사람이|어린이가|아이/.test(`${q.q} ${answer}`);
+  return !aboutSign || action || people;
+}
+
+function signCategory(q: PictureBankQuestion): Cat {
+  const answer = q.t === 's' ? q.o?.[q.a] ?? '' : '';
+  const text = `${q.q} ${answer} ${q.e ?? ''}`;
+  // 길가에 세운 차·교차로를 지나는 차·건너는 사람 같은 도로 장면 그림 (표지·신호 그림이 아님)
+  if (isSceneQuestion(q)) return 'scene';
+  const name = pictureName(q);
+  const byName = name && q.t === 's' ? nameCategory(name, q) : null;
+  if (byName) return byName;
+  if (q.k === 'sig' || has(text, /신호등|빨간불|초록불|노란불|수신호|교통경찰/)) {
+    if (has(text, /철도|건널목/)) return 'rail';
+    if (has(text, /수신호|교통경찰|경찰의/)) return 'police';
+    if (has(text, /차로 신호/)) return 'lanesig';
+    return 'signal';
+  }
+  if (has(text, /[A-Z]차|그림에서|이 차|운전자는|차량이/) && !has(text, /표지는|표시는|표시선은|뜻인가|무슨 표지/)) return 'scene';
+  if (has(text, /철도|건널목/)) return 'rail';
+  if (has(text, /노면|표시선|중앙선|경계선|차로선|가장자리선|정지선|양보선|도류|안전섬|실선|점선|지그재그|톱니/)) {
+    if (has(text, /정지선|양보선|감속 양보|정지 양보|일시 정지선/)) return 'markStop';
+    if (has(text, /중앙선|경계선|차로선|가장자리선|실선|점선|지그재그|톱니|도류|안전섬/) && !has(text, /화살표|숫자|속도|전용|주차|글자|문자/)) return 'markLine';
+    return 'markOther';
+  }
+  if (has(text, /경고 표지|노란 삼각|삼각형/)) {
+    if (has(text, /어린이|학교|보행자|노인|장애인|자전거|가축|동물|우회|공사|시공|사고 다발|주의 대상|비보호/)) return 'warn2';
+    return 'warn1';
+  }
+  if (has(text, /양보 표지|정지 표지|일시 정지|양보하|우선 통행|먼저 통행|교행/)) return 'yield';
+  if (has(text, /금지|제한|해제|빨간 테두리|빨간 원|사선/)) return 'prohibit';
+  if (has(text, /지시 표지|파란 원|파란 사각|파란 바탕|전용 차로|회전교차로|경적을 울려|최저 속도/)) return 'instruct';
+  if (has(text, /고속도로|ETC|요금|출구|입구|휴게소|나들목|분기점|km|비상 전화|서비스 구역/)) return 'guideHwy';
+  if (has(text, /안내|관광|전망대|주차장|방향|지명|거리|초록|갈색|위치|도시/)) return 'guide';
+  if (has(text, /어린이|학교|보행자|자전거|가축|동물|우회|공사|노인/)) return 'warn2';
+  if (has(text, /커브|좁아|합류|교차로|미끄러|낙석|오르막|내리막|비탈|터널|다리|강풍|안개|언덕|굽은|요철|노면 고르지/)) return 'warn1';
+  return 'guide';
+}
+
+function vehicleCategory(q: PictureBankQuestion): Cat {
+  const answer = q.t === 's' ? q.o?.[q.a] ?? '' : '';
+  const text = `${q.q} ${answer} ${q.e ?? ''}`;
+  const light = has(text, /표시등|경고등|기호|계기판에/);
+  if (has(text, /송풍|김서림|성에|에어컨|내기|외기|환기|공기|난방|온풍|앞유리 열선|뒷유리 열선/)) return 'air';
+  const name = q.t === 's' ? answer : '';
+  if (has(name || text, /와이퍼|워셔|등화 주 스위치|복합 스위치|잠금|김 서림 제거 스위치|점화 스위치/)) return 'switch';
+  if (light) {
+    if (has(text, /안개등|전조등|상향|하향|차폭등|위치등|방향지시등|비상등|번호판등/)) return 'lamp';
+    if (has(name || text, /열림|차 문|트렁크|보닛|연료|충전|에어백|안전벨트/)) return 'alert';
+    if (has(text, /엔진|오일|냉각수|온도|제동|브레이크|ABS|배기|점검 엔진/)) return 'engine';
+    return 'alert';
+  }
+  if (has(text, /계기|게이지|속도계|회전계|rpm|연료계|수온계|주행 거리|눈금|바늘/)) return 'gauge';
+  if (has(text, /스위치|와이퍼|점화|시동 키|키를|버튼/)) return 'switch';
+  if (has(text, /페달|레버|핸들|변속|기어|클러치|가속|수동 브레이크|주차 브레이크|손잡이|조작/)) return 'pedal';
+  if (has(text, /헤드레스트|안전벨트|에어백|어린이 안전 좌석|카시트|ABS/)) return 'safety';
+  if (has(text, /안개등|전조등|상향|하향|차폭등|방향지시등|비상등/)) return 'lamp';
+  return 'care';
+}
+
+// 영역별: 그림 분류 → 소주제 제목 (분류가 없으면 마지막 값 = 기본 소주제)
+const STAGE_PICTURE_MAP: Record<string, { kind: 'sign' | 'vehicle'; map: Partial<Record<Cat, string>>; fallback: string }> = {
+  a4: {
+    kind: 'sign',
+    map: {
+      warn1: '경고 표지 ① 도로 모양·노면 상태',
+      warn2: '경고 표지 ② 주의 대상·철도 건널목·우회',
+      rail: '경고 표지 ② 주의 대상·철도 건널목·우회',
+      guideHwy: '안내 표지 (파랑·초록·갈색 사각형)',
+      guide: '안내 표지 (파랑·초록·갈색 사각형)',
+      instruct: '지시 표지 (파란 원·사각형)',
+      markLine: '노면 표시 ① 중앙선·경계선·정지선',
+      markStop: '노면 표시 ① 중앙선·경계선·정지선',
+      prohibit: '금지 표지 (빨간 원·정지·양보)',
+      yield: '금지 표지 (빨간 원·정지·양보)',
+      signal: '신호등·차로 신호등',
+      lanesig: '신호등·차로 신호등',
+      markOther: '노면 표시 ② 화살표·속도·전용 차로·주차',
+      police: '교통신호 종류·교통경찰 수신호',
+    },
+    fallback: '안내 표지 (파랑·초록·갈색 사각형)',
+  },
+  'k-sign': {
+    kind: 'sign',
+    map: {
+      warn1: '경고 표지(노란 삼각형)',
+      warn2: '경고 표지(노란 삼각형)',
+      rail: '경고 표지(노란 삼각형)',
+      prohibit: '금지 표지(빨간 테두리 원)',
+      yield: '양보·우선 표지(교차로·교행)',
+      instruct: '지시 표지(파란 원·사각형)',
+      markStop: '노면 표시: 정지·양보선, 화살표·숫자·기타',
+      markOther: '노면 표시: 정지·양보선, 화살표·숫자·기타',
+      markLine: '노면 표시: 중앙선·차로선·가장자리선',
+      guideHwy: '고속도로 안내 표지(초록)',
+      guide: '일반 도로·관광지 안내 표지',
+      signal: '표지·표시가 있는 실제 도로 상황',
+      lanesig: '표지·표시가 있는 실제 도로 상황',
+      police: '표지·표시가 있는 실제 도로 상황',
+    },
+    fallback: '일반 도로·관광지 안내 표지',
+  },
+  'k-sig': {
+    kind: 'sign',
+    map: {
+      rail: '철도 건널목 신호',
+      police: '교통경찰 수신호',
+      lanesig: '차로 신호등',
+    },
+    fallback: '빨간불·초록불·노란불의 뜻',
+  },
+  a6: {
+    kind: 'vehicle',
+    map: {
+      lamp: '등화 표시등 (안개등·전조등·방향지시등·비상등)',
+      engine: '엔진·제동 경고등',
+      alert: '기타 경고·알림 표시등 (연료·충전·에어백·문·안전벨트)',
+      air: '공조(송풍·환기) 표시',
+      gauge: '계기(게이지) 읽기',
+      switch: '조작 스위치 (등화·와이퍼·점화)',
+      pedal: '페달·레버·핸들 조작',
+      safety: 'ABS·에어백·안전벨트·헤드레스트',
+      care: '차량 점검·관리 상식',
+    },
+    fallback: '차량 점검·관리 상식',
+  },
+  'k-pic': {
+    kind: 'vehicle',
+    map: {
+      lamp: '등화 표시등과 상황별 등화 사용',
+      engine: '계기판 경고등(이상·고장)',
+      alert: '계기판 경고등(이상·고장)',
+      air: '조작 장치·계기',
+      gauge: '조작 장치·계기',
+      switch: '조작 장치·계기',
+      pedal: '조작 장치·계기',
+      safety: '조작 장치·계기',
+      care: '조작 장치·계기',
+    },
+    fallback: '조작 장치·계기',
+  },
+};
+
+function sigCategoryTitle(q: PictureBankQuestion, cat: Cat): string | null {
+  // k-sig 안의 세부 분류 (신호등 문제끼리)
+  if (cat === 'rail' || cat === 'police' || cat === 'lanesig') return null;
+  const text = `${q.q} ${q.t === 's' ? q.o?.[q.a] ?? '' : ''} ${q.e ?? ''}`;
+  if (/점멸|깜박|주의 표지|신호등 표지/.test(text)) return '노란불 점멸·신호등 주의 표지';
+  if (/우회전|좌회전 차|회전 차량|회전하는/.test(text)) return '빨간불 우회전과 회전 차량 양보';
+  if (/교차로/.test(text) && /[A-Z]차|어떻게|해야/.test(text)) return '교차로 통행 판단';
+  return null;
+}
+
+const isPlainName = (text: string) => !!text && !/^(그림\s*\d|\d+[a-z]?$|[A-D]$|①|②|③|④)/.test(text.trim());
+
+function pictureName(q: PictureBankQuestion): string | undefined {
+  if (q.t === 's') {
+    const answer = q.o?.[q.a];
+    if (answer && isPlainName(answer) && /뜻|무엇|무슨|어떤|의미|표지|표시|등은|기호/.test(q.q)) return answer;
+    return undefined;
+  }
+  if (q.a === 0) return q.q.replace(/\.$/, '');
+  return undefined;
+}
+
+const guideCache = new Map<string, PictureGuide | null>();
+
+/** 그림 사전 (해당 영역이 아니면 null → 예전처럼 소주제별 기출 그림 몇 장만) */
+export function buildPictureGuide(
+  stageKey: string,
+  sections: SectionLike[],
+  pool: PictureBankQuestion[],
+  sizes?: Record<string, [number, number]>,
+): PictureGuide | null {
+  const conf = STAGE_PICTURE_MAP[stageKey];
+  if (!conf) return null;
+  const cacheKey = `${stageKey}:${pool.length}`;
+  if (guideCache.has(cacheKey)) return guideCache.get(cacheKey)!;
+  const titles = new Set(sections.map((s) => s.title));
+  const pictures = new Map<string, GuidePicture[]>(sections.map((s) => [s.title, []]));
+  const questions = new Map<string, PictureBankQuestion[]>(sections.map((s) => [s.title, []]));
+  // 그림별로 문제 묶기
+  const byImg = new Map<string, PictureBankQuestion[]>();
+  for (const q of pool) {
+    if (!q.img?.length) continue;
+    if (conf.kind === 'vehicle' && q.c !== 6) continue; // k-pic: 차량 그림만 (도로 상황 그림은 제외)
+    if (conf.kind === 'sign' && q.k && q.k !== 'sign' && q.k !== 'sig') continue;
+    const list = byImg.get(q.img[0]) ?? [];
+    list.push(q);
+    byImg.set(q.img[0], list);
+  }
+  const rankOf = (q: PictureBankQuestion) => (pictureName(q) ? (q.t === 's' ? 3 : 2) : 1);
+  for (const [img, list] of byImg) {
+    const best = [...list].sort((x, y) => rankOf(y) - rankOf(x))[0];
+    // 가로로 긴 작은 사진(운전석·도로 장면, 가로 290~360px·비율 1.75 이상)인데 표지 이름을 묻는 문제가 아니면 장면 그림
+    const size = sizes?.[img];
+    const photoScene = conf.kind === 'sign' && !!size && size[0] >= 290 && size[0] <= 360 && size[0] / size[1] >= 1.75 && (!pictureName(best) || best.t === 'j');
+    const cat = photoScene ? 'scene' : conf.kind === 'sign' ? signCategory(best) : vehicleCategory(best);
+    // 상황 그림(차·사람이 나오는 도로 장면)은 '실제 도로 상황' 소주제가 있는 곳에만
+    if (cat === 'scene' && !conf.map.scene) continue;
+    let title = (stageKey === 'k-sig' ? sigCategoryTitle(best, cat) : null) ?? conf.map[cat] ?? conf.fallback;
+    if (!titles.has(title)) title = conf.fallback;
+    if (!titles.has(title)) continue;
+    pictures.get(title)!.push({ img, name: pictureName(best), desc: best.e ?? '', ids: list.map((q) => q.id) });
+    questions.get(title)!.push(...list);
+  }
+  const guide = { pictures, questions };
+  guideCache.set(cacheKey, guide);
+  return guide;
+}

@@ -1,6 +1,6 @@
 // 암기 카드·핵심 내용 바로 아래에서 여는 인라인 체크
 // - 모두 맞히면 '체크 완료'로 저장하고 다음 내용으로 스크롤
-// - 하나라도 틀리면 해설을 보여 주고 다시 체크
+// - 하나라도 틀리면 해설을 보여 주고, 틀린 문제만 다시 체크 (모두 맞히면 완료)
 import { useEffect, useState } from 'react';
 import { getProgress, setProgress } from '../utils/driverLicenseRecords';
 import { ChineseParts } from './DriverLicenseChinese';
@@ -29,11 +29,13 @@ export function ContentCheck({
   questions,
   onDone,
   blurChinese = false,
+  label,
 }: {
   itemKey: string;
   questions: CheckQuestion[];
   onDone?: () => void;
   blurChinese?: boolean;
+  label?: string; // 버튼 이름 (기본: '이 내용 체크')
 }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
@@ -42,32 +44,48 @@ export function ContentCheck({
   const [result, setResult] = useState<'ok' | 'retry' | null>(null);
   const [showChinese, setShowChinese] = useState(false);
   const [, bump] = useState(0);
-  const questionId = questions[index]?.id;
+  // 이번 회차에 풀 문제 (처음엔 전체, 틀린 뒤엔 틀린 문제만)
+  const [order, setOrder] = useState<number[] | null>(null);
+  const [missed, setMissed] = useState<number[]>([]);
+  const pass = order ?? questions.map((_, i) => i);
+  const questionId = questions[pass[index]]?.id;
   useEffect(() => setShowChinese(false), [questionId, blurChinese]);
 
   if (questions.length === 0) return null;
 
   const done = !!readChecks()[itemKey];
-  const q = questions[index];
-  const last = index === questions.length - 1;
+  const q = questions[pass[index]] ?? questions[0];
+  const last = index === pass.length - 1;
 
   const reset = () => {
     setIndex(0);
     setPicked(null);
     setWrong(0);
+    setMissed([]);
     setResult(null);
     setShowChinese(false);
   };
 
   const start = () => {
     reset();
+    setOrder(null);
+    setOpen(true);
+  };
+
+  const retryMissed = () => {
+    const again = missed;
+    reset();
+    setOrder(again);
     setOpen(true);
   };
 
   const choose = (choice: number) => {
     if (picked !== null) return;
     setPicked(choice);
-    if (choice !== q.answer) setWrong((n) => n + 1);
+    if (choice !== q.answer) {
+      setWrong((n) => n + 1);
+      setMissed((list) => [...list, pass[index]]);
+    }
   };
 
   const next = () => {
@@ -101,13 +119,13 @@ export function ContentCheck({
             done ? 'border-green-500 text-green-700 bg-white' : 'border-[#37a7f0] text-[#2a8bc9] bg-white hover:bg-[#eef7fe]'
           }`}
         >
-          {done ? '✓ 체크 완료 · 다시 체크' : `이 내용 체크 · ${questions.length}문제`}
+          {done ? `✓ ${label ? `${label} 완료` : '체크 완료'} · 다시 체크` : `${label ?? '이 내용 체크'} · ${questions.length}문제`}
         </button>
       ) : (
         <div className="rounded-lg border border-gray-200 bg-[#fafbfc] p-3 sm:p-4 text-[14px] sm:text-[15px]">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs text-gray-500">
-              {result === 'ok' ? '✓ 모두 맞혔어요' : result === 'retry' ? '다시 체크해요' : `체크 ${index + 1}/${questions.length}`}
+              {result === 'ok' ? '✓ 모두 맞혔어요' : result === 'retry' ? '다시 체크해요' : order ? `틀린 문제 다시 ${index + 1}/${pass.length}` : `체크 ${index + 1}/${pass.length}`}
             </span>
             <button
               onClick={() => {
@@ -124,9 +142,12 @@ export function ContentCheck({
             <div className="text-sm text-green-700">✓ 체크 완료 — 다음 내용으로 넘어갑니다.</div>
           ) : result === 'retry' ? (
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm text-[#c0392b]">{questions.length}문제 중 {wrong}개를 틀렸어요.</span>
-              <button onClick={start} className="text-sm px-3 py-1.5 rounded-full bg-[#37a7f0] text-white hover:bg-[#2a8bc9]">
-                다시 체크
+              <span className="text-sm text-[#c0392b]">{pass.length}문제 중 {wrong}개를 틀렸어요.</span>
+              <button onClick={retryMissed} className="text-sm px-3 py-1.5 rounded-full bg-[#37a7f0] text-white hover:bg-[#2a8bc9]">
+                틀린 {wrong}문제 다시 체크
+              </button>
+              <button onClick={start} className="text-sm px-3 py-1.5 rounded-full border border-gray-300 text-gray-600 hover:border-[#37a7f0]">
+                처음부터
               </button>
             </div>
           ) : (
