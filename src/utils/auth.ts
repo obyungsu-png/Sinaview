@@ -45,6 +45,7 @@ export async function signUp(username: string, password: string, region: string)
 }
 
 export async function signOut() {
+  await import('./driverLicenseRecords').then((m) => m.finishDriverLicenseSync()).catch(() => {});
   await supabase.auth.signOut().catch(() => {});
   localStorage.removeItem('currentUser');
 }

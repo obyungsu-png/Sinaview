@@ -11,7 +11,7 @@ import {
   WrongNotesPage,
   readSequentialStats,
 } from '../components/DriverLicenseQuiz';
-import { useDriverLicenseRecords } from '../utils/driverLicenseRecords';
+import { RETENTION_DAYS, startDriverLicenseSync, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 import { EXAM_GUIDE } from '../data/driverLicenseGuide';
 import { FullScorePage, preloadFullScore } from '../components/DriverLicenseFullScore';
 import { XuefaPage, preloadXuefa } from '../components/DriverLicenseXuefa';
@@ -22,17 +22,35 @@ interface DriverLicensePageProps {
 }
 
 function RecordSyncNotice({ onLoginClick }: { onLoginClick?: () => void }) {
+  const { loggedIn, status } = useDriverLicenseRecords();
+  if (!loggedIn) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 px-4 py-3 rounded-lg bg-[#fff8e6] border border-[#f5d58a] text-sm text-gray-700">
+        <i className="fa-solid fa-mobile-screen-button text-[#e0a100]"></i>
+        <span className="flex-1 min-w-[200px]">
+          <strong>비로그인:</strong> 틀린 문제·진도·모의고사 점수를 이 기기에만 저장합니다.<br />
+          <strong>로그인:</strong> 서버에도 저장해 다른 기기에서 이어서 풀 수 있습니다 (최근 {RETENTION_DAYS / 7}주 보관).
+        </span>
+        {onLoginClick && (
+          <button onClick={onLoginClick} className="px-4 py-1.5 rounded text-white bg-[#37a7f0] hover:bg-[#2a8bc9] shrink-0">
+            로그인
+          </button>
+        )}
+      </div>
+    );
+  }
+  const statusText =
+    status === 'syncing' ? '기록을 맞추는 중…' : status === 'error' ? '서버 연결 실패 · 기기에 먼저 저장 중' : '서버에 저장됨';
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 px-4 py-3 rounded-lg bg-[#fff8e6] border border-[#f5d58a] text-sm text-gray-700">
-      <i className="fa-solid fa-mobile-screen-button text-[#e0a100]"></i>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-6 px-4 py-3 rounded-lg bg-[#eef7fe] border border-[#bfe2fa] text-sm text-gray-700">
+      <i className="fa-solid fa-cloud text-[#37a7f0]"></i>
       <span className="flex-1 min-w-[200px]">
-        지금은 이 기기에만 저장돼요. <strong>로그인해도 틀린 문제·즐겨찾기·진도·모의고사 점수는 이 기기에만 저장됩니다.</strong> Supabase 서버에는 저장하지 않습니다.
+        틀린 문제·진도·모의고사 점수를 서버에 저장합니다. 다른 기기에서도 이어서 풀 수 있습니다 (최근 {RETENTION_DAYS / 7}주 보관).
       </span>
-      {onLoginClick && (
-        <button onClick={onLoginClick} className="px-4 py-1.5 rounded text-white bg-[#37a7f0] hover:bg-[#2a8bc9] shrink-0">
-          로그인
-        </button>
-      )}
+      <span className={`text-xs ${status === 'error' ? 'text-[#e74c3c]' : 'text-gray-500'}`}>
+        {status === 'syncing' && <i className="fa-solid fa-rotate fa-spin mr-1"></i>}
+        {statusText}
+      </span>
     </div>
   );
 }
@@ -239,6 +257,9 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
   const [currentView, setCurrentView] = useState<'home' | 'practice' | 'lecture' | 'faq' | 'favorites' | 'sequential' | 'chapter' | 'fast' | 'mock' | 'wrong' | 'app123' | 'fullscore' | 'xuefa'>('home');
   const [introOpen, setIntroOpen] = useState(false);
   useDriverLicenseRecords();
+  useEffect(() => {
+    startDriverLicenseSync();
+  }, []);
   // 만점 교육·학법 감점 문제 데이터를 화면이 뜬 뒤 쉬는 틈에 미리 받아 둠 (탭을 누르면 바로 뜨게)
   useEffect(() => {
     const idle = (cb: () => void) =>
@@ -257,12 +278,6 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
     '베이징', '상하이', '칭다오', '대련', '텐진', 
     '선양', '옌타이', '광저우', '심천', '우한', '웨이하이'
   ];
-
-  // 홈 오른쪽 FAQ 목록에서 눌러 해당 항목으로 바로 이동
-  const openFaq = (anchor?: string) => {
-    setCurrentView('faq');
-    if (anchor) window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
-  };
 
   return (
     <div className="min-h-screen bg-white pb-20" style={{ fontFamily: "'Noto Sans KR', sans-serif" }}>
@@ -968,32 +983,6 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                 </div>
               </div>
 
-              {/* 교통 표지판 리스트 */}
-              <div className="flex justify-between items-center mb-4">
-                <span className="text-base text-gray-900">FAQ</span>
-                <button onClick={() => openFaq()} className="text-xs text-gray-500 hover:text-blue-500">더보기</button>
-              </div>
-
-              <ul>
-                {[
-                  { anchor: 'faq-p1', label: '필기 시험 절차', icon: 'fa-clipboard-list', color: '#3498db' },
-                  { anchor: 'faq-p2', label: '지역 시험장 방문 접수', icon: 'fa-building', color: '#e67e22' },
-                  { anchor: 'faq-p3', label: '신체 검사', icon: 'fa-heart-pulse', color: '#27ae60' },
-                  { anchor: 'faq-p4', label: '이론시험 응시', icon: 'fa-laptop', color: '#9b59b6' },
-                  { anchor: 'faq-p5', label: '면허증 발급', icon: 'fa-id-card', color: '#e74c3c' },
-                ].map((item, i, all) => (
-                  <li
-                    key={item.anchor}
-                    onClick={() => openFaq(item.anchor)}
-                    className={`flex items-center py-3 cursor-pointer group ${i < all.length - 1 ? 'border-b border-dashed border-gray-200' : ''}`}
-                  >
-                    <div className="w-8 h-8 rounded-full flex justify-center items-center text-white text-sm mr-3" style={{ backgroundColor: item.color }}>
-                      <i className={`fa-solid ${item.icon}`}></i>
-                    </div>
-                    <span className="text-sm text-gray-700 group-hover:text-blue-500 transition-colors">{item.label}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
         </div>
