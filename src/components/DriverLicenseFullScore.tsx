@@ -13,6 +13,7 @@ import {
   LevelSwitch,
   LoadingState,
   PASS_SCORE,
+  PictureGuideBlock,
   PracticeQuiz,
   WordList,
   WordPopupHost,
@@ -32,16 +33,29 @@ import {
   type MockResult,
   type Progress,
 } from './DriverLicenseQuiz';
-import { ContentCheck, checkedCount, scrollToId } from './DriverLicenseContentCheck';
+import { ContentCheck, checkedCount, readChecks, scrollToId } from './DriverLicenseContentCheck';
 import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
 import { ReviewHub } from './DriverLicenseReview';
-import type { CheckQuestion } from '../data/driverLicenseCheckQuestions';
+import type { CheckQuestion, GuidePicture } from '../data/driverLicenseCheckQuestions';
+import { MJ_STAGE_INFO, planMjSections } from '../data/driverLicenseManjeomStages';
 import { getFavorites, getMockResults, getProgress, getWrongMap, recordAnswers, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 
 type MjTopic = { c: number; key: string; title: string; zh: string; desc: string; count: number; cards: number[] };
 type MjLine = [string, string, string]; // 중국어, 병음, 한국어
-type MjCard = { topic: string; title: string; zh: string; new: boolean; lines: MjLine[]; memo: MjLine; check: number[]; images?: { src: string; caption?: string }[] };
+// 카드 내용으로 만든 체크 문제(벌점·벌금·속도·거리·표지 숫자 등): q·o는 [중국어, 한국어], a는 정답 번호, e는 한국어 해설
+type MjDrill = { q: [string, string]; o: [string, string][]; a: number; e?: string; img?: string[] };
+type MjCard = {
+  topic: string;
+  title: string;
+  zh: string;
+  new: boolean;
+  lines: MjLine[];
+  memo: MjLine;
+  check: number[]; // 만점 문제은행·실전 모의고사 문제 id
+  drill?: MjDrill[];
+  images?: { src: string; caption?: string }[];
+};
 // 실전 모의고사: 실제 시험 화면(PDF)에서 옮긴 100문제 묶음. 형식은 만점 문제은행과 같음(한·중, 速记口诀)
 type MjRealExam = { key: string; title: string; questions: DLQuestion[] };
 type MjData = { topics: MjTopic[]; questions: DLQuestion[]; cards: MjCard[]; exam: number[]; imgSize: Record<string, [number, number]>; real: MjRealExam[] };
@@ -357,8 +371,6 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
     { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 문제은행 ${qCount}문제를\n${topicCount}개 주제로 나눠 연습` },
     { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `실전 3회 + 회차별 ${SET_COUNT}회분 + 랜덤\n중국어 100문제 · 45분` },
     { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '핵심 정리 카드 → 전체 문제\n→ 시험 전날 실전 100문제', hot: true },
-    { view: { mode: 'vocab' } as View, icon: 'fa-language', color: '#2E7D7A', title: '📘 단어 시험', desc: '핵심 단어를 한자 + 병음 + 뜻으로\n단어장 · 4지선다 시험 · 틀린 문제 단어', wide: true },
-    { view: { mode: 'favorites' } as View, icon: 'fa-star', color: '#f1b10f', title: '⭐ 즐겨찾기', desc: favoriteCount ? `${favoriteCount}문제 저장됨\n다시 풀고 관리하기` : '저장한 문제를 한곳에서\n다시 풀고 관리하기' },
   ];
   return (
     <div className="max-w-[1100px] mx-auto px-4 pb-12">
@@ -387,13 +399,22 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
         </p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 mb-10">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <button onClick={() => onGo({ mode: 'vocab' })} className="px-3 py-1.5 rounded-full border border-[#cfe6e3] bg-[#eef7f6] text-sm text-[#2E7D7A] hover:bg-[#e2f1ef]">
+          <i className="fa-solid fa-language mr-1.5"></i>단어 시험
+        </button>
+        <button onClick={() => onGo({ mode: 'favorites' })} className="px-3 py-1.5 rounded-full border border-[#f5d58a] bg-[#fff8e6] text-sm text-[#b9560e] hover:bg-[#ffecb8]">
+          <i className="fa-solid fa-star mr-1.5"></i>즐겨찾기 ({favoriteCount})
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5 mb-10">
         {cards.map((card) => (
           <button
             key={card.title}
             onClick={() => onGo(card.view)}
             className={`relative flex flex-col justify-center items-center text-center cursor-pointer hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6 ${
-              card.hot ? 'col-span-2 sm:col-span-1 bg-[#fff8ec] border border-[#f7d9a8] hover:bg-[#fff1da]' : card.wide ? 'col-span-2 sm:col-span-1 bg-[#eef7f6] border border-[#cfe6e3] hover:bg-[#e2f1ef]' : 'bg-gray-50 hover:bg-gray-100'
+              card.hot ? 'col-span-2 sm:col-span-1 bg-[#fff8ec] border border-[#f7d9a8] hover:bg-[#fff1da]' : 'bg-gray-50 hover:bg-gray-100'
             }`}
           >
             {card.hot && <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#f39c12] text-white text-[11px]">시간 없을 때</span>}
@@ -487,7 +508,7 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
       <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
       <h1 className="text-2xl font-bold text-[#2c3e50] mb-1">주제별 연습</h1>
       <p className="text-sm sm:text-[15px] text-gray-500 mb-5 leading-relaxed">
-        만점 문제은행 {data.questions.length}문제를 주제별로 나눴어요. 주제를 고르면 <b>핵심 내용</b>(중국어·병음·한국어)을 먼저 보고 문제를 풀어요.
+        만점 문제은행 {data.questions.length}문제를 주제별로 나눴어요. 주제를 고르면 <b>영역 설명</b>(핵심 내용·<span className="text-[#d35400]">🔥 자주 출제</span>·그림·이 내용 체크)을 먼저 보고 문제를 풀어요.
         풀이 화면 위의 <b>보기 단계</b>(1단계 한국어 → 2단계 중국어)로 한국어 도움을 줄여 가세요. <span className="text-[#d35400]">★ 중점</span> 주제가 만점 교육 시험에 특히 많이 나옵니다.
       </p>
       <div className="flex flex-col gap-3">
@@ -497,6 +518,8 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
           const solved = solvedOf(key);
           const total = questions.length;
           const wrongCount = questions.filter((q) => q.id in wrong).length;
+          const sectionCount = MJ_STAGE_INFO[topic.key]?.sections.length ?? 0;
+          const checked = sectionCount ? checkedCount(`mjstage:${topic.key}:`) : 0;
           return (
             <div key={topic.key} className="p-4 sm:p-5 rounded-xl border border-gray-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-1">
@@ -511,12 +534,12 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
                   <div className="h-full bg-[#37a7f0]" style={{ width: `${total ? (solved / total) * 100 : 0}%` }}></div>
                 </div>
                 <span className="shrink-0 text-xs text-gray-500">
-                  {solved}/{total} 풀이{wrongCount ? ` · 틀린 문제 ${wrongCount}` : ''}
+                  {solved}/{total} 풀이{sectionCount ? ` · 체크 ${checked}/${sectionCount}` : ''}{wrongCount ? ` · 틀린 문제 ${wrongCount}` : ''}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button className={btn.primary} onClick={() => onStart({ mode: 'topic', c: topic.c })}>
-                  핵심 내용 보고 {solved > 0 && solved < total ? `이어서 풀기 (${solved}/${total})` : '풀기'}
+                  영역 설명 보고 {solved > 0 && solved < total ? `이어서 풀기 (${solved}/${total})` : '풀기'}
                 </button>
               </div>
             </div>
@@ -690,6 +713,9 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
           <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50]">⚡ 만점 교육 속성 과정</h1>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <LevelSwitch level={level} onChange={setLevel} size="sm" />
+            <button onClick={() => onGo({ mode: 'vocab' })} className="px-3 py-1.5 rounded-full border border-[#cfe6e3] bg-[#eef7f6] text-sm text-[#2E7D7A] hover:bg-[#e2f1ef]">
+              <i className="fa-solid fa-language mr-1.5"></i>단어 시험
+            </button>
             <button onClick={() => onGo({ mode: 'favorites' })} className="px-3 py-1.5 rounded-full border border-[#f5d58a] bg-[#fff8e6] text-sm text-[#b9560e] hover:bg-[#ffecb8]">
               <i className="fa-solid fa-star mr-1.5"></i>즐겨찾기 ({favoriteCount})
             </button>
@@ -746,6 +772,20 @@ function checkQuestions(questions: DLQuestion[], key: string, level: MjLevel): C
       kind: q.t === 'j' ? 'judge' : 'choice',
     };
   });
+}
+
+/** 카드 내용으로 만든 체크 문제 — 1단계는 한국어, 2단계(중국어)는 시험처럼 중국어만 */
+function drillQuestions(drills: MjDrill[], key: string, level: MjLevel): CheckQuestion[] {
+  const pick = ([zh, ko]: [string, string]) => (level === 1 ? ko : level === 3 ? zh : `${zh} (${ko})`);
+  return drills.map((d, n) => ({
+    id: `${key}#d${n}`,
+    prompt: level === 2 ? `${d.q[0]}\n(${d.q[1]})` : pick(d.q),
+    choices: d.o.map(pick),
+    answer: d.a,
+    explain: d.e,
+    img: d.img,
+    kind: 'choice',
+  }));
 }
 
 function LineView({
@@ -818,111 +858,243 @@ function CardWords({ index }: { index: number }) {
   );
 }
 
-/** 주제별 연습: 핵심 내용(중국어·병음·한국어)을 먼저 보고 → 이어서 풀기 */
+// 그림 사전용: 그림 문제 → 이름(정답) + 해설. 보기 단계에 따라 질문·정답을 한국어/중국어로
+const JUDGE_KO = ['맞음 (O)', '틀림 (X)'];
+const JUDGE_ZH = ['正确', '错误'];
+function topicPictures(questions: DLQuestion[], level: MjLevel): GuidePicture[] {
+  const byImg = new Map<string, GuidePicture>();
+  for (const q of questions) {
+    const img = q.img?.[0];
+    if (!img) continue;
+    const prev = byImg.get(img);
+    if (prev) {
+      prev.ids.push(q.id);
+      continue;
+    }
+    const koQ = q.ko?.q ?? q.q;
+    const zhAnswer = q.t === 'j' ? JUDGE_ZH[q.a] : (q.o?.[q.a] ?? '');
+    const koAnswer = q.t === 'j' ? JUDGE_KO[q.a] : (q.ko?.o?.[q.a] ?? zhAnswer);
+    const name = level === 3 ? zhAnswer : level === 2 && zhAnswer !== koAnswer ? `${zhAnswer} (${koAnswer})` : koAnswer;
+    // '이 표지는 무슨 뜻인가?' 같은 짧은 질문은 빼고 이름만 (상황 그림·판단형은 질문 + 정답)
+    const plainSign = q.t !== 'j' && koQ.length <= 30 && /(표지|표시|수신호|신호등).*(뜻|무엇|무슨|종류|차종)/.test(koQ);
+    const ask = plainSign ? undefined : level === 3 ? q.q : koQ;
+    byImg.set(img, { img, name, desc: q.e ?? '', ids: [q.id], ask });
+  }
+  return [...byImg.values()];
+}
+
+/** 주제별 연습 영역 설명 (필기시험 주제별 연습과 같은 틀): 영역 설명 · 자주 나오는 숫자 · 소주제별 핵심 내용(그림·이 내용 체크) · 함정 · 암기 요령 */
 function TopicIntro({ data, topic, onBack, onStart }: { data: MjData; topic: MjTopic; onBack: () => void; onStart: (view: View) => void }) {
+  useDriverLicenseRecords();
+  const [level, setLevel] = useMjLevel();
   const key = `mj-t${topic.c}`;
-  const questions = data.questions.filter((q) => q.c === topic.c);
+  const questions = useMemo(() => data.questions.filter((q) => q.c === topic.c), [data, topic.c]);
+  const byId = useMemo(() => new Map(data.questions.map((q) => [q.id, q])), [data]);
+  const info = MJ_STAGE_INFO[topic.key];
+  const plan = useMemo(() => (info ? planMjSections(info.sections, questions, byId) : null), [info, questions, byId]);
   const solved = solvedOf(key);
   const total = questions.length;
   const wrongCount = questions.filter((q) => q.id in getWrongMap()).length;
+  const images = questions.filter((q) => q.img?.length).length;
+  const [closed, setClosed] = useState<Set<number>>(() => new Set());
   const [zoomPic, setZoomPic] = useState<{ src: string; caption?: string } | null>(null);
-  const words = useMjWords(true);
+  const [, bumpChecks] = useState(0);
+  const checkPrefix = `mjstage:${topic.key}:`;
+  const checked = info ? checkedCount(checkPrefix) : 0;
   const back: View = { mode: 'topic', c: topic.c };
-  const buttons = (
-    <div className="flex flex-wrap gap-2">
+  const text = (value: string) => (level === 1 ? <BlurredChineseParts key={`${value}-${level}`} text={value} /> : value);
+
+  const startButtons = (className: string) => (
+    <div className={`flex flex-wrap gap-2 sm:gap-3 ${className}`}>
       <button
-        className={btn.primary}
         onClick={() => onStart({ mode: 'quiz', title: `${topic.title} (순서대로)`, questions, storageKey: key, pool: questions, from: 'topics', key: Date.now(), back })}
+        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-white bg-[#37a7f0] hover:bg-[#2a8bc9]"
       >
         <i className="fa-solid fa-play mr-2"></i>
         {solved > 0 && solved < total ? `이어서 풀기 (${solved}/${total})` : '순서대로 풀기'}
       </button>
-      <button className={btn.plain} onClick={() => onStart({ mode: 'quiz', title: `${topic.title} (랜덤)`, questions: shuffle(questions), pool: questions, from: 'topics', key: Date.now(), back })}>
+      <button
+        onClick={() => onStart({ mode: 'quiz', title: `${topic.title} (랜덤)`, questions: shuffle(questions), pool: questions, from: 'topics', key: Date.now(), back })}
+        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-gray-300 bg-white text-gray-700 hover:border-[#37a7f0] hover:text-[#37a7f0]"
+      >
         <i className="fa-solid fa-shuffle mr-2"></i>랜덤으로 풀기
       </button>
-      {wrongCount > 0 && (
-        <button className={btn.danger} onClick={() => onStart({ mode: 'wrong', title: topic.title, pool: questions, from: 'topics', back })}>
-          틀린 문제만 ({wrongCount})
-        </button>
-      )}
+      <button
+        onClick={() => onStart({ mode: 'wrong', title: topic.title, pool: questions, from: 'topics', back })}
+        disabled={wrongCount === 0}
+        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-[#e74c3c] bg-white text-[#e74c3c] hover:bg-red-50 disabled:border-gray-200 disabled:text-gray-300 disabled:hover:bg-white disabled:cursor-not-allowed"
+      >
+        <i className="fa-solid fa-circle-xmark mr-2"></i>틀린 문제만 보기 ({wrongCount})
+      </button>
     </div>
   );
+
   return (
-    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-6 sm:py-10">
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-12">
       <BackButton onClick={onBack} label="주제별 연습으로 돌아가기" />
       {zoomPic && <ImageLightbox src={zoomPic.src} caption={zoomPic.caption} onClose={() => setZoomPic(null)} />}
-      <div className="flex flex-wrap items-baseline gap-x-2 mb-1">
-        {FOCUS_TOPICS.has(topic.key) && <span className="text-xs text-[#d35400] font-medium">★ 중점</span>}
-        <h1 className="text-2xl font-bold text-[#2c3e50]">{topic.title}</h1>
-        <span lang="zh-CN" className="text-gray-500">
-          {topic.zh}
-        </span>
+      <div className="text-sm text-gray-400 mb-6">
+        현재위치: {BREADCRUMB} &gt; 주제별 연습
+        <span className="mx-1">&gt;</span>
+        <strong className="text-gray-700">{topic.title}</strong>
       </div>
-      <p className="text-sm sm:text-[15px] text-gray-500 mb-4">
-        {topic.desc} · {total}문제 · {solved}/{total} 풀이
-      </p>
-      {buttons}
-      <h2 className="mt-7 mb-1 text-lg font-bold text-gray-800">핵심 내용</h2>
-      <p className="mb-3 text-sm text-gray-500">시험에 나오는 중국어 표현 그대로 정리했어요. 먼저 읽고 외운 뒤 문제를 풀어 보세요.</p>
-      <div className="flex flex-col gap-3">
-        {topic.cards.map((i) => {
-          const card = data.cards[i];
-          return (
-            <section key={i} className={`p-4 sm:p-5 rounded-xl border ${card.new ? 'border-[#f7d9a8] bg-[#fffaf0]' : 'border-gray-200 bg-white'}`}>
-              <div className="flex items-start gap-2 mb-2">
-                {card.new && <span className="shrink-0 px-2 py-0.5 rounded bg-[#d35400] text-white text-xs font-medium">만점 신규</span>}
-                <h3 className="flex-1 font-bold text-gray-800">
-                  {card.title}{' '}
-                  <span lang="zh-CN" className="text-sm font-normal text-gray-500">
-                    {card.zh}
-                  </span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => speakZh(card.lines.map((l) => l[0]).join('。'))}
-                  aria-label="중국어로 듣기"
-                  className="shrink-0 w-8 h-8 rounded-full bg-[#eef7fe] text-[#2a8bc9] text-sm flex items-center justify-center hover:bg-[#d9edfb]"
-                >
-                  <i className="fa-solid fa-volume-high"></i>
-                </button>
-              </div>
-              <ul className="flex flex-col gap-2.5">
-                {card.lines.map((line, j) => (
-                  <li key={j} className="flex gap-2">
-                    <i className="fa-solid fa-check text-[#37a7f0] mt-1.5 text-xs"></i>
-                    <LineView line={line} level={2} open onOpen={() => undefined} tokens={words?.ct[i]?.[j]} dict={words?.d} />
+
+      <header className="mb-6">
+        {FOCUS_TOPICS.has(topic.key) && <span className="inline-block mb-2 px-2 py-0.5 rounded text-xs text-white bg-[#d35400]">★ 만점 시험 중점 주제</span>}
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50] mb-1">
+          {topic.title}{' '}
+          <span lang="zh-CN" className="text-base sm:text-lg font-normal text-gray-500">
+            {topic.zh}
+          </span>
+        </h1>
+        <div className="text-sm text-gray-500">
+          {total}문제{images > 0 && ` · 그림 문제 ${images}개`}
+          {solved > 0 && ` · ${solved}문제 풀이`}
+          {wrongCount > 0 && <span className="text-[#e74c3c]"> · 틀린 문제 {wrongCount}개</span>}
+        </div>
+      </header>
+
+      {startButtons('mb-6')}
+
+      <div className="mb-8 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-gray-600">보기 단계</span>
+        <LevelSwitch level={level} onChange={setLevel} />
+        <span className="text-xs text-gray-400">핵심 내용의 한자·그림 이름·이 내용 체크가 단계에 맞춰 바뀌어요</span>
+      </div>
+
+      {info && plan ? (
+        <>
+          <section className="mb-6">
+            <h2 className="text-lg font-medium text-gray-800 mb-2">
+              <i className="fa-solid fa-book-open mr-2 text-[#37a7f0]"></i>영역 설명
+            </h2>
+            <p className="text-[15px] text-gray-700 leading-relaxed">{info.summary}</p>
+            {images > 0 && (
+              <p className="mt-3 px-3 py-2 rounded-lg bg-[#eef7fe] text-sm text-gray-700">
+                <i className="fa-regular fa-images mr-1.5 text-[#2a8bc9]"></i>
+                이 주제의 그림 문제 <b>{images}개</b>를 아래 소주제별로 모두 넣고 정답과 해설을 붙였어요. 그림을 누르면 크게 보이고, 소주제마다 <b>이 내용 체크</b>에 그 그림 문제가 함께 들어 있어요.
+              </p>
+            )}
+          </section>
+
+          {info.hotFacts.length > 0 && (
+            <section className="mb-6 p-4 sm:p-5 rounded-lg border border-[#f7c58a] bg-[#fff6ea]">
+              <h2 className="text-base font-bold text-[#d35400] mb-2">🔥 만점 시험에 자주 나오는 숫자·포인트</h2>
+              <ul className="flex flex-col gap-1.5 text-[15px] text-gray-800 leading-relaxed">
+                {info.hotFacts.map((fact) => (
+                  <li key={fact} className="flex gap-2">
+                    <span className="shrink-0 text-[#d35400] font-bold">·</span>
+                    <span>{text(fact)}</span>
                   </li>
                 ))}
               </ul>
-              {card.images && (
-                <div className="mt-3 flex flex-wrap gap-3">
-                  {card.images.map((pic) => (
-                    <figure key={pic.src} className="w-[120px] sm:w-[150px] text-center">
-                      <img
-                        src={`${import.meta.env.BASE_URL}driver-license/img/${pic.src}`}
-                        alt={pic.caption || card.title}
-                        loading="lazy"
-                        onClick={() => setZoomPic({ src: pic.src, caption: pic.caption || card.title })}
-                        className="w-full h-auto rounded border border-gray-200 bg-white cursor-zoom-in"
-                      />
-                      {pic.caption && <figcaption className="mt-1 text-xs text-gray-600 leading-snug">{pic.caption}</figcaption>}
-                    </figure>
-                  ))}
-                </div>
-              )}
-              <div className="mt-3 px-3 py-2 bg-[#fff8e1] rounded text-sm text-gray-800 flex gap-1.5">
-                <span>⚡</span>
-                <LineView line={card.memo} level={2} open onOpen={() => undefined} tokens={words?.ct[i]?.[card.lines.length]} dict={words?.d} />
-              </div>
-              <CardWords index={i} />
             </section>
-          );
-        })}
-      </div>
-      <div className="mt-6 p-4 rounded-xl bg-[#eef7fe] border border-[#bfe2fa]">
-        <p className="mb-3 text-[15px] text-gray-700">핵심 내용을 읽었으면 문제를 풀어 보세요.</p>
-        {buttons}
-      </div>
+          )}
+
+          <section className="mb-6">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h2 className="text-lg font-medium text-gray-800">
+                <i className="fa-solid fa-list-check mr-2 text-[#37a7f0]"></i>핵심 내용{' '}
+                <span className="text-sm font-normal text-gray-500">
+                  (기출 기반 · {info.sections.length}개 주제 · 체크 {checked}/{info.sections.length})
+                </span>
+              </h2>
+              <button
+                onClick={() => setClosed(closed.size ? new Set() : new Set(info.sections.map((_, i) => i)))}
+                className="shrink-0 text-sm text-[#2a8bc9] hover:underline"
+              >
+                {closed.size ? '모두 펼치기' : '모두 접기'}
+              </button>
+            </div>
+            <div className="flex flex-col gap-3">
+              {info.sections.map((section, i) => {
+                const open = !closed.has(i);
+                const itemKey = `${checkPrefix}${section.title}`;
+                const pictures = topicPictures(plan.pictures[i], level);
+                return (
+                  <div
+                    key={section.title}
+                    id={`mj-stage-sec-${i}`}
+                    className={`border rounded-lg bg-white overflow-hidden ${section.hot ? 'border-[#f7c58a]' : 'border-gray-200'}`}
+                  >
+                    <button
+                      onClick={() => {
+                        const next = new Set(closed);
+                        if (open) next.add(i);
+                        else next.delete(i);
+                        setClosed(next);
+                      }}
+                      className={`w-full flex items-center gap-3 px-4 sm:px-5 py-3.5 text-left ${section.hot ? 'bg-[#fff8ef] hover:bg-[#fff1df]' : 'bg-gray-50 hover:bg-gray-100'}`}
+                      aria-expanded={open}
+                    >
+                      <span className="shrink-0 w-7 h-7 rounded-full bg-[#37a7f0] text-white text-sm flex items-center justify-center">{i + 1}</span>
+                      <span className="flex-1 font-medium text-gray-800 text-[15px] sm:text-base">
+                        {section.title}
+                        {section.hot && <span className="ml-2 align-middle inline-block px-1.5 py-0.5 rounded bg-[#d35400] text-white text-[11px] font-medium whitespace-nowrap">🔥 자주 출제</span>}
+                      </span>
+                      {readChecks()[itemKey] && <i className="fa-solid fa-circle-check text-green-500 text-sm" aria-label="체크 완료"></i>}
+                      <i className={`fa-solid fa-chevron-${open ? 'up' : 'down'} text-gray-400 text-sm`}></i>
+                    </button>
+                    {open && (
+                      <div className="px-4 sm:px-5 py-4">
+                        <ul className="flex flex-col gap-2 text-[15px] text-gray-700 leading-relaxed">
+                          {section.points.map((point) => (
+                            <li key={point} className="flex gap-2">
+                              <i className="fa-solid fa-check text-[#37a7f0] mt-1.5 text-xs"></i>
+                              <span>{text(point)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {section.memo && (
+                          <div className="mt-3 px-3 py-2 bg-[#fff8e1] rounded text-sm text-gray-800">
+                            <b className="mr-1.5">암기</b>
+                            {text(section.memo)}
+                          </div>
+                        )}
+                        <PictureGuideBlock pictures={pictures} onZoom={setZoomPic} />
+                        <ContentCheck
+                          key={`${itemKey}-${level}`}
+                          itemKey={itemKey}
+                          questions={checkQuestions(plan.checks[i], itemKey, level)}
+                          blurChinese={level === 1}
+                          onDone={() => {
+                            scrollToId(`mj-stage-sec-${i + 1}`);
+                            bumpChecks((n) => n + 1);
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {info.traps.length > 0 && (
+            <section className="mb-6 p-4 sm:p-5 bg-[#fdf0ef] border border-[#f5c6c1] rounded-lg">
+              <h2 className="text-base font-medium text-[#c0392b] mb-2">
+                <i className="fa-solid fa-triangle-exclamation mr-2"></i>자주 틀리는 함정
+              </h2>
+              <ul className="flex flex-col gap-1.5 text-[15px] text-gray-700 leading-relaxed list-disc pl-5">
+                {info.traps.map((trap) => (
+                  <li key={trap}>{text(trap)}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {info.tip && (
+            <div className="p-4 bg-[#fff8e1] border-l-4 border-[#ffc107] rounded text-[15px] text-gray-800">
+              <b className="mr-2">암기 요령</b>
+              {text(info.tip)}
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mb-6 text-[15px] text-gray-600">{topic.desc}</p>
+      )}
+
+      {startButtons('mt-8')}
     </div>
   );
 }
@@ -935,6 +1107,13 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [zoomPic, setZoomPic] = useState<{ src: string; caption?: string } | null>(null);
   const [, rerender] = useState(0);
+  // 체크 문제는 만점 문제은행 + 실전 모의고사에서 가져옴
+  const lookup = useMemo(() => {
+    const map = new Map(byId);
+    for (const exam of data.real) for (const q of exam.questions) if (!map.has(q.id)) map.set(q.id, q);
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
   useEffect(() => {
     setOpened(new Set());
   }, [level]);
@@ -979,7 +1158,7 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
       <div className="grid sm:grid-cols-2 gap-4">
         {cards.map(({ card, i }) => {
           const isDone = done.has(i);
-          const checks = card.check.map((id) => byId.get(id)).filter((q): q is DLQuestion => !!q);
+          const checks = card.check.map((id) => lookup.get(id)).filter((q): q is DLQuestion => !!q);
           return (
             <div
               key={i}
@@ -1053,7 +1232,7 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
               <ContentCheck
                 key={`${i}-${level}`}
                 itemKey={`mj:${i}`}
-                questions={checkQuestions(checks, `mj:${i}`, level)}
+                questions={[...drillQuestions(card.drill ?? [], `mj:${i}`, level), ...checkQuestions(checks, `mj:${i}`, level)]}
                 blurChinese={level === 1}
                 onDone={() => {
                   scrollToId(`mj-card-${i + 1}`);

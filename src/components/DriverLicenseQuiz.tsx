@@ -2184,7 +2184,7 @@ const STAGE_BREADCRUMB = '홈 > 모의고사 > 소형차 필기(과목1) > 주�
 
 // 그림 사전 한 주제: 그림마다 이름(정답) + 해설, 처음엔 6장만 → '모두 보기' (그림 문제는 아래 '이 내용 체크'에 함께 들어감)
 const GUIDE_PREVIEW = 6;
-function PictureGuideBlock({
+export function PictureGuideBlock({
   pictures,
   onZoom,
 }: {
