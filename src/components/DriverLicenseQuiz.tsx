@@ -2209,11 +2209,17 @@ function PictureGuideBlock({
               src={imageUrl(pic.img)}
               alt={pic.name ?? pic.desc}
               loading="lazy"
-              onClick={() => onZoom({ src: pic.img, caption: [pic.name, pic.desc].filter(Boolean).join(' — ') })}
+              onClick={() => onZoom({ src: pic.img, caption: [pic.ask && `Q. ${pic.ask}`, pic.name && (pic.ask ? `정답: ${pic.name}` : pic.name), pic.desc].filter(Boolean).join(' — ') })}
               className="w-full h-28 sm:h-36 object-contain bg-white cursor-zoom-in p-1.5"
             />
             <figcaption className="px-2 pb-2 pt-1 border-t border-gray-100 text-left">
-              {pic.name && <div className="text-[13px] sm:text-sm font-medium text-gray-900 leading-snug">{pic.name}</div>}
+              {pic.ask && <div className="text-[11.5px] sm:text-xs text-gray-500 leading-snug mb-0.5">Q. {pic.ask}</div>}
+              {pic.name && (
+                <div className="text-[13px] sm:text-sm font-medium text-gray-900 leading-snug">
+                  {pic.ask && <span className="text-green-700 mr-1">정답</span>}
+                  {pic.name}
+                </div>
+              )}
               {pic.desc && <div className="mt-0.5 text-[11.5px] sm:text-xs text-gray-600 leading-snug">{pic.desc}</div>}
             </figcaption>
           </figure>

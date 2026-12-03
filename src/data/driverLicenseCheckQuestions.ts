@@ -280,7 +280,7 @@ export function sectionCheckQuestions(
 // - 그 그림이 나온 기출 전체는 소주제의 '이 내용 체크'에 함께 넣음
 
 export type PictureBankQuestion = BankQuestion & { c?: number; k?: string };
-export type GuidePicture = { img: string; name?: string; desc: string; ids: number[] };
+export type GuidePicture = { img: string; name?: string; desc: string; ids: number[]; ask?: string }; // ask: 상황 그림의 질문 (name = 정답)
 export type PictureGuide = { pictures: Map<string, GuidePicture[]>; questions: Map<string, PictureBankQuestion[]> };
 
 type Cat =
@@ -383,6 +383,49 @@ function vehicleCategory(q: PictureBankQuestion): Cat {
 }
 
 // 영역별: 그림 분류 → 소주제 제목 (분류가 없으면 마지막 값 = 기본 소주제)
+// 1·2·5장: 도로 상황 그림 — 그림 속 상황(질문·정답·해설)으로 소주제를 고름. 위에서부터 처음 맞는 규칙
+const TOPIC_PICTURE_RULES: Record<string, { rules: [string, RegExp][]; fallback: string }> = {
+  a1: {
+    rules: [
+      ['고속도로 진입·진출·금지 행위', /고속도로.*(진입|진출|출구|입구|합류|가속 차로|감속 차로|비상 차로|갓길|요금소|연결로)|(진입|진출|출구|입구|합류|가속 차로|감속 차로|비상 차로|연결로).*고속도로|가속 차로|감속 차로|연결로|비상 차로/],
+      ['고속도로 속도·차로·차간 거리', /고속도로/],
+      ['추월 방법과 추월 금지', /추월/],
+      ['등화·방향지시등 사용', /등을|등화|전조등|상향|하향|방향지시등|비상등|안개등|차폭등/],
+      ['정차·주차 규칙', /정차|주차/],
+      ['교차로 통행·양보 순서', /교차로|회전|우선 통행|통행권|좌회전|우회전/],
+      ['양보·교행·위험 구간', /교행|양보|좁은|다리|철도|건널목|물 넘|산길|비탈|터널|보행자|학교|어린이/],
+      ['일반 도로 제한 속도·견인', /제한 속도|최고 속도|시속|km|견인|속도/],
+    ],
+    fallback: '차로·후진·유턴과 운전자 기본 의무',
+  },
+  a2: {
+    rules: [
+      ['음주·약물 운전 처벌', /음주|술|약물|마약/],
+      ['과속·정원 초과·과적 벌점', /과속|초과|정원|과적|적재/],
+      ['교통사고 현장 처리', /사고.*(현장|대피|신고|경고 표지|삼각)|(현장|대피|신고).*사고/],
+      ['형사책임·면허 재취득 제한', /형사|징역|도주|범죄/],
+      ['벌금·구류·유치(행정처벌)', /벌금|구류|유치|위안/],
+      ['벌점 12점 항목', /12점/],
+      ['벌점 9점·6점 항목', /9점|6점/],
+      ['벌점 3점·1점 항목', /3점|1점|벌점/],
+    ],
+    fallback: '사고 책임·보험·위반 처리',
+  },
+  a5: {
+    rules: [
+      ['안개·비·침수 구간', /안개|비 오|빗길|비가|침수|물 고|물 넘|폭우/],
+      ['빙설·진흙길·강풍과 미끄러짐', /눈길|눈이|빙판|결빙|얼음|진흙|강풍|미끄러/],
+      ['타이어 파열·철도 건널목·화재 등 긴급 상황', /타이어|펑크|파열|철도|건널목|화재|불이|브레이크.*(고장|안 듣)/],
+      ['사고 현장 부상자 응급처치', /부상|응급|구조|출혈|다친/],
+      ['야간 운전과 등화 사용', /야간|밤|등을|상향|하향|전조등/],
+      ['산길·비탈길·교행', /산길|산간|비탈|오르막|내리막|교행|좁은|급커브|커브/],
+      ['추월·추월당할 때·차로 변경', /추월|차로 변경|차로를 바꾸|끼어/],
+      ['보행자·비동력차·특수 차량 양보', /보행자|자전거|비동력|어린이|학생|노인|구급차|소방|긴급 차량|특수 차량|버스|장애인|사람/],
+    ],
+    fallback: '운전 전 준비와 좋은 운전 습관',
+  },
+};
+
 const STAGE_PICTURE_MAP: Record<string, { kind: 'sign' | 'vehicle'; map: Partial<Record<Cat, string>>; fallback: string }> = {
   a4: {
     kind: 'sign',
@@ -489,6 +532,31 @@ function pictureName(q: PictureBankQuestion): string | undefined {
 
 const guideCache = new Map<string, PictureGuide | null>();
 
+// 상황 그림: 그림마다 질문 → 정답 → 해설로 설명
+function buildTopicGuide(topic: { rules: [string, RegExp][]; fallback: string }, sections: SectionLike[], pool: PictureBankQuestion[]): PictureGuide {
+  const titles = new Set(sections.map((s) => s.title));
+  const pictures = new Map<string, GuidePicture[]>(sections.map((s) => [s.title, []]));
+  const questions = new Map<string, PictureBankQuestion[]>(sections.map((s) => [s.title, []]));
+  const byImg = new Map<string, PictureBankQuestion[]>();
+  for (const q of pool) {
+    if (!q.img?.length) continue;
+    const list = byImg.get(q.img[0]) ?? [];
+    list.push(q);
+    byImg.set(q.img[0], list);
+  }
+  for (const [img, list] of byImg) {
+    const best = list.find((q) => q.t === 's') ?? list[0];
+    const answer = best.t === 's' ? best.o?.[best.a] ?? '' : best.a === 0 ? '맞음' : '틀림';
+    const text = `${best.q} ${answer} ${best.e ?? ''}`;
+    let title = topic.rules.find(([, re]) => re.test(text))?.[0] ?? topic.fallback;
+    if (!titles.has(title)) title = topic.fallback;
+    if (!titles.has(title)) continue;
+    pictures.get(title)!.push({ img, ask: best.q, name: answer, desc: best.e ?? '', ids: list.map((q) => q.id) });
+    questions.get(title)!.push(...list);
+  }
+  return { pictures, questions };
+}
+
 /** 그림 사전 (해당 영역이 아니면 null → 예전처럼 소주제별 기출 그림 몇 장만) */
 export function buildPictureGuide(
   stageKey: string,
@@ -496,10 +564,16 @@ export function buildPictureGuide(
   pool: PictureBankQuestion[],
   sizes?: Record<string, [number, number]>,
 ): PictureGuide | null {
-  const conf = STAGE_PICTURE_MAP[stageKey];
-  if (!conf) return null;
   const cacheKey = `${stageKey}:${pool.length}`;
   if (guideCache.has(cacheKey)) return guideCache.get(cacheKey)!;
+  const topic = TOPIC_PICTURE_RULES[stageKey];
+  if (topic) {
+    const guide = buildTopicGuide(topic, sections, pool);
+    guideCache.set(cacheKey, guide);
+    return guide;
+  }
+  const conf = STAGE_PICTURE_MAP[stageKey];
+  if (!conf) return null;
   const titles = new Set(sections.map((s) => s.title));
   const pictures = new Map<string, GuidePicture[]>(sections.map((s) => [s.title, []]));
   const questions = new Map<string, PictureBankQuestion[]>(sections.map((s) => [s.title, []]));
