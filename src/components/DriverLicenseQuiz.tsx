@@ -2255,18 +2255,20 @@ function sectionChecksWithPictures(
 }
 
 // 영역 설명: 영역 소개 · 소주제별 핵심 내용(내용 체크) · 함정 · 암기 요령을 보고 풀기 시작
-function StageIntro({
+export function StageIntro({
   group,
   info,
   onStart,
   onWrong,
   onBack,
+  embedded = false,
 }: {
   group: PracticeGroup;
   info?: StageInfo;
   onStart: (random: boolean) => void;
   onWrong: () => void;
   onBack: () => void;
+  embedded?: boolean;
 }) {
   useDriverLicenseRecords();
   const saved = getProgress<Progress>(group.key);
@@ -2313,25 +2315,29 @@ function StageIntro({
   );
 
   return (
-    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-12">
-      <BackButton onClick={onBack} label="주제별 연습으로 돌아가기" />
+    <div className={embedded ? 'mb-8' : 'max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-12'}>
+      {!embedded && <BackButton onClick={onBack} label="주제별 연습으로 돌아가기" />}
       {zoomPic && <ImageLightbox src={zoomPic.src} caption={zoomPic.caption} onClose={() => setZoomPic(null)} />}
-      <div className="text-sm text-gray-400 mb-6">
-        현재위치: {STAGE_BREADCRUMB}
-        <span className="mx-1">&gt;</span>
-        <strong className="text-gray-700">{group.title}</strong>
-      </div>
-
-      <header className="mb-6">
-        {info?.isNew && <span className="inline-block mb-2 px-2 py-0.5 rounded text-xs text-white bg-[#ff6b6b]">2026 신규 영역</span>}
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50] mb-2">{group.title}</h1>
-        <div className="text-sm text-gray-500">
-          {group.questions.length}문제 · 그림 문제 {images}개{solved > 0 && ` · ${solved}문제 풀이`}
-          {wrongCount > 0 && <span className="text-[#e74c3c]"> · 틀린 문제 {wrongCount}개</span>}
+      {!embedded && (
+        <div className="text-sm text-gray-400 mb-6">
+          현재위치: {STAGE_BREADCRUMB}
+          <span className="mx-1">&gt;</span>
+          <strong className="text-gray-700">{group.title}</strong>
         </div>
-      </header>
+      )}
 
-      {startButtons('mb-8')}
+      {!embedded && (
+        <header className="mb-6">
+          {info?.isNew && <span className="inline-block mb-2 px-2 py-0.5 rounded text-xs text-white bg-[#ff6b6b]">2026 신규 영역</span>}
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50] mb-2">{group.title}</h1>
+          <div className="text-sm text-gray-500">
+            {group.questions.length}문제 · 그림 문제 {images}개{solved > 0 && ` · ${solved}문제 풀이`}
+            {wrongCount > 0 && <span className="text-[#e74c3c]"> · 틀린 문제 {wrongCount}개</span>}
+          </div>
+        </header>
+      )}
+
+      {!embedded && startButtons('mb-8')}
 
       {info && (
         <>
@@ -2480,7 +2486,7 @@ function StageIntro({
         </>
       )}
 
-      {startButtons('mt-8')}
+      {!embedded && startButtons('mt-8')}
     </div>
   );
 }
@@ -3026,7 +3032,7 @@ function assembleExam(draws: ReturnType<typeof examDraws>, round: number, seed: 
 }
 
 // 회차별 고정 문제 (전체 문제 수 ÷ 100 회분): 형태·단계별로 골고루, 큰 묶음은 회차끼리 겹치지 않음
-function buildExamSets(questions: DLQuestion[]) {
+export function buildExamSets(questions: DLQuestion[]) {
   const draws = examDraws(questions, 2026);
   const count = Math.floor(uniquePool(questions).length / EXAM_TOTAL);
   return Array.from({ length: count }, (_, k) => assembleExam(draws, k, 100 + k * 2));

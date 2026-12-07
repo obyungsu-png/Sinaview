@@ -1038,6 +1038,18 @@ export const MJ_STAGE_INFO: Record<string, MjStageInfo> = {
   },
 };
 
+// 만점 주제와 연결할 필기시험(과목1) 영역. 설명은 양쪽 단계에서 읽고, 한국어 문항 풀이는 1단계에서 제공한다.
+export const MJ_WRITTEN_CHAPTERS: Record<string, number[]> = {
+  rules: [2, 3],
+  penalty: [2],
+  license: [3],
+  road: [1],
+  signal: [4],
+  safety: [5, 6],
+  emergency: [2, 9],
+  tech: [7, 8],
+};
+
 // ───────── 소주제별 기출 배정 (그림 · 이 내용 체크) ─────────
 type PlanQuestion = { id: number; t: string; q: string; a: number; o?: string[]; e?: string; img?: string[]; ko?: { q: string; o?: string[] } };
 

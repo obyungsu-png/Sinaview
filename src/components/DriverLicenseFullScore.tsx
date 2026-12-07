@@ -15,16 +15,19 @@ import {
   PASS_SCORE,
   PictureGuideBlock,
   PracticeQuiz,
+  StageIntro,
   WordList,
   WordPopupHost,
   WordStudyHost,
   ZhText,
+  buildExamSets,
   WrongNotes,
   registerImageSizes,
   shuffle,
   speakZh,
   useMjLevel,
   useMjWords,
+  type DLData,
   type DLQuestion,
   type ExamOutcome,
   type ExamSession,
@@ -38,7 +41,9 @@ import { BlurredChinese, BlurredChineseParts } from './DriverLicenseChinese';
 import { VocabPage } from './DriverLicenseVocab';
 import { ReviewHub } from './DriverLicenseReview';
 import type { CheckQuestion, GuidePicture } from '../data/driverLicenseCheckQuestions';
-import { MJ_STAGE_INFO, planMjSections } from '../data/driverLicenseManjeomStages';
+import { MJ_STAGE_INFO, MJ_WRITTEN_CHAPTERS, planMjSections } from '../data/driverLicenseManjeomStages';
+import { STAGE_INFO } from '../data/driverLicenseStages';
+import { FAST_CARDS } from '../data/driverLicenseFastCards';
 import { getFavorites, getMockResults, getProgress, getWrongMap, recordAnswers, setMockResult, setProgress, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 
 type MjTopic = { c: number; key: string; title: string; zh: string; desc: string; count: number; cards: number[] };
@@ -58,19 +63,40 @@ type MjCard = {
 };
 // 실전 모의고사: 실제 시험 화면(PDF)에서 옮긴 100문제 묶음. 형식은 만점 문제은행과 같음(한·중, 速记口诀)
 type MjRealExam = { key: string; title: string; questions: DLQuestion[] };
-type MjData = { topics: MjTopic[]; questions: DLQuestion[]; cards: MjCard[]; exam: number[]; imgSize: Record<string, [number, number]>; real: MjRealExam[] };
+type MjData = {
+  topics: MjTopic[];
+  questions: DLQuestion[];
+  cards: MjCard[];
+  exam: number[];
+  imgSize: Record<string, [number, number]>;
+  real: MjRealExam[];
+  written: DLQuestion[];
+  writtenFast: DLQuestion[];
+};
 
 let cache: MjData | null = null;
 let pending: Promise<MjData> | null = null;
 function loadData() {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
-    pending = Promise.all([import('../data/driverLicenseManjeom.json'), import('../data/driverLicenseManjeomReal.json')])
-      .then(([m, r]) => {
+    pending = Promise.all([
+      import('../data/driverLicenseManjeom.json'),
+      import('../data/driverLicenseManjeomReal.json'),
+      import('../data/driverLicenseQuestions.json'),
+    ])
+      .then(([m, r, w]) => {
         const real = r.default as unknown as { exams: MjRealExam[]; imgSize: Record<string, [number, number]> };
-        cache = { ...(m.default as unknown as Omit<MjData, 'real'>), real: real.exams };
+        const writtenData = w.default as unknown as DLData;
+        const writtenById = new Map(writtenData.questions.map((q) => [q.id, q]));
+        cache = {
+          ...(m.default as unknown as Omit<MjData, 'real' | 'written' | 'writtenFast'>),
+          real: real.exams,
+          written: writtenData.questions,
+          writtenFast: (writtenData.fast?.ids ?? []).map((id) => writtenById.get(id)).filter((q): q is DLQuestion => !!q),
+        };
         registerImageSizes(cache.imgSize);
         registerImageSizes(real.imgSize);
+        if (writtenData.imgSize) registerImageSizes(writtenData.imgSize);
         return cache;
       })
       .catch((err) => {
@@ -105,7 +131,9 @@ function useMjData() {
 
 const BREADCRUMB = '홈 > 만점 교육';
 const ALL_KEY = 'mj-all';
+const COMBINED_ALL_KEY = 'mj-all-written-v1';
 const CARDS_KEY = 'mj-cards';
+const WRITTEN_CARDS_KEY = 'mj-written-cards';
 const EXAM100_KEY = 'mj-exam100';
 const RANDOM_KEY = 'mj-random';
 const SET_COUNT = 6; // 한 바퀴(모든 문제를 한 번씩) = 6회분
@@ -172,10 +200,11 @@ export function FullScorePage({ onBack }: { onBack: () => void }) {
 function FullScoreInner({ onBack }: { onBack: () => void }) {
   const { data, failed } = useMjData();
   const [view, setView] = useState<View>({ mode: 'home' });
-  const [session, setSession] = useState<(ExamSession & { resultKey: string; back: View }) | null>(null);
-  const [outcome, setOutcome] = useState<(ExamOutcome & { resultKey: string; back: View }) | null>(null);
+  const [session, setSession] = useState<(ExamSession & { resultKey: string; back: View; koreanOnly?: boolean }) | null>(null);
+  const [outcome, setOutcome] = useState<(ExamOutcome & { resultKey: string; back: View; koreanOnly?: boolean }) | null>(null);
   useDriverLicenseRecords();
   const sets = useMemo(() => (data ? buildSets(data) : []), [data]);
+  const writtenSets = useMemo(() => (data ? buildExamSets(data.written) : []), [data]);
 
   // 효과 함수는 아무것도 돌려주지 않게 (돌려준 값을 React가 정리 함수로 부르기 때문)
   useEffect(() => {
@@ -201,9 +230,9 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
 
   const go = (next: View) => setView(next);
   const byId = new Map(data.questions.map((q) => [q.id, q]));
-  const startExam = (title: string, questions: DLQuestion[], resultKey: string, back: View, no: number | null = null) => {
+  const startExam = (title: string, questions: DLQuestion[], resultKey: string, back: View, no: number | null = null, koreanOnly = false) => {
     setOutcome(null);
-    setSession({ no, title, questions, answers: {}, startedAt: Date.now(), resultKey, back });
+    setSession({ no, title, questions, answers: {}, startedAt: Date.now(), resultKey, back, koreanOnly });
   };
   const finishExam = (finished: ExamSession) => {
     if (!session) return;
@@ -220,7 +249,7 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
       attempts: (prev?.attempts ?? 0) + 1,
       date: new Date().toLocaleDateString('ko-KR'),
     });
-    setOutcome({ ...finished, score, seconds: Math.min(EXAM_SECONDS, Math.round((Date.now() - finished.startedAt) / 1000)), resultKey: session.resultKey, back: session.back });
+    setOutcome({ ...finished, score, seconds: Math.min(EXAM_SECONDS, Math.round((Date.now() - finished.startedAt) / 1000)), resultKey: session.resultKey, back: session.back, koreanOnly: session.koreanOnly });
     setSession(null);
     window.scrollTo({ top: 0 });
   };
@@ -229,8 +258,8 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
     return (
       <ExamRunner
         session={session}
-        allowLanguageSwitch
-        onChange={(next) => setSession({ ...next, resultKey: session.resultKey, back: session.back })}
+        allowLanguageSwitch={!session.koreanOnly}
+        onChange={(next) => setSession({ ...next, resultKey: session.resultKey, back: session.back, koreanOnly: session.koreanOnly })}
         onSubmit={finishExam}
         onExit={() => {
           if (window.confirm('시험을 그만두시겠어요? 지금까지 고른 답은 저장되지 않습니다.')) setSession(null);
@@ -241,7 +270,7 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
   if (outcome) {
     const retry = () => {
       const fresh = outcome.resultKey === RANDOM_KEY ? shuffle(data.questions).slice(0, 100) : outcome.questions;
-      startExam(outcome.title ?? '만점 교육 모의고사', fresh, outcome.resultKey, outcome.back, outcome.no);
+      startExam(outcome.title ?? '만점 교육 모의고사', fresh, outcome.resultKey, outcome.back, outcome.no, outcome.koreanOnly);
     };
     return (
       <ExamResult
@@ -253,8 +282,8 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
           go(outcome.back);
         }}
         listLabel={outcome.back.mode === 'fast' ? '속성 과정으로' : '모의고사 목록'}
-        allowLanguageSwitch
-        groups={{
+        allowLanguageSwitch={!outcome.koreanOnly}
+        groups={outcome.koreanOnly ? undefined : {
           title: '주제별 결과',
           rows: data.topics.map((t) => ({
             key: t.key,
@@ -273,6 +302,7 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
         key={kind}
         kind={kind}
         source="mj"
+        includeWritten
         breadcrumb={BREADCRUMB}
         onBack={() => go(view.back ?? { mode: 'home' })}
         backLabel="만점 교육으로 돌아가기"
@@ -316,7 +346,9 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
       <MockPage
         sets={sets}
         real={data.real}
+        writtenSets={writtenSets}
         onStartReal={(exam) => startExam(`만점 교육 ${exam.title}`, exam.questions, exam.key, { mode: 'mock' })}
+        onStartWritten={(no) => startExam(`필기시험 기초 모의고사 ${no}회`, writtenSets[no - 1], `mj-written-set${no}`, { mode: 'mock' }, no, true)}
         onBack={() => go({ mode: 'home' })}
         onStart={(no) =>
           no === null
@@ -366,11 +398,11 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
   const results = getMockResults<MockResult>();
   const best = Math.max(0, ...Object.entries(results).filter(([k]) => k.startsWith('mj-')).map(([, r]) => r.best));
   const favoriteIds = new Set(getFavorites());
-  const favoriteCount = data ? [...data.questions, ...data.real.flatMap((e) => e.questions)].filter((q) => favoriteIds.has(q.id)).length : 0;
+  const favoriteCount = data ? [...data.written, ...data.questions, ...data.real.flatMap((e) => e.questions)].filter((q) => favoriteIds.has(q.id)).length : 0;
   const cards = [
-    { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 문제은행 ${qCount}문제를\n${topicCount}개 주제로 나눠 연습` },
-    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n실제처럼 중국어 100문제 · 45분` : `실전 3회 + 회차별 ${SET_COUNT}회분 + 랜덤\n중국어 100문제 · 45분` },
-    { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '핵심 정리 카드 → 전체 문제\n→ 시험 전날 실전 100문제', hot: true },
+    { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 ${qCount}문제 + 필기 기초 보강\n${topicCount}개 주제의 설명·함정·기출` },
+    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n만점 실전 + 필기 기초 모의고사` : `실전 3회 + 만점 ${SET_COUNT}회 + 필기 23회\n100문제 · 45분` },
+    { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '만점·필기 핵심 카드 → 문제은행\n→ 시험 전날 실전 100문제', hot: true },
   ];
   return (
     <div className="max-w-[1100px] mx-auto px-4 pb-12">
@@ -503,23 +535,32 @@ function solvedOf(key: string) {
 
 function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => void; onStart: (view: View) => void }) {
   const wrong = getWrongMap();
+  const [level, setLevel] = useMjLevel();
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-10">
       <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
       <h1 className="text-2xl font-bold text-[#2c3e50] mb-1">주제별 연습</h1>
       <p className="text-sm sm:text-[15px] text-gray-500 mb-5 leading-relaxed">
-        만점 문제은행 {data.questions.length}문제를 주제별로 나눴어요. 주제를 고르면 <b>영역 설명</b>(핵심 내용·<span className="text-[#d35400]">🔥 자주 출제</span>·그림·이 내용 체크)을 먼저 보고 문제를 풀어요.
+        1단계는 <b>필기시험 전체 내용을 기본</b>으로 하고 만점 {data.questions.length}문제를 더해 한 번에 풀어요. 2단계는 기존 만점 중국어 원문으로 실전 연습을 해요. 주제를 고르면 <b>영역 설명</b>(핵심 내용·<span className="text-[#d35400]">🔥 자주 출제</span>·그림·이 내용 체크)을 먼저 보고 문제를 풀어요.
         풀이 화면 위의 <b>보기 단계</b>(1단계 한국어 → 2단계 중국어)로 한국어 도움을 줄여 가세요. <span className="text-[#d35400]">★ 중점</span> 주제가 만점 교육 시험에 특히 많이 나옵니다.
       </p>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <LevelSwitch level={level} onChange={setLevel} size="sm" />
+        <span className="text-xs text-gray-500">{level === 1 ? '필기 + 만점 통합 풀이' : '만점 중국어 원문 풀이'}</span>
+      </div>
       <div className="flex flex-col gap-3">
         {data.topics.map((topic) => {
-          const key = `mj-t${topic.c}`;
-          const questions = data.questions.filter((q) => q.c === topic.c);
+          const key = level === 1 ? `mj-integrated-t${topic.c}` : `mj-t${topic.c}`;
+          const mjQuestions = data.questions.filter((q) => q.c === topic.c);
+          const writtenChapters = new Set(MJ_WRITTEN_CHAPTERS[topic.key] ?? []);
+          const writtenQuestions = data.written.filter((q) => writtenChapters.has(q.c));
+          const questions = level === 1 ? [...writtenQuestions, ...mjQuestions] : mjQuestions;
           const solved = solvedOf(key);
           const total = questions.length;
           const wrongCount = questions.filter((q) => q.id in wrong).length;
           const sectionCount = MJ_STAGE_INFO[topic.key]?.sections.length ?? 0;
           const checked = sectionCount ? checkedCount(`mjstage:${topic.key}:`) : 0;
+          const writtenCount = writtenQuestions.length;
           return (
             <div key={topic.key} className="p-4 sm:p-5 rounded-xl border border-gray-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-1">
@@ -529,6 +570,7 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
                 <span className="ml-auto text-xs text-gray-400">{total}문제</span>
               </div>
               <p className="text-sm text-gray-600 mb-1">{topic.desc}</p>
+              {writtenCount > 0 && <p className="text-xs text-[#2a8bc9] mb-1">통합 구성: 필기 {writtenCount}문제 + 만점 {mjQuestions.length}문제</p>}
               <div className="flex items-center gap-3 my-2.5">
                 <div className="flex-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
                   <div className="h-full bg-[#37a7f0]" style={{ width: `${total ? (solved / total) * 100 : 0}%` }}></div>
@@ -554,13 +596,17 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
 function MockPage({
   sets,
   real,
+  writtenSets,
   onStartReal,
+  onStartWritten,
   onBack,
   onStart,
 }: {
   sets: DLQuestion[][];
   real: MjRealExam[];
+  writtenSets: DLQuestion[][];
   onStartReal: (exam: MjRealExam) => void;
+  onStartWritten: (no: number) => void;
   onBack: () => void;
   onStart: (no: number | null) => void;
 }) {
@@ -627,6 +673,24 @@ function MockPage({
           </div>
         </>
       )}
+      {level === 1 && writtenSets.length > 0 && (
+        <section className="mb-8 p-4 sm:p-5 rounded-xl border border-[#bfe2fa] bg-[#f7fbfe]">
+          <h2 className="text-lg font-medium text-gray-800 mb-1">필기시험 기초 모의고사 ({writtenSets.length}회분)</h2>
+          <p className="text-xs text-gray-500 mb-4">필기시험 전체 문제를 같은 방식으로 나눈 100문제예요. 판단형 40 + 선택형 60, 그림 문제 포함 · 45분. 기초가 부족한 주제를 1단계 한국어로 보강할 때 사용하세요.</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {writtenSets.map((_, i) => {
+              const no = i + 1;
+              const result = results[`mj-written-set${no}`];
+              return (
+                <button key={no} onClick={() => onStartWritten(no)} className="text-left p-4 border-2 rounded-lg bg-white border-[#dcecf7] hover:border-[#37a7f0] hover:shadow-md transition-all">
+                  <div className="font-medium text-gray-800 mb-1">필기 기초 {no}회</div>
+                  {result ? <div className="text-xs text-gray-500">최고 <b className={result.best >= PASS_SCORE ? 'text-[#2ecc71]' : 'text-[#e74c3c]'}>{result.best}점</b> · {result.attempts}회</div> : <div className="text-xs text-gray-400">아직 응시하지 않음</div>}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <h2 className="text-lg font-medium text-gray-800 mb-1">회차별 모의고사 ({shown.length}회분)</h2>
       <p className="text-xs text-gray-500 mb-4">회차마다 모든 주제에서 골고루 나와요. 1~{shown.length}회를 다 풀면 만점 문제은행 {sets.length * 100 / SET_ROUNDS}문제를 한 번씩 보게 돼요.</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -654,45 +718,57 @@ function MockPage({
 
 // ───────── ⚡ 속성 과정 (필기시험 속성 과정과 같은 틀) ─────────
 function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => void; onGo: (view: View) => void; onExam: () => void }) {
-  const ordered = useMemo(() => [...data.questions].sort((a, b) => a.c - b.c || a.id - b.id), [data]);
-  const cardsDone = getProgress<{ done: number[] }>(CARDS_KEY)?.done.length ?? 0;
-  const cardsChecked = checkedCount('mj:');
-  const solved = solvedOf(ALL_KEY);
+  const [level, setLevel] = useMjLevel();
+  const ordered = useMemo(() => {
+    const mj = [...data.questions].sort((a, b) => a.c - b.c || a.id - b.id);
+    if (level !== 1) return mj;
+    const written = [...data.writtenFast].sort((a, b) => a.c - b.c || a.id - b.id);
+    return [...written, ...mj];
+  }, [data, level]);
+  const allKey = level === 1 ? COMBINED_ALL_KEY : ALL_KEY;
+  const writtenCardsDone = level === 1 ? (getProgress<{ done: number[] }>(WRITTEN_CARDS_KEY)?.done.length ?? 0) : 0;
+  const cardsDone = (getProgress<{ done: number[] }>(CARDS_KEY)?.done.length ?? 0) + writtenCardsDone;
+  const cardsChecked = checkedCount('mj:') + (level === 1 ? checkedCount('mj-written-card:') : 0);
+  const cardsTotal = data.cards.length + (level === 1 ? FAST_CARDS.length : 0);
+  const solved = solvedOf(allKey);
   const total = ordered.length;
   const wrong = getWrongMap();
-  // 틀린 문제·즐겨찾기 버튼은 실전 모의고사까지 포함한 만점 교육 전체 (통합 화면과 같은 수)
-  const allMj = useMemo(() => [...data.questions, ...data.real.flatMap((e) => e.questions)], [data]);
+  const allMj = useMemo(
+    () => [...(level === 1 ? data.written : []), ...data.questions, ...data.real.flatMap((e) => e.questions)],
+    [data, level],
+  );
   const wrongCount = allMj.filter((q) => q.id in wrong).length;
   const exam = getMockResults<MockResult>()[EXAM100_KEY];
   const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
-  const title = `⚡ 만점 문제 ${total}`;
+  const title = level === 1 ? `⚡ 필기+만점 통합 문제 ${total}` : `⚡ 만점 문제 ${total}`;
   const favoriteCount = allMj.filter((q) => getFavorites().includes(q.id)).length;
-  const [level, setLevel] = useMjLevel();
   const steps = [
     {
       no: 1,
       title: '핵심 정리 카드',
       when: '먼저',
-      desc: '벌점·처벌·속도·면허·등화·표지·사고 순서로 꼭 나오는 규칙을 중국어 시험 표현으로 정리했어요. 필기시험에 없는 만점 교육 내용은 "만점 신규"로 표시했어요.',
-      progress: pct(cardsDone, data.cards.length),
-      status: `${cardsDone}/${data.cards.length}장 외움 · 체크 ${cardsChecked}/${data.cards.length}장`,
+      desc: `벌점·처벌·속도·면허·등화·표지·사고 순서로 정리한 만점 카드 ${data.cards.length}장${level === 1 ? `에 필기 암기 카드 ${FAST_CARDS.length}장을 더했어요` : '을 중국어로 복습해요'}. 필기시험에 없는 내용은 "만점 신규"로 표시했어요.`,
+      progress: pct(cardsDone, cardsTotal),
+      status: `${cardsDone}/${cardsTotal}장 외움 · 체크 ${cardsChecked}/${cardsTotal}장`,
       actions: [{ label: '카드 보기', cls: btn.primary, onClick: () => onGo({ mode: 'cards' }) }],
     },
     {
       no: 2,
-      title: `만점 문제은행 ${total}문제`,
+      title: level === 1 ? `필기+만점 통합 문제은행 ${total}문제` : `만점 문제은행 ${total}문제`,
       when: '그다음',
-      desc: '주제 순서대로 전체 문제를 풀어요. 처음에는 1단계(한국어)로 뜻을 익히고, 익숙해지면 2단계(시험처럼 중국어만)로 바꿔 보세요.',
+      desc: level === 1
+        ? `필기 핵심 ${data.writtenFast.length}문제를 먼저 풀고 만점 ${data.questions.length}문제를 이어서 푸는 하나의 과정입니다. 진도·랜덤·틀린 문제도 통합됩니다.`
+        : '만점 중국어 원문을 실제 시험처럼 풀어요. 한국어 필기 기초가 필요하면 1단계에서 통합 과정을 이용해 주세요.',
       progress: pct(solved, total),
       status: `${solved}/${total}문제 풀이${wrongCount ? ` · 틀린 문제 ${wrongCount}개` : ''}`,
       actions: [
         {
           label: solved > 0 && solved < total ? `이어서 풀기 (${solved}/${total})` : '순서대로 풀기',
           cls: btn.primary,
-          onClick: () => onGo({ mode: 'quiz', title: `${title} (순서대로)`, questions: ordered, storageKey: ALL_KEY, pool: ordered, from: 'fast', key: Date.now() }),
+          onClick: () => onGo({ mode: 'quiz', title: `${title} (순서대로)`, questions: ordered, storageKey: allKey, pool: ordered, from: 'fast', key: Date.now(), back: { mode: 'fast' } }),
         },
-        { label: '랜덤으로 풀기', cls: btn.plain, onClick: () => onGo({ mode: 'quiz', title: `${title} (랜덤)`, questions: shuffle(ordered), pool: ordered, from: 'fast', key: Date.now() }) },
-        ...(wrongCount ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'allWrong', back: { mode: 'fast' } }) }] : []),
+        { label: '랜덤으로 풀기', cls: btn.plain, onClick: () => onGo({ mode: 'quiz', title: `${title} (랜덤)`, questions: shuffle(ordered), pool: ordered, from: 'fast', key: Date.now(), back: { mode: 'fast' } }) },
+        ...(wrongCount ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'wrong', title: '속성 과정 틀린 문제', pool: allMj, from: 'fast', back: { mode: 'fast' } }) }] : []),
       ],
     },
     {
@@ -887,15 +963,22 @@ function topicPictures(questions: DLQuestion[], level: MjLevel): GuidePicture[] 
 function TopicIntro({ data, topic, onBack, onStart }: { data: MjData; topic: MjTopic; onBack: () => void; onStart: (view: View) => void }) {
   useDriverLicenseRecords();
   const [level, setLevel] = useMjLevel();
-  const key = `mj-t${topic.c}`;
-  const questions = useMemo(() => data.questions.filter((q) => q.c === topic.c), [data, topic.c]);
+  const key = level === 1 ? `mj-integrated-t${topic.c}` : `mj-t${topic.c}`;
+  const mjQuestions = useMemo(() => data.questions.filter((q) => q.c === topic.c), [data, topic.c]);
+  const writtenQuestions = useMemo(() => {
+    const chapters = new Set(MJ_WRITTEN_CHAPTERS[topic.key] ?? []);
+    return data.written.filter((q) => chapters.has(q.c));
+  }, [data, topic.key]);
+  const questions = level === 1 ? [...writtenQuestions, ...mjQuestions] : mjQuestions;
   const byId = useMemo(() => new Map(data.questions.map((q) => [q.id, q])), [data]);
   const info = MJ_STAGE_INFO[topic.key];
-  const plan = useMemo(() => (info ? planMjSections(info.sections, questions, byId) : null), [info, questions, byId]);
+  const plan = useMemo(() => (info ? planMjSections(info.sections, mjQuestions, byId) : null), [info, mjQuestions, byId]);
   const solved = solvedOf(key);
   const total = questions.length;
   const wrongCount = questions.filter((q) => q.id in getWrongMap()).length;
-  const images = questions.filter((q) => q.img?.length).length;
+  const pictureQuestions = questions.filter((q) => q.img?.length);
+  const images = pictureQuestions.length;
+  const mjImages = mjQuestions.filter((q) => q.img?.length).length;
   const [closed, setClosed] = useState<Set<number>>(() => new Set());
   const [zoomPic, setZoomPic] = useState<{ src: string; caption?: string } | null>(null);
   const [, bumpChecks] = useState(0);
@@ -918,6 +1001,13 @@ function TopicIntro({ data, topic, onBack, onStart }: { data: MjData; topic: MjT
         className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-gray-300 bg-white text-gray-700 hover:border-[#37a7f0] hover:text-[#37a7f0]"
       >
         <i className="fa-solid fa-shuffle mr-2"></i>랜덤으로 풀기
+      </button>
+      <button
+        onClick={() => onStart({ mode: 'quiz', title: `${topic.title} · 그림 문제`, questions: pictureQuestions, storageKey: `${key}-pictures`, pool: pictureQuestions, from: 'topics', key: Date.now(), back })}
+        disabled={!pictureQuestions.length}
+        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-[#9b59b6] bg-white text-[#8e44ad] hover:bg-[#f7effa] disabled:border-gray-200 disabled:text-gray-300 disabled:hover:bg-white"
+      >
+        <i className="fa-regular fa-images mr-2"></i>그림 문제만 풀기 ({pictureQuestions.length})
       </button>
       <button
         onClick={() => onStart({ mode: 'wrong', title: topic.title, pool: questions, from: 'topics', back })}
@@ -962,17 +1052,18 @@ function TopicIntro({ data, topic, onBack, onStart }: { data: MjData; topic: MjT
         <span className="text-xs text-gray-400">핵심 내용의 한자·그림 이름·이 내용 체크가 단계에 맞춰 바뀌어요</span>
       </div>
 
+      {level === 1 && <WrittenStageBlocks data={data} topic={topic} />}
       {info && plan ? (
         <>
           <section className="mb-6">
             <h2 className="text-lg font-medium text-gray-800 mb-2">
-              <i className="fa-solid fa-book-open mr-2 text-[#37a7f0]"></i>영역 설명
+              <i className="fa-solid fa-book-open mr-2 text-[#37a7f0]"></i>만점 추가 영역 설명
             </h2>
             <p className="text-[15px] text-gray-700 leading-relaxed">{info.summary}</p>
-            {images > 0 && (
+            {mjImages > 0 && (
               <p className="mt-3 px-3 py-2 rounded-lg bg-[#eef7fe] text-sm text-gray-700">
                 <i className="fa-regular fa-images mr-1.5 text-[#2a8bc9]"></i>
-                이 주제의 그림 문제 <b>{images}개</b>를 아래 소주제별로 모두 넣고 정답과 해설을 붙였어요. 그림을 누르면 크게 보이고, 소주제마다 <b>이 내용 체크</b>에 그 그림 문제가 함께 들어 있어요.
+                만점 추가 그림 문제 <b>{mjImages}개</b>를 아래 소주제별로 모두 넣고 정답과 해설을 붙였어요. 그림을 누르면 크게 보이고, 소주제마다 <b>이 내용 체크</b>에 그 그림 문제가 함께 들어 있어요.
               </p>
             )}
           </section>
@@ -994,7 +1085,7 @@ function TopicIntro({ data, topic, onBack, onStart }: { data: MjData; topic: MjT
           <section className="mb-6">
             <div className="flex items-center justify-between gap-3 mb-3">
               <h2 className="text-lg font-medium text-gray-800">
-                <i className="fa-solid fa-list-check mr-2 text-[#37a7f0]"></i>핵심 내용{' '}
+                <i className="fa-solid fa-list-check mr-2 text-[#37a7f0]"></i>만점 추가 핵심 내용{' '}
                 <span className="text-sm font-normal text-gray-500">
                   (기출 기반 · {info.sections.length}개 주제 · 체크 {checked}/{info.sections.length})
                 </span>
@@ -1099,6 +1190,107 @@ function TopicIntro({ data, topic, onBack, onStart }: { data: MjData; topic: MjT
   );
 }
 
+const WRITTEN_CHAPTER_TITLES = ['도로 통행 규정', '교통안전 위반 및 처벌', '운전면허 및 차량 관리', '교통 신호', '안전·문명 운전', '차량 기초 지식', '신에너지차 안전', '스마트 보조주행', '고속도로 응급처치'];
+
+function WrittenStageBlocks({ data, topic }: { data: MjData; topic: MjTopic }) {
+  const chapterIds = MJ_WRITTEN_CHAPTERS[topic.key] ?? [];
+  return (
+    <section className="mb-8">
+      <h2 className="text-xl font-bold text-[#2c3e50] mb-1">필기시험 기본 학습</h2>
+      <p className="text-sm text-gray-500 mb-5">필기시험 주제별 연습과 같은 영역 설명·그림 보기·그림 기출 체크를 그대로 제공합니다. 아래에 만점 교육만의 추가 내용이 이어집니다.</p>
+      {chapterIds.map((id) => {
+        const info = STAGE_INFO[`a${id}`];
+        if (!info) return null;
+        const questions = data.written.filter((q) => q.c === id);
+        return (
+          <div key={id} className="mb-8 pb-6 border-b-2 border-[#dcecf7] last:border-b-0">
+            <h3 className="text-lg font-bold text-gray-800 mb-3">필기 제{id}장 · {WRITTEN_CHAPTER_TITLES[id - 1]} <span className="text-sm font-normal text-gray-500">{questions.length}문제</span></h3>
+            <StageIntro
+              embedded
+              group={{ key: `a${id}`, title: `제${id}장 ${WRITTEN_CHAPTER_TITLES[id - 1]}`, questions }}
+              info={info}
+              onStart={() => {}}
+              onWrong={() => {}}
+              onBack={() => {}}
+            />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function WrittenFastCards({ data, topic, onZoom }: { data: MjData; topic: string; onZoom: (pic: { src: string; caption?: string }) => void }) {
+  const [, rerender] = useState(0);
+  const byId = useMemo(() => new Map(data.written.map((q) => [q.id, q])), [data.written]);
+  const done = new Set(getProgress<{ done: number[] }>(WRITTEN_CARDS_KEY)?.done ?? []);
+  const toggle = (i: number) => {
+    const next = new Set(done);
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    setProgress(WRITTEN_CARDS_KEY, { done: Array.from(next).sort((a, b) => a - b) });
+    rerender((n) => n + 1);
+  };
+  return (
+    <>
+        {FAST_CARDS.map((card, i) => ({ card, i })).filter(({ card }) => topic === '전체' || card.topic === topic).map(({ card, i }) => {
+          const itemKey = `mj-written-card:${i}`;
+          const checks = (card.bankIds ?? []).map((id) => byId.get(id)).filter((q): q is DLQuestion => !!q);
+          const isDone = done.has(i);
+          return (
+            <details key={`${card.topic}:${card.title}`} id={`mj-written-card-${i}`} className={`rounded-lg border overflow-hidden ${isDone ? 'border-green-300 bg-green-50/40' : 'border-[#dcecf7] bg-[#f9fcfe]'}`}>
+              <summary className="cursor-pointer px-4 py-3 hover:bg-[#eef7fe]">
+                <span className="inline-block mr-2 px-2 py-0.5 rounded bg-[#e3f2fd] text-[#2a8bc9] text-xs">{card.topic}</span>
+                <span className="inline-block mr-2 px-2 py-0.5 rounded bg-gray-100 text-gray-500 text-xs">필기 기초</span>
+                <span className="font-medium text-gray-800"><BlurredChineseParts text={card.title} /></span>
+                {readChecks()[itemKey] && <i className="fa-solid fa-circle-check ml-2 text-green-500" aria-label="체크 완료"></i>}
+              </summary>
+              <div className="px-4 sm:px-5 py-4 border-t border-[#dcecf7] bg-white">
+                <ul className="flex flex-col gap-2 text-[15px] text-gray-700 leading-relaxed">
+                  {card.points.map((point) => (
+                    <li key={point} className="flex gap-2"><i className="fa-solid fa-check text-[#37a7f0] mt-1.5 text-xs"></i><span><BlurredChineseParts text={point} /></span></li>
+                  ))}
+                </ul>
+                {card.memo && <div className="mt-3 px-3 py-2 rounded bg-[#fff8e1] text-sm text-gray-800"><b className="mr-1.5">암기</b><BlurredChineseParts text={card.memo} /></div>}
+                {!!card.images?.length && (
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    {card.images.map((pic) => (
+                      <figure key={pic.src} className="w-[130px] sm:w-[150px] text-center">
+                        <img
+                          src={`${import.meta.env.BASE_URL}driver-license/img/${pic.src}`}
+                          alt={pic.caption || card.title}
+                          loading="lazy"
+                          onClick={() => onZoom({ src: pic.src, caption: pic.caption || card.title })}
+                          className="w-full h-auto rounded border border-gray-200 bg-white cursor-zoom-in hover:border-[#37a7f0]"
+                        />
+                        {pic.caption && <figcaption className="mt-1 text-xs text-gray-600 leading-snug">{pic.caption}</figcaption>}
+                      </figure>
+                    ))}
+                  </div>
+                )}
+                <button
+                  onClick={() => toggle(i)}
+                  className={`my-3 text-sm px-3 py-1.5 rounded-full border ${isDone ? 'border-green-500 text-green-700 bg-white' : 'border-gray-300 text-gray-600 bg-white hover:border-[#37a7f0]'}`}
+                >
+                  {isDone ? '✓ 외웠어요' : '외웠어요'}
+                </button>
+                <ContentCheck
+                  itemKey={itemKey}
+                  questions={checkQuestions(checks, itemKey, 1)}
+                  blurChinese
+                  onDone={() => {
+                    scrollToId(`mj-written-card-${i + 1}`);
+                    rerender((n) => n + 1);
+                  }}
+                />
+              </div>
+            </details>
+          );
+        })}
+    </>
+  );
+}
+
 function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQuestion>; onBack: () => void }) {
   useDriverLicenseRecords();
   const [level, setLevel] = useMjLevel();
@@ -1116,8 +1308,10 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
   }, [data]);
   useEffect(() => {
     setOpened(new Set());
+    setTopic('전체');
   }, [level]);
   const done = new Set(getProgress<{ done: number[] }>(CARDS_KEY)?.done ?? []);
+  const writtenDoneCount = level === 1 ? (getProgress<{ done: number[] }>(WRITTEN_CARDS_KEY)?.done.length ?? 0) : 0;
   const toggle = (i: number) => {
     const next = new Set(done);
     if (next.has(i)) next.delete(i);
@@ -1126,7 +1320,7 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
     rerender((n) => n + 1);
   };
   const open = (key: string) => setOpened((prev) => new Set(prev).add(key));
-  const topics = ['전체', '만점 신규', ...Array.from(new Set(data.cards.map((c) => c.topic)))];
+  const topics = ['전체', '만점 신규', ...Array.from(new Set([...data.cards.map((c) => c.topic), ...(level === 1 ? FAST_CARDS.map((c) => c.topic) : [])]))];
   const cards = data.cards.map((card, i) => ({ card, i })).filter(({ card }) => topic === '전체' || (topic === '만점 신규' ? card.new : card.topic === topic));
 
   return (
@@ -1135,8 +1329,8 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
       {zoomPic && <ImageLightbox src={zoomPic.src} caption={zoomPic.caption} onClose={() => setZoomPic(null)} />}
       <h1 className="text-2xl font-bold text-[#2c3e50] mb-1">① 핵심 정리 카드</h1>
       <p className="text-sm text-gray-500 mb-4">
-        시험에 나오는 중국어 표현으로 정리했어요. 처음에는 1단계(한국어)로 뜻을 익히고, 익숙해지면 2단계(중국어만, 누르면 뜻)로 바꿔 보세요. 2단계에서는 카드마다 <b>📖 단어</b>를 누르면 단어 정리가 나와요. ({done.size}/
-        {data.cards.length}장 외움 · 체크 {checkedCount('mj:')}/{data.cards.length}장)
+        시험에 나오는 중국어 표현으로 정리했어요. 처음에는 1단계(한국어)로 뜻을 익히고, 익숙해지면 2단계(중국어만, 누르면 뜻)로 바꿔 보세요. 2단계에서는 카드마다 <b>📖 단어</b>를 누르면 단어 정리가 나와요. ({done.size + writtenDoneCount}/
+        {data.cards.length + (level === 1 ? FAST_CARDS.length : 0)}장 외움 · 체크 {checkedCount('mj:') + (level === 1 ? checkedCount('mj-written-card:') : 0)}/{data.cards.length + (level === 1 ? FAST_CARDS.length : 0)}장)
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-gray-600">보기 단계</span>
@@ -1242,6 +1436,7 @@ function MjCards({ data, byId, onBack }: { data: MjData; byId: Map<number, DLQue
             </div>
           );
         })}
+        {level === 1 && <WrittenFastCards data={data} topic={topic} onZoom={setZoomPic} />}
       </div>
     </div>
   );

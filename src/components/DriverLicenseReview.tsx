@@ -103,10 +103,12 @@ export function ReviewHub({
   backLabel,
   breadcrumb,
   onVocabTest,
+  includeWritten = false,
 }: {
   kind: ReviewKind;
   /** 만점 교육·학법 감점 안에서 열 때: 그 과정만 보여 줌 */
   source?: ReviewSource;
+  includeWritten?: boolean;
   onBack?: () => void;
   backLabel?: string;
   breadcrumb?: string;
@@ -139,7 +141,7 @@ export function ReviewHub({
     return out;
   }, [all]);
 
-  const items = filter === 'all' ? all : all.filter((e) => e.source === filter);
+  const items = filter === 'all' ? all : all.filter((e) => e.source === filter || (includeWritten && filter === 'mj' && e.source === 'written'));
   useEffect(() => setLimit(PAGE), [filter]);
 
   const title = isWrong ? '틀린 문제' : '즐겨찾기';
