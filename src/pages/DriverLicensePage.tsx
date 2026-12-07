@@ -745,30 +745,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                 </p>
 
                 {/* 휴대폰: 바로 풀기 */}
-                <div className="sm:hidden grid grid-cols-2 gap-2 mb-4 text-left">
-                  <button
-                    onClick={() => setCurrentView('fast')}
-                    className="col-span-2 flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-[#fff8ec] border border-[#f7d9a8] shadow-sm text-[15px] font-bold text-[#b9560e]"
-                  >
-                    <i className="fa-solid fa-bolt text-lg" style={{ color: '#f39c12' }}></i>
-                    ⚡ 속성 과정 (시간 없을 때)
-                  </button>
-                  {([
-                    ['sequential', 'fa-list-ol', '순서 연습', '#37a7f0'],
-                    ['chapter', 'fa-layer-group', '주제별 연습', '#2ecc71'],
-                    ['mock', 'fa-pen-to-square', '실전 모의고사', '#f39c12'],
-                    ['wrong', 'fa-circle-xmark', '틀린 문제', '#e74c3c'],
-                  ] as const).map(([view, icon, label, color]) => (
-                    <button
-                      key={view}
-                      onClick={() => setCurrentView(view)}
-                      className="flex items-center gap-2 px-3 py-3 rounded-xl bg-white border border-gray-200 shadow-sm text-[15px] font-medium text-gray-800"
-                    >
-                      <i className={`fa-solid ${icon} text-lg`} style={{ color }}></i>
-                      {label}
-                    </button>
-                  ))}
-                </div>
+
 
                 <div className="hero-btn-group">
                   <a className="hero-btn hero-btn-outline">위챗 미니 프로그램</a>
@@ -858,7 +835,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5 mb-8">
                 <div 
                   onClick={() => setCurrentView('sequential')}
-                  className="bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
+                  className="order-2 bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
                 >
                   <i className="fa-solid fa-list-ol text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#37a7f0' }}></i>
                   <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-3">순서 연습</span>
@@ -869,7 +846,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                 </div>
                 <div 
                   onClick={() => setCurrentView('chapter')}
-                  className="bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
+                  className="order-1 bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
                 >
                   <i className="fa-solid fa-book-open text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#ff6b6b' }}></i>
                   <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-3">주제별 연습</span>
@@ -880,7 +857,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                 </div>
                 <div 
                   onClick={() => setCurrentView('fast')}
-                  className="relative bg-[#fff8ec] border border-[#f7d9a8] flex flex-col justify-center items-center cursor-pointer hover:bg-[#fff1da] hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
+                  className="order-3 relative bg-[#fff8ec] border border-[#f7d9a8] flex flex-col justify-center items-center cursor-pointer hover:bg-[#fff1da] hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
                 >
                   <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#f39c12] text-white text-[11px]">시간 없을 때</span>
                   <i className="fa-solid fa-bolt text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#f39c12' }}></i>
@@ -892,7 +869,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                 </div>
                 <div 
                   onClick={() => setCurrentView('mock')}
-                  className="bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
+                  className="order-4 bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
                 >
                   <i className="fa-solid fa-pen-to-square text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#37a7f0' }}></i>
                   <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-3">모의고사</span>
@@ -904,7 +881,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
               </div>
 
               {/* 통계 섹션 */}
-              <div className="mt-10">
+              <div className="mt-10 hidden sm:block">
                 <h3 className="text-xl mb-5 pb-3 border-b border-gray-200">운전면허 필기시험 연습 및 시험 통계</h3>
                 <RecordSyncNotice onLoginClick={onLoginClick} />
                 

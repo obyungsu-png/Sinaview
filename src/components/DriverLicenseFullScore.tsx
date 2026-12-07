@@ -167,6 +167,21 @@ function buildSets(data: MjData) {
   return Array.from({ length: SET_ROUNDS }, (_, r) => buildRound(data, r)).flat();
 }
 
+function sequentialPool(data: MjData, level: MjLevel) {
+  const source = [
+    ...(level === 1 ? data.written : []),
+    ...data.questions,
+    ...data.real.flatMap((exam) => exam.questions),
+  ];
+  const seen = new Set<string>();
+  return source.filter((q) => {
+    const key = `${q.t}|${q.q}|${(q.o ?? []).join('|')}|${(q.img ?? []).join(',')}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 type View =
   | { mode: 'home' }
   | { mode: 'topics' }
@@ -176,8 +191,9 @@ type View =
   | { mode: 'cards' }
   | { mode: 'favorites'; back?: View }
   | { mode: 'allWrong'; back?: View }
-  | { mode: 'quiz'; title: string; questions: DLQuestion[]; storageKey?: string; pool: DLQuestion[]; from: 'topics' | 'fast' | 'favorites'; key: number; back?: View }
-  | { mode: 'wrong'; title: string; pool: DLQuestion[]; from: 'topics' | 'fast'; back?: View }
+  | { mode: 'sequential'; key: number }
+  | { mode: 'quiz'; title: string; questions: DLQuestion[]; storageKey?: string; pool: DLQuestion[]; from: 'topics' | 'fast' | 'favorites' | 'sequential'; key: number; back?: View }
+  | { mode: 'wrong'; title: string; pool: DLQuestion[]; from: 'topics' | 'fast' | 'sequential'; back?: View }
   | { mode: 'vocab'; start?: 'dict' | 'test'; questionIds?: number[]; title?: string; back?: View };
 
 const btn = {
@@ -194,6 +210,23 @@ export function FullScorePage({ onBack }: { onBack: () => void }) {
       <WordStudyHost />
       <WordPopupHost />
     </>
+  );
+}
+
+function MjSequential({ data, onBack, onWrong }: { data: MjData; onBack: () => void; onWrong: (pool: DLQuestion[]) => void }) {
+  const [level] = useMjLevel();
+  const questions = useMemo(() => sequentialPool(data, level), [data, level]);
+  const storageKey = level === 1 ? 'mj-sequential-written-v1' : 'mj-sequential';
+  return (
+    <PracticeQuiz
+      questions={questions}
+      title="만점 교육 순서 연습"
+      breadcrumb={`${BREADCRUMB} > 순서 연습`}
+      storageKey={storageKey}
+      onBack={onBack}
+      backLabel="순서 연습으로 돌아가기"
+      onReviewWrong={() => onWrong(questions)}
+    />
   );
 }
 
@@ -310,6 +343,16 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
       />
     );
   }
+  if (view.mode === 'sequential') {
+    return (
+      <MjSequential
+        key={view.key}
+        data={data}
+        onBack={() => go({ mode: 'home' })}
+        onWrong={(pool) => go({ mode: 'wrong', title: '만점 순서 연습', pool, from: 'sequential', back: { mode: 'sequential', key: view.key } })}
+      />
+    );
+  }
   if (view.mode === 'quiz') {
     return (
       <PracticeQuiz
@@ -331,7 +374,7 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
         title={view.title}
         breadcrumb={BREADCRUMB}
         onBack={() => go(view.back ?? { mode: view.from })}
-        backLabel={view.from === 'fast' ? '속성 과정으로 돌아가기' : '주제별 연습으로 돌아가기'}
+        backLabel={view.from === 'fast' ? '속성 과정으로 돌아가기' : view.from === 'sequential' ? '순서 연습으로 돌아가기' : '주제별 연습으로 돌아가기'}
         onVocabTest={(qs) => go({ mode: 'vocab', start: 'test', questionIds: qs.map((q) => q.id), title: `${view.title} 틀린 문제`, back: view })}
       />
     );
@@ -395,14 +438,18 @@ const STEPS: { title: string; desc: string }[] = [
 function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => void }) {
   const qCount = data?.questions.length ?? MJ_SUMMARY.questions;
   const topicCount = data?.topics.length ?? MJ_SUMMARY.topics;
+  const [level] = useMjLevel();
+  const [introOpen, setIntroOpen] = useState(false);
+  const sequentialCount = data ? sequentialPool(data, level).length : 0;
   const results = getMockResults<MockResult>();
   const best = Math.max(0, ...Object.entries(results).filter(([k]) => k.startsWith('mj-')).map(([, r]) => r.best));
   const favoriteIds = new Set(getFavorites());
   const favoriteCount = data ? [...data.written, ...data.questions, ...data.real.flatMap((e) => e.questions)].filter((q) => favoriteIds.has(q.id)).length : 0;
   const cards = [
     { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 ${qCount}문제 + 필기 기초 보강\n${topicCount}개 주제의 설명·함정·기출` },
-    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n만점 실전 + 필기 기초 모의고사` : `실전 3회 + 만점 ${SET_COUNT}회 + 필기 23회\n100문제 · 45분` },
+    { view: { mode: 'sequential', key: Date.now() } as View, icon: 'fa-list-ol', color: '#37a7f0', title: '순서 연습', desc: `필기·만점·실전 ${sequentialCount}문제\n처음부터 차례대로 풀기` },
     { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '만점·필기 핵심 카드 → 문제은행\n→ 시험 전날 실전 100문제', hot: true },
+    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n만점 실전 + 필기 기초 모의고사` : `실전 3회 + 만점 ${SET_COUNT}회 + 필기 23회\n100문제 · 45분` },
   ];
   return (
     <div className="max-w-[1100px] mx-auto px-4 pb-12">
@@ -424,7 +471,10 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
             </span>
           ))}
         </div>
-        <p className="text-sm sm:text-[15px] text-gray-700 leading-relaxed">
+        <button onClick={() => setIntroOpen((open) => !open)} className="sm:hidden text-xs text-[#2a8bc9] py-1">
+          {introOpen ? '접기 ▲' : '시험 안내 자세히 보기 ▼'}
+        </button>
+        <p className={`${introOpen ? 'block mt-2' : 'hidden'} sm:block text-sm sm:text-[15px] text-gray-700 leading-relaxed text-left`}>
           1년(벌점 주기) 안에 벌점이 12점이 되면 면허증을 압수당하고, 7일 동안 만점 교육을 받은 뒤 이 시험에 합격해야 면허증을 돌려받습니다. 외국인도 이 시험은{' '}
           <b>중국어로만 출제되며, 일부지역에서는 한국어 응시가 가능합니다.</b> 여기 있는 만점 문제은행 {qCount}문제는 모두 중국어 원문으로 나옵니다. <b>보기 단계</b>(1단계 한국어 → 2단계
           중국어)로 한국어 도움을 줄여 가며 익히세요. 모의고사는 실제 시험처럼 중국어로만 나옵니다.
@@ -440,19 +490,19 @@ function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => 
         </button>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5 mb-10">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 mb-10">
         {cards.map((card) => (
           <button
             key={card.title}
             onClick={() => onGo(card.view)}
             className={`relative flex flex-col justify-center items-center text-center cursor-pointer hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6 ${
-              card.hot ? 'col-span-2 sm:col-span-1 bg-[#fff8ec] border border-[#f7d9a8] hover:bg-[#fff1da]' : 'bg-gray-50 hover:bg-gray-100'
+              card.hot ? 'bg-[#fff8ec] border border-[#f7d9a8] hover:bg-[#fff1da]' : 'bg-gray-50 hover:bg-gray-100'
             }`}
           >
             {card.hot && <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#f39c12] text-white text-[11px]">시간 없을 때</span>}
             <i className={`fa-solid ${card.icon} text-4xl sm:text-5xl mb-2 sm:mb-3`} style={{ color: card.color }}></i>
             <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-2">{card.title}</span>
-            <span className="text-xs text-gray-500 leading-relaxed whitespace-pre-line">{card.desc}</span>
+            <span className="hidden sm:block text-xs text-gray-500 leading-relaxed whitespace-pre-line">{card.desc}</span>
           </button>
         ))}
       </div>
@@ -987,34 +1037,36 @@ function TopicIntro({ data, topic, onBack, onStart }: { data: MjData; topic: MjT
   const back: View = { mode: 'topic', c: topic.c };
   const text = (value: string) => (level === 1 ? <BlurredChineseParts key={`${value}-${level}`} text={value} /> : value);
 
+  const actionClass = 'flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] px-2 sm:px-6 py-2.5 sm:py-3 rounded-lg text-[13px] sm:text-base whitespace-nowrap';
   const startButtons = (className: string) => (
-    <div className={`flex flex-wrap gap-2 sm:gap-3 ${className}`}>
+    <div className={`grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3 ${className}`}>
       <button
         onClick={() => onStart({ mode: 'quiz', title: `${topic.title} (순서대로)`, questions, storageKey: key, pool: questions, from: 'topics', key: Date.now(), back })}
-        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-white bg-[#37a7f0] hover:bg-[#2a8bc9]"
+        className={`${actionClass} text-white bg-[#37a7f0] hover:bg-[#2a8bc9]`}
       >
-        <i className="fa-solid fa-play mr-2"></i>
-        {solved > 0 && solved < total ? `이어서 풀기 (${solved}/${total})` : '순서대로 풀기'}
+        <i className="fa-solid fa-play"></i>
+        <span className="sm:hidden">{solved > 0 && solved < total ? `이어서 (${solved})` : '순서 풀기'}</span>
+        <span className="hidden sm:inline">{solved > 0 && solved < total ? `이어서 풀기 (${solved}/${total})` : '순서대로 풀기'}</span>
       </button>
       <button
         onClick={() => onStart({ mode: 'quiz', title: `${topic.title} (랜덤)`, questions: shuffle(questions), pool: questions, from: 'topics', key: Date.now(), back })}
-        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-gray-300 bg-white text-gray-700 hover:border-[#37a7f0] hover:text-[#37a7f0]"
+        className={`${actionClass} border border-gray-300 bg-white text-gray-700 hover:border-[#37a7f0] hover:text-[#37a7f0]`}
       >
-        <i className="fa-solid fa-shuffle mr-2"></i>랜덤으로 풀기
+        <i className="fa-solid fa-shuffle"></i><span className="sm:hidden">랜덤</span><span className="hidden sm:inline">랜덤으로 풀기</span>
       </button>
       <button
         onClick={() => onStart({ mode: 'quiz', title: `${topic.title} · 그림 문제`, questions: pictureQuestions, storageKey: `${key}-pictures`, pool: pictureQuestions, from: 'topics', key: Date.now(), back })}
         disabled={!pictureQuestions.length}
-        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-[#9b59b6] bg-white text-[#8e44ad] hover:bg-[#f7effa] disabled:border-gray-200 disabled:text-gray-300 disabled:hover:bg-white"
+        className={`${actionClass} border border-[#9b59b6] bg-white text-[#8e44ad] hover:bg-[#f7effa] disabled:border-gray-200 disabled:text-gray-300 disabled:hover:bg-white`}
       >
-        <i className="fa-regular fa-images mr-2"></i>그림 문제만 풀기 ({pictureQuestions.length})
+        <i className="fa-regular fa-images"></i><span className="sm:hidden">그림만 풀기 ({pictureQuestions.length})</span><span className="hidden sm:inline">그림 문제만 풀기 ({pictureQuestions.length})</span>
       </button>
       <button
         onClick={() => onStart({ mode: 'wrong', title: topic.title, pool: questions, from: 'topics', back })}
         disabled={wrongCount === 0}
-        className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-[#e74c3c] bg-white text-[#e74c3c] hover:bg-red-50 disabled:border-gray-200 disabled:text-gray-300 disabled:hover:bg-white disabled:cursor-not-allowed"
+        className={`${actionClass} border border-[#e74c3c] bg-white text-[#e74c3c] hover:bg-red-50 disabled:border-gray-200 disabled:text-gray-300 disabled:hover:bg-white disabled:cursor-not-allowed`}
       >
-        <i className="fa-solid fa-circle-xmark mr-2"></i>틀린 문제만 보기 ({wrongCount})
+        <i className="fa-solid fa-circle-xmark"></i><span className="sm:hidden">틀린 문제 ({wrongCount})</span><span className="hidden sm:inline">틀린 문제만 보기 ({wrongCount})</span>
       </button>
     </div>
   );
