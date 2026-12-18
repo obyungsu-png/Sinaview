@@ -2952,19 +2952,17 @@ const EXAM_JUDGE = 40; // 판단형 40 + 단일 선택형 60
 export const EXAM_SECONDS = 45 * 60;
 export const PASS_SCORE = 90;
 // 실전 시험 화면의 큰 회색 버튼 (Pause·Previous·Next·Hand in 모두 같은 색)
-// 색 없이 입체감만: 평소에는 솟아 있고, 누르면 아래로 들어감. 고른 답은 눌린 채로 남음
-const KEY_UP =
-  'border-[#b0b0b0] bg-[#f0f0f0] shadow-[inset_1px_1px_0_#ffffff,0_3px_0_#b5b5b5] transition-[transform,box-shadow,background-color] duration-75';
-const KEY_PRESS =
-  'enabled:hover:bg-[#e8e8e8] enabled:active:translate-y-[3px] enabled:active:bg-[#dcdcdc] enabled:active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.35)]';
-const KEY_DOWN = 'translate-y-[3px] border-[#8a8a8a] bg-[#d6d6d6] shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)] text-black';
-const EXAM_BUTTON = `h-[56px] min-w-0 border text-[18px] xl:text-[20px] text-[#333] ${KEY_UP} ${KEY_PRESS} disabled:text-[#aaa] disabled:cursor-not-allowed`;
+// 평평한 회색 버튼: 누르는 효과 없이 마우스를 올렸을 때만 진해짐. 고른 답은 그보다 더 진한 회색으로 남음
+const KEY_HOVER = 'transition-colors enabled:hover:bg-[#dcdcdc] enabled:hover:border-[#7a7a7a] enabled:hover:text-black';
+const KEY_UP = `border-[#bfbfbf] bg-[#f0f0f0] ${KEY_HOVER}`;
+const KEY_DOWN = 'border-[#555] bg-[#b4b4b4] text-black';
+const EXAM_BUTTON = `h-[56px] min-w-0 border text-[18px] xl:text-[20px] text-[#333] ${KEY_UP} disabled:text-[#aaa] disabled:cursor-not-allowed`;
 // 문제 형태별 구성: 글 45 · 그림 상황 35 · 교통 표지 10 · 신호등·교통경찰 수신호 10
 const EXAM_MIX: Record<DLKind, number> = { txt: 45, pic: 35, sign: 10, sig: 10 };
 const KINDS: DLKind[] = ['txt', 'pic', 'sign', 'sig'];
 
-// 실전 시험의 판단형 답 표시: 약간 비스듬하고 두꺼운 ✓(맞음) · ✗(틀림)
-function JudgeMark({ choice, size = 24 }: { choice: number; size?: number }) {
+// 실전 시험의 판단형 답 표시: 약간 비스듬한 ✓(맞음) · ✗(틀림)
+function JudgeMark({ choice, size = 24, weight = 2.8 }: { choice: number; size?: number; weight?: number }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -2972,7 +2970,7 @@ function JudgeMark({ choice, size = 24 }: { choice: number; size?: number }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth={4.2}
+      strokeWidth={weight}
       className="inline-block align-[-0.2em]"
       role="img"
       aria-label={choice === 0 ? '맞음' : '틀림'}
@@ -3259,19 +3257,19 @@ export function ExamRunner({
   }, [index]);
   const locked = graded.has(index);
   const isWrong = (i: number) => graded.has(i) && session.answers[i] !== session.questions[i].a;
-  // 답안지 칸: 칸은 채우지 않고, 풀면 번호 대신 고른 답(✓·✗·A~D)이 검은색으로, 틀리면 빨간색으로 (지금 문제는 초록 테두리)
+  // 답안지 칸: 칸은 채우지 않고, 풀면 번호 대신 고른 답(✓·✗·A~D)이 검은색으로, 틀리면 빨간색으로
   const sheetColor = (i: number) => {
     const text = isWrong(i)
-      ? 'text-[#e60012] text-[15px] font-bold'
+      ? 'text-[#e60012] text-[15px]'
       : session.answers[i] !== undefined
-        ? 'text-black text-[15px] font-bold'
+        ? 'text-black text-[15px]'
         : 'text-gray-600 text-[12px] lg:text-[13px]';
-    return `${text} ${i === index ? 'border-[#19b39b] shadow-[inset_0_0_0_2px_#19b39b]' : 'border-[#d0d0d0]'}`;
+    return `${text} border-[#d0d0d0]`;
   };
   const sheetText = (i: number) => {
     const choice = session.answers[i];
     if (choice === undefined) return i + 1;
-    return session.questions[i].t === 'j' ? <JudgeMark choice={choice} size={15} /> : LETTERS[choice];
+    return session.questions[i].t === 'j' ? <JudgeMark choice={choice} size={15} weight={2.3} /> : LETTERS[choice];
   };
   // 판단형은 ✓·✗, 선택형은 A~D
   const answerMark = (i: number, size?: number) => (q.t === 'j' ? <JudgeMark choice={i} size={size} /> : LETTERS[i]);
@@ -3502,7 +3500,7 @@ export function ExamRunner({
                         className={`w-[56px] h-[56px] xl:w-[64px] xl:h-[64px] flex items-center justify-center border text-[22px] xl:text-[24px] disabled:cursor-not-allowed ${
                           session.answers[index] === i
                             ? KEY_DOWN
-                            : `${KEY_UP} ${KEY_PRESS} ${locked ? 'text-gray-400' : 'text-gray-700'}`
+                            : `${KEY_UP} ${locked ? 'text-gray-400' : 'text-gray-700'}`
                         }`}
                       >
                         {answerMark(i, 34)}
@@ -3651,19 +3649,19 @@ export function ExamRunner({
             <div className="bg-[#0f5f6e] py-2 text-center text-[#ff3b30] font-bold text-[15px] tracking-widest">시험 확인 창</div>
             <div className="bg-[#a5e6b2] px-5 py-4 text-[13px] leading-relaxed text-gray-900">
               <div className="font-bold mb-1.5">조작 안내:</div>
-              <div>1: [제출 확인]을 누르면 성적이 제출되고 시험이 끝납니다!</div>
-              <div>2: [계속 시험]을 누르면 창이 닫히고 계속 시험을 봅니다!</div>
+              <div>1: [Hand in]을 누르면 성적이 제출되고 시험이 끝납니다!</div>
+              <div>2: [Continue]를 누르면 창이 닫히고 계속 시험을 봅니다!</div>
               <div>
                 3: 아직 답하지 않은 문제가 <b className="text-[#e60012] text-base">{unanswered}</b>개 있습니다.
               </div>
               <div className="pl-4">자세한 것은 오른쪽 답안지 정보를 확인하세요.</div>
             </div>
             <div className="bg-[#b4b4e6] px-5 py-3 flex justify-center gap-8">
-              <button onClick={() => onSubmit(session)} className="px-5 py-1.5 bg-white border border-[#8a8a8a] text-[13px] text-gray-800 hover:bg-gray-100">
-                제출 확인
+              <button onClick={() => onSubmit(session)} className="w-[120px] py-2 bg-white border border-[#8a8a8a] text-[15px] text-gray-800 transition-colors hover:bg-[#d4d4d4] hover:border-[#555] hover:text-black">
+                Hand in
               </button>
-              <button onClick={() => setConfirmOpen(false)} className="px-5 py-1.5 bg-white border border-[#8a8a8a] text-[13px] text-gray-800 hover:bg-gray-100">
-                계속 시험
+              <button onClick={() => setConfirmOpen(false)} className="w-[120px] py-2 bg-white border border-[#8a8a8a] text-[15px] text-gray-800 transition-colors hover:bg-[#d4d4d4] hover:border-[#555] hover:text-black">
+                Continue
               </button>
             </div>
           </div>
