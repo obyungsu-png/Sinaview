@@ -2952,8 +2952,13 @@ const EXAM_JUDGE = 40; // 판단형 40 + 단일 선택형 60
 export const EXAM_SECONDS = 45 * 60;
 export const PASS_SCORE = 90;
 // 실전 시험 화면의 큰 회색 버튼 (Pause·Previous·Next·Hand in 모두 같은 색)
-const EXAM_BUTTON =
-  'h-[56px] w-[104px] xl:w-[150px] border border-[#bfbfbf] bg-[#f0f0f0] text-[18px] xl:text-[20px] text-[#333] hover:bg-[#e6e6e6] disabled:text-[#aaa] disabled:bg-[#f7f7f7] disabled:cursor-not-allowed';
+// 색 없이 입체감만: 평소에는 솟아 있고, 누르면 아래로 들어감. 고른 답은 눌린 채로 남음
+const KEY_UP =
+  'border-[#b0b0b0] bg-[#f0f0f0] shadow-[inset_1px_1px_0_#ffffff,0_3px_0_#b5b5b5] transition-[transform,box-shadow,background-color] duration-75';
+const KEY_PRESS =
+  'enabled:hover:bg-[#e8e8e8] enabled:active:translate-y-[3px] enabled:active:bg-[#dcdcdc] enabled:active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.35)]';
+const KEY_DOWN = 'translate-y-[3px] border-[#8a8a8a] bg-[#d6d6d6] shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)] text-black';
+const EXAM_BUTTON = `h-[56px] min-w-0 border text-[18px] xl:text-[20px] text-[#333] ${KEY_UP} ${KEY_PRESS} disabled:text-[#aaa] disabled:cursor-not-allowed`;
 // 문제 형태별 구성: 글 45 · 그림 상황 35 · 교통 표지 10 · 신호등·교통경찰 수신호 10
 const EXAM_MIX: Record<DLKind, number> = { txt: 45, pic: 35, sign: 10, sig: 10 };
 const KINDS: DLKind[] = ['txt', 'pic', 'sign', 'sig'];
@@ -3254,10 +3259,19 @@ export function ExamRunner({
   }, [index]);
   const locked = graded.has(index);
   const isWrong = (i: number) => graded.has(i) && session.answers[i] !== session.questions[i].a;
+  // 답안지 칸: 칸은 채우지 않고, 풀면 번호 대신 고른 답(✓·✗·A~D)이 검은색으로, 틀리면 빨간색으로 (지금 문제는 초록 테두리)
   const sheetColor = (i: number) => {
-    if (isWrong(i)) return `bg-[#e60012] border-[#e60012] text-white ${i === index ? 'font-bold outline outline-2 outline-offset-1 outline-[#19b39b]' : ''}`;
-    if (i === index) return 'bg-[#19b39b] border-[#19b39b] text-white font-bold';
-    return session.answers[i] !== undefined ? 'bg-[#bcd8f5] border-[#8fb8e0] text-gray-700' : 'bg-white border-[#d0d0d0] text-gray-600';
+    const text = isWrong(i)
+      ? 'text-[#e60012] text-[15px] font-bold'
+      : session.answers[i] !== undefined
+        ? 'text-black text-[15px] font-bold'
+        : 'text-gray-600 text-[12px] lg:text-[13px]';
+    return `${text} ${i === index ? 'border-[#19b39b] shadow-[inset_0_0_0_2px_#19b39b]' : 'border-[#d0d0d0]'}`;
+  };
+  const sheetText = (i: number) => {
+    const choice = session.answers[i];
+    if (choice === undefined) return i + 1;
+    return session.questions[i].t === 'j' ? <JudgeMark choice={choice} size={15} /> : LETTERS[choice];
   };
   // 판단형은 ✓·✗, 선택형은 A~D
   const answerMark = (i: number, size?: number) => (q.t === 'j' ? <JudgeMark choice={i} size={size} /> : LETTERS[i]);
@@ -3356,7 +3370,7 @@ export function ExamRunner({
   // 실전 시험 화면과 같은 틀: 왼쪽 수험자 정보, 가운데 문제, 오른쪽 답안지 (화면이 넓어지면 세 열이 같이 넓어짐)
   return (
     <div ref={rootRef} className="fixed inset-0 z-[1000] bg-white overflow-auto" role="dialog" aria-modal="true" aria-label="모의고사 시험 화면">
-      <div className="md:min-w-[1024px] h-screen flex flex-col" style={{ height: '100dvh' }}>
+      <div className="md:min-w-[880px] h-screen flex flex-col" style={{ height: '100dvh' }}>
         {/* 상단 바 (이전 스타일): 시험 이름·남은 시간·전체 화면·제출·그만두기 */}
         {/* 한 줄 고정: 좁은 화면에서는 시험 이름이 말줄임으로 줄어들고, ← 버튼은 항상 남은 시간 오른쪽에 */}
         {/* 휴대폰: 위에는 뒤로 화살표, 일시정지, 남은 시간만 */}
@@ -3420,7 +3434,7 @@ export function ExamRunner({
 
         {/* 실전처럼 전체를 감싸는 외곽선 안에 왼쪽·가운데·오른쪽 네모칸 배치 (데스크톱 전용) */}
         <div className="hidden md:block flex-1 min-h-0 p-2.5">
-          <div className="h-full border border-[#c9c9c9] p-2 grid grid-cols-[minmax(150px,1.2fr)_minmax(0,6fr)_minmax(290px,2.2fr)] grid-rows-[minmax(0,auto)_minmax(0,1fr)] gap-2.5">
+          <div className="h-full border border-[#c9c9c9] p-2 grid grid-cols-[minmax(135px,1.2fr)_minmax(0,6fr)_minmax(270px,2.2fr)] grid-rows-[minmax(0,auto)_minmax(26vh,1fr)] gap-2.5">
             {/* 왼쪽: 수험자 정보 (구역별로 네모칸) */}
             <aside className="flex flex-col gap-2 min-h-0 text-[13px] text-gray-700">
               <div className="border border-[#c9c9c9] p-2 text-center">
@@ -3463,10 +3477,10 @@ export function ExamRunner({
                   ))}
                 </div>
                 {/* 실전처럼 '선택한 답'과 같은 줄에 답 고르기 버튼 (오른쪽에서 약간 왼쪽), 아래 여백을 둠 */}
-                <div className="mt-8 flex items-center justify-between gap-4">
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0">
                     <div className="mb-1.5 text-[16px] text-gray-800">
-                      선택한 답: <b className="text-[#e60012]">{session.answers[index] !== undefined ? answerMark(session.answers[index], 20) : ''}</b>
+                      선택한 답: <b className={isWrong(index) ? 'text-[#e60012]' : 'text-black'}>{session.answers[index] !== undefined ? answerMark(session.answers[index], 20) : ''}</b>
                     </div>
                     <div className="border border-[#c9c9c9] bg-[#fcfcfc] min-h-[28px] px-2 inline-flex items-center text-[12px] text-gray-600">
                       {locked
@@ -3476,20 +3490,19 @@ export function ExamRunner({
                           : '안내 정보: 올바른 답을 고르세요!'}
                     </div>
                   </div>
-                  <div className="shrink-0 flex items-center gap-2 xl:mr-8">
+                  <div className="shrink-0 ml-auto flex items-center gap-2 xl:mr-8">
                     <span className="text-[20px] xl:text-[24px] text-gray-700 mr-1.5">Answer:</span>
                     {mainO.map((text, i) => (
                       <button
                         key={i}
                         onClick={() => select(i)}
                         disabled={locked}
+                        aria-pressed={session.answers[index] === i}
                         title={q.t === 'j' ? text : `${LETTERS[i]}. ${text}`}
                         className={`w-[56px] h-[56px] xl:w-[64px] xl:h-[64px] flex items-center justify-center border text-[22px] xl:text-[24px] disabled:cursor-not-allowed ${
                           session.answers[index] === i
-                            ? isWrong(index)
-                              ? 'bg-[#e60012] border-[#e60012] text-white'
-                              : 'bg-[#19b39b] border-[#19b39b] text-white'
-                            : `bg-[#f0f0f0] border-[#bfbfbf] ${locked ? 'text-gray-400' : 'text-gray-700 hover:border-[#19b39b]'}`
+                            ? KEY_DOWN
+                            : `${KEY_UP} ${KEY_PRESS} ${locked ? 'text-gray-400' : 'text-gray-700'}`
                         }`}
                       >
                         {answerMark(i, 34)}
@@ -3499,7 +3512,7 @@ export function ExamRunner({
                 </div>
                 {/* 오른쪽 끝에 실전처럼 크고 영어로 된 버튼 */}
                 <div className="mt-4 flex justify-end">
-                  <div className="flex items-center gap-2.5">
+                  <div className="w-full max-w-[446px] xl:max-w-[630px] grid grid-cols-4 gap-2.5">
                     <button onClick={togglePause} className={EXAM_BUTTON}>
                       Pause
                     </button>
@@ -3525,20 +3538,21 @@ export function ExamRunner({
                   <button
                     key={item.id}
                     onClick={() => setIndex(i)}
-                    className={`aspect-square text-[13px] leading-none border ${sheetColor(i)}`}
+                    title={`${i + 1}번 문제`}
+                    className={`aspect-square flex items-center justify-center bg-white leading-none border ${sheetColor(i)}`}
                   >
-                    {i + 1}
+                    {sheetText(i)}
                   </button>
                 ))}
               </div>
             </aside>
 
-            {/* 시험 그림 정보: 오른쪽 끝(답안지 아래)까지 이어지는 테두리, 그림이 없어도 빈 칸은 항상 보임 */}
+            {/* 시험 그림 정보: 오른쪽 끝(답안지 아래)까지 이어지는 테두리, 그림이 없어도 빈 칸은 항상 보임. 그림은 맨 위에서 시작하고 테두리 안에 맞춤 */}
             <div className="col-span-3 min-h-0">
-              <div className="border border-[#c9c9c9] p-2 h-full">
-                <div className="text-[13px] text-gray-500 mb-1.5">시험 그림 정보</div>
-                {/* 그림 크기 통일: 1개면 36vh, 여러 개(표지판·계기판 등)면 각각 24vh */}
-                <div className="flex flex-wrap justify-center items-center gap-2 pb-1 min-h-[36vh]">
+              <div className="relative border border-[#c9c9c9] p-2 h-full">
+                <div className="absolute left-2 top-2 text-[13px] text-gray-500">시험 그림 정보</div>
+                {/* 그림 크기 통일: 1개면 36vh, 여러 개(표지판·계기판 등)면 각각 24vh, 칸이 낮으면 칸 높이까지만 */}
+                <div className="h-full flex justify-center items-start gap-2">
                   {q.img?.map((name) => (
                     <img
                       key={name}
@@ -3547,9 +3561,9 @@ export function ExamRunner({
                       loading="eager"
                       fetchPriority="high"
                       decoding="async"
-                      style={{ height: q.img!.length > 1 ? '24vh' : '36vh', width: 'auto' }}
+                      style={{ height: q.img!.length > 1 ? '24vh' : '36vh', maxHeight: '100%', width: 'auto' }}
                       onClick={() => setZoom(true)}
-                      className="max-w-full border border-[#d5d5d5] bg-white object-contain cursor-zoom-in"
+                      className="min-w-0 max-w-full border border-[#d5d5d5] bg-white object-contain cursor-zoom-in"
                     />
                   ))}
                 </div>
@@ -3669,9 +3683,10 @@ export function ExamRunner({
                 <button
                   key={item.id}
                   onClick={() => { setIndex(i); setSheetOpen(false); }}
-                  className={`aspect-square text-[13px] leading-none border ${sheetColor(i)}`}
+                  title={`${i + 1}번 문제`}
+                    className={`aspect-square flex items-center justify-center bg-white leading-none border ${sheetColor(i)}`}
                 >
-                  {i + 1}
+                  {sheetText(i)}
                 </button>
               ))}
             </div>
