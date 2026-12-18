@@ -15,6 +15,7 @@ import { RETENTION_DAYS, startDriverLicenseSync, useDriverLicenseRecords } from 
 import { EXAM_GUIDE } from '../data/driverLicenseGuide';
 import { FullScorePage, preloadFullScore } from '../components/DriverLicenseFullScore';
 import { XuefaPage, preloadXuefa } from '../components/DriverLicenseXuefa';
+import { App12123Guide } from '../components/DriverLicense12123Guide';
 
 interface DriverLicensePageProps {
   onBack: () => void;
@@ -411,7 +412,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
               onClick={() => setCurrentView('app123')}
               className={`shrink-0 whitespace-nowrap px-3.5 sm:px-6 text-[15px] sm:text-base leading-[50px] text-white font-medium cursor-pointer transition-colors hover:bg-blue-600 ${currentView === 'app123' ? 'bg-blue-600' : ''}`}
             >
-              123123 앱
+              12123 앱
             </li>
           </ul>
         </nav>
@@ -1063,15 +1064,22 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
         // 즐겨찾기 페이지 - 문항 풀이 기능
         <FavoritesPractice />
       ) : currentView === 'app123' ? (
-        // 123123 앱 페이지
+        // 12123 앱 페이지
         <div className="max-w-[1200px] mx-auto px-4 py-8">
           <div className="py-4 text-sm text-gray-500 border-b mb-6">
-            현재 위치: 홈 &gt; 123123 앱
+            현재 위치: 홈 &gt; 12123 앱
           </div>
           
           <div className="mb-8">
-            <h2 className="text-3xl mb-4">123123 앱</h2>
-            <p className="text-gray-600 mb-6">중국 거주 한국인을 위한 필수 생활 앱 모음</p>
+            <h2 className="text-3xl mb-2">12123 앱 사용법</h2>
+            <p className="text-gray-600">중국 교통경찰 공식 앱 交管12123에서 자주 쓰는 기능을 화면 사진으로 따라 해 보세요. 사진을 누르면 크게 볼 수 있습니다.</p>
+          </div>
+
+          <App12123Guide />
+
+          <div className="mb-6">
+            <h2 className="text-2xl mb-2">생활 앱과 전화번호</h2>
+            <p className="text-gray-600">중국 거주 한국인을 위한 필수 생활 앱 모음</p>
           </div>
 
           {/* 앱 카테고리 */}
