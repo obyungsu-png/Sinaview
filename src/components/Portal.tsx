@@ -51,6 +51,9 @@ const HomePage = lazy(() => import('../pages/HomePage').then(m => ({ default: m.
 const LoginPage = lazy(() => import('../pages/LoginPage').then(m => ({ default: m.LoginPage })));
 const WeChatLoginPage = lazy(() => import('../pages/WeChatLoginPage').then(m => ({ default: m.WeChatLoginPage })));
 const RealEstatePage = lazy(() => import('../pages/RealEstatePage').then(m => ({ default: m.RealEstatePage })));
+const EvPage = lazy(() => import('../pages/EvPage').then(m => ({ default: m.EvPage })));
+const AutoBrandStrip = lazy(() => import('./AutoAds').then(m => ({ default: m.AutoBrandStrip })));
+const AutoNativeAd = lazy(() => import('./AutoAds').then(m => ({ default: m.AutoNativeAd })));
 const HSKPage = lazy(() => import('../pages/HSKPage').then(m => ({ default: m.HSKPage })));
 
 // 휴대폰 글자 크게(sv-read)에서 빼는 화면: 운전면허(시험지 크기로 따로 맞춤)·학습 도구
@@ -65,6 +68,7 @@ const PAGE_PATH: Record<string, string> = {
   visadocument: '/visa-documents',
   education: '/education',
   auto: '/auto',
+  ev: '/ev',
   blog: '/blog',
   usedmarket: '/used-market',
   securities: '/securities',
@@ -280,9 +284,13 @@ export function Portal() {
       isAdmin={isAdmin}
       top={
         board === 'auto' ? (
-          <div className="mt-3"><DriverLicenseBanner onClick={handleGoToDriverLicensePage} /></div>
+          <>
+            <div className="mt-3"><DriverLicenseBanner onClick={handleGoToDriverLicensePage} /></div>
+            <Suspense fallback={null}><AutoBrandStrip /></Suspense>
+          </>
         ) : undefined
       }
+      adRow={board === 'auto' ? <Suspense fallback={null}><AutoNativeAd /></Suspense> : undefined}
     />
   );
 
@@ -339,6 +347,7 @@ export function Portal() {
     visadocument: boardPage('visa'),
     education: boardPage('education'),
     auto: boardPage('auto'),
+    ev: <EvPage onBack={handleBackToHome} />,
     blog: <BlogPage onBack={handleBackToHome} />,
     usedmarket: <UsedMarketPage onBack={handleBackToHome} />,
     securities: <SecuritiesPage onBack={handleBackToHome} />,

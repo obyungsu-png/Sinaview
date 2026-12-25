@@ -2,7 +2,7 @@
 // - 목록: 위쪽 밑줄 탭(하위 분류) → 첫 글은 큰 사진 → 나머지는 "글 왼쪽 · 사진 오른쪽" 한 줄씩
 // - 상세: 홈·목록에서 누른 바로 그 글, "목록" 누르면 같은 분류 목록으로
 // - 홈 섹션(BoardSection)도 같은 데이터·같은 줄 모양을 써서 목록과 상세가 어긋나지 않음
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from 'react';
 import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle } from 'lucide-react';
 import { CommentSection } from '../CommentSection';
 import { BOARD_META, boardDate, useBoardItems, type BoardItem, type BoardKey } from '../../utils/portalBoards';
@@ -232,6 +232,7 @@ export function BoardPage({
   currentUser,
   isAdmin,
   top,
+  adRow,
 }: {
   board: BoardKey;
   target?: BoardTarget | null;
@@ -240,6 +241,7 @@ export function BoardPage({
   currentUser?: { id: string; name: string; region?: string } | null;
   isAdmin?: boolean;
   top?: ReactNode; // 목록 위에 넣을 내용 (예: 자동차의 운전면허 바로가기)
+  adRow?: ReactNode; // 목록 3번째 글 뒤에 끼우는 광고 글 (자동차)
 }) {
   const meta = BOARD_META[board];
   const { items, subs } = useBoardItems(board, currentUser?.region);
@@ -350,8 +352,11 @@ export function BoardPage({
         <p className="pt-3 text-[13px] text-gray-500">{sub === '전체' ? meta.desc : `${meta.title} · ${sub}`} · {shown.length}개</p>
         {head && <Headline item={head} onOpen={openItem} />}
         <div>
-          {rest.map((item) => (
-            <BoardRow key={item.id} item={item} onOpen={openItem} showSub={sub === '전체'} />
+          {rest.map((item, i) => (
+            <Fragment key={item.id}>
+              <BoardRow item={item} onOpen={openItem} showSub={sub === '전체'} />
+              {i === 2 && sub === '전체' && !term && adRow}
+            </Fragment>
           ))}
         </div>
         {shown.length === 0 && (
@@ -373,6 +378,7 @@ export function BoardSection({
   extra,
   top,
   footer,
+  adRow,
   userRegion,
 }: {
   board: BoardKey;
@@ -382,6 +388,7 @@ export function BoardSection({
   extra?: ReactNode; // 탭 줄 오른쪽 끝
   top?: ReactNode; // 제목 바로 아래, 탭보다 먼저 (예: 자동차의 운전면허 연습)
   footer?: ReactNode;
+  adRow?: ReactNode; // 목록 2번째 글 뒤에 끼우는 광고 글 (자동차)
   userRegion?: string;
 }) {
   const meta = BOARD_META[board];
@@ -410,8 +417,11 @@ export function BoardSection({
         {extra}
       </div>
       <div className="px-4">
-        {shown.map((item) => (
-          <BoardRow key={item.id} item={item} onOpen={(it) => onOpen?.(it)} showSub={sub === '전체'} />
+        {shown.map((item, i) => (
+          <Fragment key={item.id}>
+            <BoardRow item={item} onOpen={(it) => onOpen?.(it)} showSub={sub === '전체'} />
+            {i === 1 && sub === '전체' && adRow}
+          </Fragment>
         ))}
         {shown.length === 0 && <p className="py-8 text-center text-[14px] text-gray-500">소식을 불러오는 중이거나 아직 없어요.</p>}
       </div>
