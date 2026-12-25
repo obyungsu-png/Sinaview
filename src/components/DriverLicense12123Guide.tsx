@@ -45,7 +45,7 @@ const GUIDES: Guide[] = [
           ['体检室', '신체검사실'],
           ['驾驶人体检', '운전자 신체검사'],
         ],
-        desc: '대부분 차량관리소 안에서 받고 바로 접수합니다. 시력·색맹·청력을 보며 몇 분이면 끝나요. 자동 검사기는 중국 신분증만 되는 곳이 많아 외국인은 사람이 있는 검사실로 가세요.',
+        desc: '대부분 차량관리소 안에서 받고 바로 접수합니다. 몇 분이면 끝나고 비용은 30~50위안(칭다오 40위안)입니다. 자동 검사기는 중국 신분증만 되는 곳이 많아 외국인은 사람이 있는 검사실로 가세요.',
       },
       {
         img: 'home-office',
@@ -76,7 +76,7 @@ const GUIDES: Guide[] = [
           <ul className="list-disc pl-5 space-y-1">
             <li>여권 원본과 사본</li>
             <li>거류증과 숙박 등기표(境外人员住宿登记表)</li>
-            <li>운전자 신체검사서 (차량관리소 안 신체검사실이나 지정 병원에서 받음, 6개월 안에 받은 것)</li>
+            <li>운전자 신체검사서 (차량관리소 안이나 지정 병원에서 받음, 6개월 안에 받은 것, 약 30~50위안)</li>
             <li>한국 면허증 원본·사본과 중국어 번역본 (교환할 때만. 번역 회사 도장과 영업 허가증 사본 또는 공증 필요)</li>
             <li>흰 배경 증명사진 (장수는 도시마다 다름)</li>
           </ul>
@@ -108,8 +108,7 @@ const GUIDES: Guide[] = [
       { label: '국가이민관리국(랴오닝성 공안청)', url: 'https://gat.ln.gov.cn/gat/jffw_141458/gatjzfz/lngacrjzww/crjdt/2025071514394451313/index.shtml' },
       { label: '구이저우성 교통관리국(2026년 5월)', url: 'https://news.qq.com/rain/a/20260515A0651900' },
       { label: '푸저우시 공안국', url: 'https://gaj.fuzhou.gov.cn/jwxx/ztlm/rjzc/jgdt/202510/t20251017_5219481.htm' },
-      { label: '칭다오 시민센터 신체검사실 사진(海博科技)', url: 'https://health.baidu.com/m/detail/ar_10079809329072293353' },
-      { label: '칭다오 무인 차량관리소 사진(칭다오신문망)', url: 'https://minsheng.qingdaonews.com/content/2020-04/21/content_21612789.htm' },
+      { label: '칭다오 차량관리소 신체검사 사진·비용(관해신문)', url: 'https://m.guanhai.com.cn/p/290164.html' },
     ],
   },
   {
