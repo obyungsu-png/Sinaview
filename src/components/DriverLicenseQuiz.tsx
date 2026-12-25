@@ -1078,9 +1078,9 @@ export function CourseHero({ eyebrow, title, zh, desc, stats, warn }: { eyebrow:
 
 /** 바로가기 한 줄 (단어 시험·즐겨찾기·틀린 문제 등): 회색 알약, 아이콘은 회색으로 작게 */
 export type CourseLink = { label: string; icon: string; color: string; onClick: () => void };
-export function CourseLinks({ links }: { links: CourseLink[] }) {
+export function CourseLinks({ links, after }: { links: CourseLink[]; after?: ReactNode }) {
   return (
-    <div className="flex flex-wrap gap-1.5 mb-4">
+    <div className="flex flex-wrap items-center gap-1.5 mb-4">
       {links.map((link) => (
         <button
           key={link.label}
@@ -1091,6 +1091,7 @@ export function CourseLinks({ links }: { links: CourseLink[] }) {
           {link.label}
         </button>
       ))}
+      {after && <div className="ml-auto">{after}</div>}
     </div>
   );
 }
@@ -1153,6 +1154,71 @@ export function CourseSteps({ title, steps, after }: { title: string; steps: { t
         ))}
       </ol>
       {after && <div className="mt-3 text-[13px] sm:text-sm text-gray-500 leading-relaxed">{after}</div>}
+    </section>
+  );
+}
+
+/** 속성 과정 3단계 (필기시험·만점 교육 공통): 한 장 안에 줄마다 번호 · 이름 · 한 줄 설명 · 진행 막대 · 버튼. 지금 할 단계는 옅게 칠하고, 끝낸 단계는 ✓ */
+export type FastStep = {
+  title: string;
+  when: string;
+  desc: ReactNode;
+  progress: number;
+  status: string;
+  done?: boolean;
+  actions: { label: string; kind?: 'primary' | 'plain' | 'danger'; onClick: () => void }[];
+};
+const FAST_BTN = {
+  primary: 'px-4 py-2 rounded-lg text-[14px] font-medium text-white bg-[#37a7f0] hover:bg-[#2a8bc9] transition-colors',
+  plain: 'px-4 py-2 rounded-lg text-[14px] border border-gray-300 text-gray-700 bg-white hover:border-[#37a7f0] hover:text-[#37a7f0] transition-colors',
+  danger: 'px-4 py-2 rounded-lg text-[14px] border border-[#f5b7b1] text-[#e74c3c] bg-white hover:bg-red-50 transition-colors',
+};
+export function FastSteps({ steps, note }: { steps: FastStep[]; note?: ReactNode }) {
+  const isDone = (step: FastStep) => step.done ?? step.progress >= 100;
+  const current = steps.findIndex((step) => !isDone(step));
+  return (
+    <section className="mb-6">
+      <h3 className="text-[15.5px] sm:text-lg font-bold text-gray-900 mb-2.5">3단계로 끝내기</h3>
+      <ol className="rounded-2xl border border-gray-200/80 bg-white divide-y divide-gray-100 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        {steps.map((step, i) => {
+          const done = isDone(step);
+          const now = i === current;
+          return (
+            <li key={step.title} className={`flex gap-3 sm:gap-4 px-4 py-4 sm:px-6 sm:py-5 ${now ? 'bg-[#fffbf3]' : ''}`}>
+              <span
+                className={`shrink-0 w-8 h-8 rounded-full text-[14px] font-bold flex items-center justify-center ${
+                  done ? 'bg-[#e6f6ec] text-[#27ae60]' : now ? 'bg-[#f39c12] text-white' : 'bg-[#fff1dc] text-[#c96a00]'
+                }`}
+              >
+                {done ? <i className="fa-solid fa-check text-[13px]"></i> : i + 1}
+              </span>
+              <div className="flex-1 min-w-0 sm:flex sm:items-center sm:gap-6">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h4 className="text-[16px] sm:text-[17px] font-bold text-gray-900 tracking-[-0.02em]">{step.title}</h4>
+                    <span className="px-2 py-0.5 rounded-full bg-[#fff1dc] text-[#c96a00] text-[11.5px] font-medium">{step.when}</span>
+                  </div>
+                  <p className="mt-1 text-[13.5px] sm:text-[14.5px] text-gray-600 leading-snug">{step.desc}</p>
+                  <div className="mt-2.5 flex items-center gap-2.5">
+                    <div className="w-24 sm:w-32 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                      <div className={`h-full rounded-full ${done ? 'bg-[#27ae60]' : 'bg-[#f39c12]'}`} style={{ width: `${step.progress}%` }}></div>
+                    </div>
+                    <span className="text-[12px] text-gray-500">{step.status}</span>
+                  </div>
+                </div>
+                <div className="mt-3 sm:mt-0 flex flex-wrap gap-2 sm:justify-end sm:shrink-0 sm:max-w-[320px]">
+                  {step.actions.map((action) => (
+                    <button key={action.label} onClick={action.onClick} className={FAST_BTN[action.kind ?? 'plain']}>
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {note && <p className="mt-2.5 text-[13px] text-gray-500 leading-relaxed">{note}</p>}
     </section>
   );
 }
@@ -2971,94 +3037,55 @@ export function FastCoursePage({ onBack }: { onBack: () => void }) {
   const wrongCount = fast.filter((q) => q.id in wrong).length;
   const examResult = getMockResults<MockResult>()[FAST_EXAM_RESULT];
   const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
-  const steps = [
+  const steps: FastStep[] = [
     {
-      no: 1,
       title: '암기 구결·요령',
       when: '먼저',
       desc: '벌금·벌점·속도·거리처럼 꼭 나오는 숫자와 규칙을 카드로 외워요.',
       progress: pct(cardsDone, FAST_CARDS.length),
-      status: `${cardsDone}/${FAST_CARDS.length}장 외움 · 체크 ${cardsChecked}/${FAST_CARDS.length}장`,
-      actions: [{ label: '카드 보기', primary: true, onClick: () => setView({ mode: 'cards' }) }],
+      status: `${cardsDone}/${FAST_CARDS.length}장 외움 · 체크 ${cardsChecked}장`,
+      actions: [{ label: '카드 보기', kind: 'primary', onClick: () => setView({ mode: 'cards' }) }],
     },
     {
-      no: 2,
       title: '핵심 500문제',
       when: '그다음',
-      desc: '자주 나오는 문제와 새 규정 문제만 골랐어요. 문제마다 ⚡ 풀이 요령이 붙어 있어요.',
+      desc: '자주 나오는 문제와 새 규정 문제만 골랐어요. 문제마다 ⚡ 풀이 요령이 있어요.',
       progress: pct(solved, fast.length),
-      status: `${solved}/${fast.length}문제 풀이${wrongCount ? ` · 틀린 문제 ${wrongCount}개` : ''}`,
+      status: `${solved}/${fast.length}문제 풀이${wrongCount ? ` · 틀림 ${wrongCount}` : ''}`,
       actions: [
         {
-          label: solved > 0 && solved < fast.length ? `이어서 풀기 (${solved}/${fast.length})` : '순서대로 풀기',
-          primary: true,
+          label: solved > 0 && solved < fast.length ? `이어서 풀기 (${solved})` : '순서대로 풀기',
+          kind: 'primary',
           onClick: () => setView({ mode: 'quiz', random: false, questions: fast, key: Date.now() }),
         },
-        { label: '랜덤으로 풀기', onClick: () => setView({ mode: 'quiz', random: true, questions: shuffle(fast), key: Date.now() }) },
-        ...(wrongCount ? [{ label: `틀린 문제만 (${wrongCount})`, danger: true, onClick: () => setView({ mode: 'wrong' }) }] : []),
+        { label: '랜덤', onClick: () => setView({ mode: 'quiz', random: true, questions: shuffle(fast), key: Date.now() }) },
+        ...(wrongCount ? [{ label: `틀린 문제 ${wrongCount}`, kind: 'danger' as const, onClick: () => setView({ mode: 'wrong' }) }] : []),
       ],
     },
     {
-      no: 3,
       title: '시험 전날 실전 100문제',
       when: '시험 1일 전',
       desc: exam.fromBook
-        ? '시험 전날 보는 실전 문제 100개를 실제 시험처럼 45분 동안 풀어요. 이 100문제만 보지 말고 ①·②단계를 먼저 끝내세요.'
-        : '핵심 500문제에서 실제 시험처럼 판단형 40 + 선택형 60문제를 골라 45분 동안 풀어요.',
+        ? '실제 시험처럼 100문제를 45분 동안 풀어요. ①·② 단계를 먼저 끝내세요.'
+        : '핵심 문제에서 판단형 40 + 선택형 60문제를 골라 45분 동안 풀어요.',
       progress: examResult ? Math.min(100, examResult.best) : 0,
+      done: !!examResult && examResult.best >= PASS_SCORE,
       status: examResult ? `최고 ${examResult.best}점 · 최근 ${examResult.last}점 (${examResult.attempts}회)` : '아직 안 봤어요',
-      actions: [{ label: '실전 시험 보기', primary: true, onClick: startExam }],
+      actions: [{ label: '실전 시험 보기', kind: 'primary', onClick: startExam }],
     },
   ];
 
   return (
-    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-12">
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 pt-6 sm:pt-8 pb-12">
       <BackButton onClick={onBack} label="필기시험으로 돌아가기" />
-      <header className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50] mb-2">⚡ 속성 과정</h1>
-        <p className="text-[15px] text-gray-600 leading-relaxed">
-          시험이 얼마 안 남았을 때, 꼭 나오는 것만 3단계로 빠르게 끝내요. 전체 {data.questions.length}문제 중 속성 문제는 다른 연습에서도 ⚡속성 표시로 보여요.
-        </p>
-      </header>
-      <ol className="flex flex-col gap-4">
-        {steps.map((step) => (
-          <li key={step.no} className="p-4 sm:p-6 rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-start gap-3 sm:gap-4">
-              <span className="shrink-0 w-9 h-9 rounded-full bg-[#f39c12] text-white font-bold flex items-center justify-center">{step.no}</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
-                  <h2 className="text-lg font-bold text-gray-800">{step.title}</h2>
-                  <span className="px-2 py-0.5 rounded-full bg-[#fff4e0] text-[#d35400] text-xs">{step.when}</span>
-                </div>
-                <p className="text-[15px] text-gray-600 leading-relaxed mb-3">{step.desc}</p>
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
-                    <div className="h-full bg-[#f39c12]" style={{ width: `${step.progress}%` }}></div>
-                  </div>
-                  <span className="shrink-0 text-xs text-gray-500">{step.status}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {step.actions.map((action) => (
-                    <button
-                      key={action.label}
-                      onClick={action.onClick}
-                      className={`px-4 py-2 rounded-lg text-[15px] ${
-                        'primary' in action && action.primary
-                          ? 'text-white bg-[#37a7f0] hover:bg-[#2a8bc9]'
-                          : 'danger' in action && action.danger
-                            ? 'border border-[#e74c3c] text-[#e74c3c] bg-white hover:bg-red-50'
-                            : 'border border-gray-300 text-gray-700 bg-white hover:border-[#37a7f0] hover:text-[#37a7f0]'
-                      }`}
-                    >
-                      {action.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <CourseHero
+        eyebrow="필기시험 · 시험이 얼마 안 남았을 때"
+        title="속성 과정"
+        zh="考前速成"
+        desc="꼭 나오는 것만 골라 3단계로 빠르게 끝내요."
+        stats={[[`${FAST_CARDS.length}장`, '암기 카드'], [`${fast.length}`, '핵심 문제'], ['100', '실전 문제']]}
+      />
+      <FastSteps steps={steps} note={`전체 ${data.questions.length}문제 중 속성 문제는 다른 연습에서도 ⚡속성 표시로 보여요.`} />
     </div>
   );
 }

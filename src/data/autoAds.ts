@@ -66,6 +66,7 @@ export interface AutoAd {
   wechat?: string;
   link?: string;
   image?: string;
+  bv?: string; // 빌리빌리 영상 BV 번호 (있으면 맨 위 배너에서 재생)
   until?: string; // 광고 끝나는 날 (YYYY-MM-DD)
   preview?: boolean;
 }

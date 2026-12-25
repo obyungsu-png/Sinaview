@@ -30,12 +30,13 @@ export interface BoardMeta {
   page: string; // Portal 페이지 이름
   subs: string[]; // '전체' 다음 하위 분류 (중국소식은 기사 분류에서 만듦)
   aiSub?: string; // AI 기사를 넣는 하위 분류
+  hot?: string[]; // 빨간 글씨로 강조하는 하위 분류 (첫 번째에는 빨간 점도)
   desc: string;
 }
 
 export const BOARD_META: Record<BoardKey, BoardMeta> = {
   visa: { title: '비자/서류', page: 'visadocument', subs: ['비자', '거류증', '공증서류', '은행계좌', '기타', '최신 공지'], aiSub: '최신 공지', desc: '비자·거류증·공증 절차 안내와 출입국 최신 공지' },
-  education: { title: '교육', page: 'education', subs: ['유학', 'HSK·어학', '국제학교', '한국학교', '입시', '교육 소식'], aiSub: '교육 소식', desc: '중국 유학·자녀 교육 안내와 교육 소식' },
+  education: { title: '교육', page: 'education', subs: ['대치동 소식', '유학', 'HSK·어학', '국제학교', '한국학교', '입시', '중국 교육'], aiSub: '중국 교육', hot: ['대치동 소식', '국제학교', '한국학교'], desc: '중국 유학·자녀 교육 안내와 대치동·중국 교육 소식' },
   auto: { title: '자동차', page: 'auto', subs: ['운전면허', '차량 구입', '보험·검사', '교통 위반', '전기차', '교통 소식'], aiSub: '교통 소식', desc: '운전면허·차량·교통 규칙 안내와 교통 소식' },
   news: { title: '중국소식', page: 'news', subs: [], desc: '공식 자료를 바탕으로 한 중국 생활·정책 소식' },
 };

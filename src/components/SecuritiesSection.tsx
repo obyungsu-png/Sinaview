@@ -147,7 +147,7 @@ export function SecuritiesSection({ category, onMoreClick }: SecuritiesSectionPr
     : liveNews.filter(item => item.category === activeSubcategory));
 
   return (
-    <Card className="p-4">
+    <Card className="p-4 h-full">
       <div className="mb-4">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold">{category}</h2>

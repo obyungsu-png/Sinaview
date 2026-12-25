@@ -15,6 +15,8 @@ import {
   EXAM_SECONDS,
   ExamResult,
   ExamRunner,
+  FastSteps,
+  type FastStep,
   ImageLightbox,
   LevelSwitch,
   LoadingState,
@@ -702,92 +704,63 @@ function FastHome({ data, onBack, onGo, onExam }: { data: MjData; onBack: () => 
   const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
   const title = level === 1 ? `⚡ 필기+만점 통합 문제 ${total}` : `⚡ 만점 문제 ${total}`;
   const favoriteCount = allMj.filter((q) => getFavorites().includes(q.id)).length;
-  const steps = [
+  const steps: FastStep[] = [
     {
-      no: 1,
       title: '핵심 정리 카드',
       when: '먼저',
-      desc: `벌점·처벌·속도·면허·등화·표지·사고 순서로 정리한 만점 카드 ${data.cards.length}장${level === 1 ? `에 필기 암기 카드 ${FAST_CARDS.length}장을 더했어요` : '을 중국어로 복습해요'}. 필기시험에 없는 내용은 "만점 신규"로 표시했어요.`,
+      desc: level === 1
+        ? `만점 카드 ${data.cards.length}장 + 필기 암기 카드 ${FAST_CARDS.length}장. 필기에 없는 내용은 "만점 신규"로 표시했어요.`
+        : `벌점·처벌·속도·면허·등화·표지·사고 만점 카드 ${data.cards.length}장을 중국어로 복습해요.`,
       progress: pct(cardsDone, cardsTotal),
-      status: `${cardsDone}/${cardsTotal}장 외움 · 체크 ${cardsChecked}/${cardsTotal}장`,
-      actions: [{ label: '카드 보기', cls: btn.primary, onClick: () => onGo({ mode: 'cards' }) }],
+      status: `${cardsDone}/${cardsTotal}장 외움 · 체크 ${cardsChecked}장`,
+      actions: [{ label: '카드 보기', kind: 'primary', onClick: () => onGo({ mode: 'cards' }) }],
     },
     {
-      no: 2,
-      title: level === 1 ? `필기+만점 통합 문제은행 ${total}문제` : `만점 문제은행 ${total}문제`,
+      title: level === 1 ? `필기+만점 ${total}문제` : `만점 문제 ${total}`,
       when: '그다음',
       desc: level === 1
-        ? `필기 핵심 ${data.writtenFast.length}문제를 먼저 풀고 만점 ${data.questions.length}문제를 이어서 푸는 하나의 과정입니다. 진도·랜덤·틀린 문제도 통합됩니다.`
-        : '만점 중국어 원문을 실제 시험처럼 풀어요. 한국어 필기 기초가 필요하면 1단계에서 통합 과정을 이용해 주세요.',
+        ? `필기 핵심 ${data.writtenFast.length}문제 → 만점 ${data.questions.length}문제 순서로 이어서 풀어요.`
+        : '만점 중국어 원문을 실제 시험처럼 풀어요.',
       progress: pct(solved, total),
-      status: `${solved}/${total}문제 풀이${wrongCount ? ` · 틀린 문제 ${wrongCount}개` : ''}`,
+      status: `${solved}/${total}문제 풀이${wrongCount ? ` · 틀림 ${wrongCount}` : ''}`,
       actions: [
         {
-          label: solved > 0 && solved < total ? `이어서 풀기 (${solved}/${total})` : '순서대로 풀기',
-          cls: btn.primary,
+          label: solved > 0 && solved < total ? `이어서 풀기 (${solved})` : '순서대로 풀기',
+          kind: 'primary',
           onClick: () => onGo({ mode: 'quiz', title: `${title} (순서대로)`, questions: ordered, storageKey: allKey, pool: ordered, from: 'fast', key: Date.now(), back: { mode: 'fast' } }),
         },
-        { label: '랜덤으로 풀기', cls: btn.plain, onClick: () => onGo({ mode: 'quiz', title: `${title} (랜덤)`, questions: shuffle(ordered), pool: ordered, from: 'fast', key: Date.now(), back: { mode: 'fast' } }) },
-        ...(wrongCount ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'wrong', title: '속성 과정 틀린 문제', pool: allMj, from: 'fast', back: { mode: 'fast' } }) }] : []),
+        { label: '랜덤', onClick: () => onGo({ mode: 'quiz', title: `${title} (랜덤)`, questions: shuffle(ordered), pool: ordered, from: 'fast', key: Date.now(), back: { mode: 'fast' } }) },
+        ...(wrongCount ? [{ label: `틀린 문제 ${wrongCount}`, kind: 'danger' as const, onClick: () => onGo({ mode: 'wrong', title: '속성 과정 틀린 문제', pool: allMj, from: 'fast', back: { mode: 'fast' } }) }] : []),
       ],
     },
     {
-      no: 3,
       title: '시험 전날 실전 100문제',
       when: '시험 1일 전',
-      desc: level === 1 ? '자주 나오는 주제 비중대로 고른 100문제를 한국어로 45분 동안 풀어요.' : '자주 나오는 주제 비중대로 고른 100문제를 실제 시험처럼 중국어로만 45분 동안 풀어요.',
+      desc: `자주 나오는 주제 비중대로 고른 100문제를 ${level === 1 ? '한국어로' : '중국어로만'} 45분 동안 풀어요.`,
       progress: exam ? Math.min(100, exam.best) : 0,
+      done: !!exam && exam.best >= PASS_SCORE,
       status: exam ? `최고 ${exam.best}점 · 최근 ${exam.last}점 (${exam.attempts}회)` : '아직 안 봤어요',
-      actions: [{ label: '실전 시험 보기', cls: btn.primary, onClick: onExam }],
+      actions: [{ label: '실전 시험 보기', kind: 'primary', onClick: onExam }],
     },
   ];
   return (
-    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-12">
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 pt-6 sm:pt-8 pb-12">
       <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
-      <header className="mb-6">
-        <div className="flex flex-wrap items-center gap-3 mb-2">
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50]">⚡ 만점 교육 속성 과정</h1>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <LevelSwitch level={level} onChange={setLevel} size="sm" />
-            <button onClick={() => onGo({ mode: 'vocab' })} className="px-3 py-1.5 rounded-full border border-[#cfe6e3] bg-[#eef7f6] text-sm text-[#2E7D7A] hover:bg-[#e2f1ef]">
-              <i className="fa-solid fa-language mr-1.5"></i>단어 시험
-            </button>
-            <button onClick={() => onGo({ mode: 'favorites' })} className="px-3 py-1.5 rounded-full border border-[#f5d58a] bg-[#fff8e6] text-sm text-[#b9560e] hover:bg-[#ffecb8]">
-              <i className="fa-solid fa-star mr-1.5"></i>즐겨찾기 ({favoriteCount})
-            </button>
-          </div>
-        </div>
-        <p className="text-[15px] text-gray-600 leading-relaxed">시험이 얼마 안 남았을 때, 꼭 나오는 것만 3단계로 빠르게 끝내요.</p>
-      </header>
-      <ol className="flex flex-col gap-4">
-        {steps.map((step) => (
-          <li key={step.no} className="p-4 sm:p-6 rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-start gap-3 sm:gap-4">
-              <span className="shrink-0 w-9 h-9 rounded-full bg-[#f39c12] text-white font-bold flex items-center justify-center">{step.no}</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
-                  <h2 className="text-lg font-bold text-gray-800">{step.title}</h2>
-                  <span className="px-2 py-0.5 rounded-full bg-[#fff4e0] text-[#d35400] text-xs">{step.when}</span>
-                </div>
-                <p className="text-[15px] text-gray-600 leading-relaxed mb-3">{step.desc}</p>
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
-                    <div className="h-full bg-[#f39c12]" style={{ width: `${step.progress}%` }}></div>
-                  </div>
-                  <span className="shrink-0 text-xs text-gray-500">{step.status}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {step.actions.map((action) => (
-                    <button key={action.label} onClick={action.onClick} className={action.cls}>
-                      {action.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <CourseHero
+        eyebrow={`만점 교육 · ${level === 1 ? '1단계 한국어' : '2단계 중국어'}`}
+        title="속성 과정"
+        zh="考前速成"
+        desc="시험이 얼마 안 남았을 때, 꼭 나오는 것만 3단계로 빠르게 끝내요."
+        stats={[[`${cardsTotal}장`, '정리 카드'], [`${total}`, '문제'], ['100', '실전 문제']]}
+      />
+      <CourseLinks
+        links={[
+          { label: '단어 시험', icon: 'fa-language', color: '#2E7D7A', onClick: () => onGo({ mode: 'vocab' }) },
+          { label: `즐겨찾기 ${favoriteCount}`, icon: 'fa-star', color: '#f5b301', onClick: () => onGo({ mode: 'favorites' }) },
+        ]}
+        after={<LevelSwitch level={level} onChange={setLevel} size="sm" />}
+      />
+      <FastSteps steps={steps} />
     </div>
   );
 }

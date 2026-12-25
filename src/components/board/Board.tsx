@@ -18,9 +18,9 @@ export function BoardRow({ item, onOpen, showSub = true }: { item: BoardItem; on
   return (
     <button onClick={() => onOpen(item)} className="w-full text-left flex gap-3 py-3.5 border-b border-gray-100 last:border-b-0 active:bg-gray-50">
       <div className="flex-1 min-w-0">
-        <h3 className="text-[16px] sm:text-[17px] font-medium text-gray-900 leading-snug line-clamp-2">{item.title}</h3>
-        {item.summary && <p className={`mt-1 text-[14px] text-gray-600 leading-snug ${item.thumb ? 'line-clamp-1' : 'line-clamp-2'}`}>{item.summary}</p>}
-        <div className="mt-1.5 flex items-center gap-1.5 text-[12.5px] text-gray-500 min-w-0">
+        <h3 className="text-[15px] sm:text-[16px] font-medium text-gray-900 leading-snug line-clamp-2">{item.title}</h3>
+        {item.summary && <p className={`mt-1 text-[13.5px] text-gray-600 leading-snug ${item.thumb ? 'line-clamp-1' : 'line-clamp-2'}`}>{item.summary}</p>}
+        <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-gray-500 min-w-0">
           {showSub && <span className="shrink-0 text-[#03a94d] font-medium">{item.sub}</span>}
           {showSub && <span className="shrink-0 text-gray-300">·</span>}
           {item.ai && <Sparkles className="shrink-0 w-3 h-3 text-teal-600" />}
@@ -40,8 +40,8 @@ function Headline({ item, onOpen }: { item: BoardItem; onOpen: (item: BoardItem)
     <button onClick={() => onOpen(item)} className="w-full text-left pt-1 pb-4 border-b border-gray-100 active:opacity-90">
       <img src={big(item.thumb)} alt="" className="w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />
       <div className="mt-2.5 text-[12.5px] text-[#03a94d] font-medium">{item.sub}</div>
-      <h3 className="mt-0.5 text-[19px] sm:text-[20px] font-bold text-gray-900 leading-snug line-clamp-2 tracking-[-0.03em]">{item.title}</h3>
-      {item.summary && <p className="mt-1 text-[14px] text-gray-600 leading-snug line-clamp-2">{item.summary}</p>}
+      <h3 className="mt-0.5 text-[18px] sm:text-[19px] font-bold text-gray-900 leading-snug line-clamp-2 tracking-[-0.03em]">{item.title}</h3>
+      {item.summary && <p className="mt-1 text-[13.5px] text-gray-600 leading-snug line-clamp-2">{item.summary}</p>}
     </button>
   );
 }
@@ -50,7 +50,22 @@ function Headline({ item, onOpen }: { item: BoardItem; onOpen: (item: BoardItem)
 const STRONG_SUBS = new Set(['한국학교', '국제학교']);
 
 // ───────── 밑줄 탭 (하위 분류) ─────────
-function SubTabs({ subs, active, onPick }: { subs: string[]; active: string; onPick: (sub: string) => void }) {
+// 하위 분류 탭 글씨 (강조 분류는 빨간 글씨 + 빨간 점)
+function tabTone(sub: string, active: string, hot?: string[]) {
+  if (hot?.includes(sub)) return sub === active ? 'border-[#e5322d] text-[#e5322d] font-bold' : 'border-transparent text-[#e5322d] font-semibold';
+  if (sub === active) return 'border-gray-900 text-gray-900 font-bold';
+  return STRONG_SUBS.has(sub) ? 'border-transparent text-gray-800 font-semibold' : 'border-transparent text-gray-500';
+}
+function TabLabel({ sub, hot }: { sub: string; hot?: string[] }) {
+  return (
+    <>
+      {sub}
+      {sub === hot?.[0] && <span className="ml-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#e5322d] align-top"></span>}
+    </>
+  );
+}
+
+function SubTabs({ subs, active, onPick, hot }: { subs: string[]; active: string; onPick: (sub: string) => void; hot?: string[] }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[data-on="1"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -62,9 +77,9 @@ function SubTabs({ subs, active, onPick }: { subs: string[]; active: string; onP
           key={sub}
           data-on={sub === active ? '1' : '0'}
           onClick={() => onPick(sub)}
-          className={`shrink-0 py-3 text-[15px] whitespace-nowrap border-b-2 -mb-px ${sub === active ? 'border-gray-900 text-gray-900 font-bold' : STRONG_SUBS.has(sub) ? 'border-transparent text-gray-800 font-semibold' : 'border-transparent text-gray-500'}`}
+          className={`shrink-0 py-3 text-[15px] whitespace-nowrap border-b-2 -mb-px ${tabTone(sub, active, hot)}`}
         >
-          {sub}
+          <TabLabel sub={sub} hot={hot} />
         </button>
       ))}
     </div>
@@ -347,7 +362,7 @@ export function BoardPage({
           </div>
         )}
         <div className="max-w-5xl mx-auto">
-          <SubTabs subs={subs} active={sub} onPick={setSub} />
+          <SubTabs subs={subs} active={sub} onPick={setSub} hot={meta.hot} />
         </div>
       </div>
       <div className="max-w-5xl mx-auto px-4">
@@ -383,6 +398,9 @@ export function BoardSection({
   footer,
   adRow,
   userRegion,
+  listTitle,
+  listHead = true,
+  hideList = false,
 }: {
   board: BoardKey;
   onOpen?: (item: BoardItem) => void;
@@ -393,13 +411,17 @@ export function BoardSection({
   footer?: ReactNode;
   adRow?: ReactNode; // 목록 2번째 글 뒤에 끼우는 광고 글 (자동차)
   userRegion?: string;
+  listTitle?: string; // 있으면 분류 탭 없이 "제목 · N개"만 (자동차: 글은 짧게, 전체는 게시판에서)
+  listHead?: boolean; // listTitle 제목 줄을 보일지 (위에서 이미 제목을 보여 주면 false)
+  hideList?: boolean; // 글 목록과 더보기 버튼을 숨김 (자동차의 '추천 전기차' 탭)
 }) {
   const meta = BOARD_META[board];
   const { items, subs } = useBoardItems(board, userRegion);
   const [sub, setSub] = useState('전체');
   const shown = items.filter((i) => sub === '전체' || i.sub === sub).slice(0, count);
+  // h-full + flex: 홈에서 옆 칸과 높이를 맞춤 (더보기 버튼은 맨 아래로)
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div className="h-full flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm">
       <div className="px-4 pt-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-gray-900 whitespace-nowrap">{meta.title}</h2>
         <button onClick={() => onMore?.(sub === '전체' ? undefined : sub)} className="flex items-center text-[13px] text-gray-500">
@@ -407,30 +429,41 @@ export function BoardSection({
         </button>
       </div>
       {top && <div className="px-4 pt-3">{top}</div>}
+      {hideList ? null : listTitle ? (
+        listHead && <div className="mt-5 px-4 flex items-baseline justify-between">
+          <h3 className="text-[16px] font-bold text-gray-900 tracking-[-0.02em]">{listTitle}</h3>
+          <span className="text-[12.5px] text-gray-500">{items.length}개</span>
+        </div>
+      ) : (
       <div className="mt-1 flex gap-4 overflow-x-auto px-4 border-b border-gray-100" style={{ scrollbarWidth: 'none' }}>
         {['전체', ...subs].map((s) => (
           <button
             key={s}
             onClick={() => setSub(s)}
-            className={`shrink-0 py-2.5 text-[14px] whitespace-nowrap border-b-2 -mb-px ${s === sub ? 'border-gray-900 text-gray-900 font-bold' : STRONG_SUBS.has(s) ? 'border-transparent text-gray-800 font-semibold' : 'border-transparent text-gray-500'}`}
+            className={`shrink-0 py-2.5 text-[14px] whitespace-nowrap border-b-2 -mb-px ${tabTone(s, sub, meta.hot)}`}
           >
-            {s}
+            <TabLabel sub={s} hot={meta.hot} />
           </button>
         ))}
         {extra}
       </div>
-      <div className="px-4">
-        {shown.map((item, i) => (
-          <Fragment key={item.id}>
-            <BoardRow item={item} onOpen={(it) => onOpen?.(it)} showSub={sub === '전체'} />
-            {i === 1 && sub === '전체' && adRow}
-          </Fragment>
-        ))}
-        {shown.length === 0 && <p className="py-8 text-center text-[14px] text-gray-500">소식을 불러오는 중이거나 아직 없어요.</p>}
-      </div>
-      <button onClick={() => onMore?.(sub === '전체' ? undefined : sub)} className="w-full py-3 border-t border-gray-100 text-[14px] text-gray-600">
-        {sub === '전체' ? meta.title : sub} 더보기 <ChevronRight className="inline w-4 h-4 -mt-0.5" />
-      </button>
+      )}
+      {!hideList && (
+        <>
+          <div className="flex-1 px-4">
+            {shown.map((item, i) => (
+              <Fragment key={item.id}>
+                <BoardRow item={item} onOpen={(it) => onOpen?.(it)} showSub={sub === '전체'} />
+                {i === 1 && sub === '전체' && adRow}
+              </Fragment>
+            ))}
+            {shown.length === 0 && <p className="py-8 text-center text-[14px] text-gray-500">소식을 불러오는 중이거나 아직 없어요.</p>}
+          </div>
+          <button onClick={() => onMore?.(sub === '전체' ? undefined : sub)} className="w-full py-3 border-t border-gray-100 text-[14px] text-gray-600">
+            {listTitle ? `${listTitle} ${items.length}개 모두 보기` : `${sub === '전체' ? meta.title : sub} 더보기`} <ChevronRight className="inline w-4 h-4 -mt-0.5" />
+          </button>
+        </>
+      )}
       {footer && <div className="px-4 pb-3">{footer}</div>}
     </div>
   );

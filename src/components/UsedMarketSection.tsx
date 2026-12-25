@@ -941,7 +941,7 @@ export function UsedMarketSection({ category, onMoreClick, userRegion, currentUs
 
   // 목록 페이지
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div className="h-full grid grid-cols-1 gap-4">
       <Card className="p-4">
         <div className="mb-4">
           <div className="flex items-center justify-between mb-3">
