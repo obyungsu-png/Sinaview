@@ -1043,10 +1043,10 @@ export function LoadingState({ failed, onBack }: { failed: boolean; onBack: () =
 /** 맨 위 요약: 얇은 머리글 한 줄 — 왼쪽 제목·설명, 오른쪽 핵심 숫자(구분선), 아래 주의 한 줄 */
 export function CourseHero({ eyebrow, title, zh, desc, stats, warn }: { eyebrow: string; title: string; zh?: string; desc: ReactNode; stats: [string, string][]; warn?: ReactNode }) {
   return (
-    <section className="mt-4 sm:mt-7 mb-5 pb-4 sm:pb-5 border-b border-gray-200">
+    <section className="mt-4 sm:mt-7 mb-5 pb-4 sm:pb-5 border-b border-[#dcebf7]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
         <div className="min-w-0">
-          <div className="text-[12px] sm:text-[12.5px] text-gray-500 tracking-[-0.01em]">{eyebrow}</div>
+          <div className="text-[12px] sm:text-[12.5px] font-medium text-[#2a8bc9] tracking-[-0.01em]">{eyebrow}</div>
           <h2 className="mt-0.5 flex items-baseline gap-2 text-[24px] sm:text-[28px] font-bold text-gray-900 tracking-[-0.045em] leading-tight">
             {title}
             {zh && (
@@ -1061,7 +1061,7 @@ export function CourseHero({ eyebrow, title, zh, desc, stats, warn }: { eyebrow:
           {stats.map(([value, label]) => (
             <div key={label} className="px-4 first:pl-0 last:pr-0 sm:px-5">
               <dt className="text-[11.5px] sm:text-[12px] text-gray-500 whitespace-nowrap">{label}</dt>
-              <dd className="mt-0.5 text-[19px] sm:text-[21px] font-bold text-gray-900 leading-none tabular-nums tracking-[-0.03em] whitespace-nowrap">{value}</dd>
+              <dd className="mt-0.5 text-[19px] sm:text-[21px] font-bold text-[#1d6fa8] leading-none tabular-nums tracking-[-0.03em] whitespace-nowrap">{value}</dd>
             </div>
           ))}
         </dl>
@@ -1087,7 +1087,7 @@ export function CourseLinks({ links, after }: { links: CourseLink[]; after?: Rea
           onClick={link.onClick}
           className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-gray-100 text-[13px] sm:text-[13.5px] text-gray-700 hover:bg-gray-200 hover:text-gray-900 transition-colors"
         >
-          <i className={`fa-solid ${link.icon} text-[11.5px] text-gray-400`}></i>
+          <i className={`fa-solid ${link.icon} text-[11.5px]`} style={{ color: link.color }}></i>
           {link.label}
         </button>
       ))}
@@ -1105,13 +1105,16 @@ export function CourseCards({ cards }: { cards: CourseCard[] }) {
         <button
           key={card.key}
           onClick={card.onClick}
-          className="group flex flex-col items-start text-left rounded-xl border border-gray-200 bg-white hover:border-gray-900 transition-colors px-4 py-3.5 sm:px-5 sm:py-4"
+          style={{ ['--c' as string]: card.color } as CSSProperties}
+          className="group flex flex-col items-start text-left rounded-xl border border-gray-200 bg-white hover:border-[var(--c)] hover:shadow-sm transition px-4 py-3.5 sm:px-5 sm:py-4"
         >
           <span className="w-full flex items-center justify-between text-[12px] text-gray-400 tabular-nums">
-            <span>{String(i + 1).padStart(2, '0')}</span>
-            {card.badge ? <span className="font-semibold text-[#1a73e8]">{card.badge}</span> : <i className="fa-solid fa-arrow-right text-[11px] text-gray-300 group-hover:text-gray-900 transition-colors"></i>}
+            <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${card.color}17`, color: card.color }} aria-label={String(i + 1)}>
+              <i className={`fa-solid ${card.icon} text-[12.5px]`}></i>
+            </span>
+            {card.badge ? <span className="font-semibold text-[#1a73e8]">{card.badge}</span> : <i className="fa-solid fa-arrow-right text-[11px] text-gray-300 group-hover:text-[var(--c)] transition-colors"></i>}
           </span>
-          <span className="mt-3 text-[16px] sm:text-[17px] font-bold text-gray-900 tracking-[-0.03em]">{card.title}</span>
+          <span className="mt-2.5 text-[16px] sm:text-[17px] font-bold text-gray-900 tracking-[-0.03em]">{card.title}</span>
           <span className="mt-0.5 text-[12.5px] sm:text-[13px] text-gray-500 leading-snug">{card.desc}</span>
           {card.status && <span className="mt-2 text-[12px] text-gray-900 tabular-nums">{card.status}</span>}
         </button>
@@ -1124,11 +1127,14 @@ export function CourseCards({ cards }: { cards: CourseCard[] }) {
 export function CourseNotes({ title = '꼭 알아 둘 점', points }: { title?: string; points: ReactNode[] }) {
   return (
     <section className="mb-8">
-      <h3 className="pb-2 mb-1 border-b border-gray-900 text-[14px] sm:text-[15px] font-bold text-gray-900">{title}</h3>
+      <h3 className="pb-2 mb-1 border-b border-gray-300 text-[14px] sm:text-[15px] font-bold text-gray-900">
+        <i className="fa-solid fa-lightbulb mr-1.5 text-[13px] text-[#f39c12]"></i>
+        {title}
+      </h3>
       <ul>
         {points.map((point, i) => (
           <li key={i} className="flex gap-3 py-2.5 border-b border-gray-100 text-[14px] sm:text-[15px] text-gray-700 leading-relaxed">
-            <span className="shrink-0 w-5 pt-px text-[12.5px] text-gray-400 tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+            <span className="shrink-0 w-5 pt-px text-[12.5px] font-semibold text-[#e8940f] tabular-nums">{String(i + 1).padStart(2, '0')}</span>
             <span className="min-w-0">{point}</span>
           </li>
         ))}
@@ -1144,8 +1150,8 @@ export function CourseSteps({ title, steps, after }: { title: string; steps: { t
       <h3 className="mb-3 text-[14px] sm:text-[15px] font-bold text-gray-900">{title}</h3>
       <ol className={`grid gap-x-4 gap-y-3 ${steps.length >= 5 ? 'sm:grid-cols-5' : steps.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
         {steps.map((step, i) => (
-          <li key={step.title} className="flex sm:block gap-3 pt-3 border-t-2 border-gray-200 first:border-gray-900">
-            <span className="shrink-0 w-12 sm:w-auto text-[12px] text-gray-400 tabular-nums">{i + 1}단계</span>
+          <li key={step.title} className="flex sm:block gap-3 pt-3 border-t-2 border-[#e3eef7] first:border-[#37a7f0]">
+            <span className="shrink-0 w-12 sm:w-auto text-[12px] font-medium text-[#2a8bc9] tabular-nums">{i + 1}단계</span>
             <div className="min-w-0 sm:mt-1">
               <div className="text-[14.5px] sm:text-[15px] font-bold text-gray-900">{step.title}</div>
               <div className="text-[13px] text-gray-500 leading-snug">{step.desc}</div>
