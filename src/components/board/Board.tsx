@@ -47,7 +47,21 @@ function Headline({ item, onOpen }: { item: BoardItem; onOpen: (item: BoardItem)
 }
 
 // ───────── 밑줄 탭 (하위 분류) ─────────
-function SubTabs({ subs, active, onPick }: { subs: string[]; active: string; onPick: (sub: string) => void }) {
+// 하위 분류 탭 글씨 (강조 분류는 빨간 글씨 + 빨간 점)
+function tabTone(sub: string, active: string, hot?: string) {
+  if (sub === hot) return sub === active ? 'border-[#e5322d] text-[#e5322d] font-bold' : 'border-transparent text-[#e5322d] font-semibold';
+  return sub === active ? 'border-gray-900 text-gray-900 font-bold' : 'border-transparent text-gray-500';
+}
+function TabLabel({ sub, hot }: { sub: string; hot?: string }) {
+  return (
+    <>
+      {sub}
+      {sub === hot && <span className="ml-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#e5322d] align-top"></span>}
+    </>
+  );
+}
+
+function SubTabs({ subs, active, onPick, hot }: { subs: string[]; active: string; onPick: (sub: string) => void; hot?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[data-on="1"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -59,9 +73,9 @@ function SubTabs({ subs, active, onPick }: { subs: string[]; active: string; onP
           key={sub}
           data-on={sub === active ? '1' : '0'}
           onClick={() => onPick(sub)}
-          className={`shrink-0 py-3 text-[15px] whitespace-nowrap border-b-2 -mb-px ${sub === active ? 'border-gray-900 text-gray-900 font-bold' : 'border-transparent text-gray-500'}`}
+          className={`shrink-0 py-3 text-[15px] whitespace-nowrap border-b-2 -mb-px ${tabTone(sub, active, hot)}`}
         >
-          {sub}
+          <TabLabel sub={sub} hot={hot} />
         </button>
       ))}
     </div>
@@ -344,7 +358,7 @@ export function BoardPage({
           </div>
         )}
         <div className="max-w-3xl mx-auto">
-          <SubTabs subs={subs} active={sub} onPick={setSub} />
+          <SubTabs subs={subs} active={sub} onPick={setSub} hot={meta.hot} />
         </div>
       </div>
       <div className="max-w-3xl mx-auto px-4">
@@ -409,9 +423,9 @@ export function BoardSection({
           <button
             key={s}
             onClick={() => setSub(s)}
-            className={`shrink-0 py-2.5 text-[14px] whitespace-nowrap border-b-2 -mb-px ${s === sub ? 'border-gray-900 text-gray-900 font-bold' : 'border-transparent text-gray-500'}`}
+            className={`shrink-0 py-2.5 text-[14px] whitespace-nowrap border-b-2 -mb-px ${tabTone(s, sub, meta.hot)}`}
           >
-            {s}
+            <TabLabel sub={s} hot={meta.hot} />
           </button>
         ))}
         {extra}
