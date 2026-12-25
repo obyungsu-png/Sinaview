@@ -5,6 +5,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BackButton,
+  CourseCards,
+  CourseHero,
+  CourseLinks,
+  CourseNotes,
+  CourseSteps,
+  type CourseCard,
   LevelSwitch,
   LoadingState,
   PASS_SCORE,
@@ -288,7 +294,6 @@ function XfHome({ data, onBack, onGo }: { data: XfData | null; onBack: () => voi
   const cardCount = data?.cards.length ?? XF_SUMMARY.cards;
   const examCount = data?.exams.length ?? XF_SUMMARY.exams;
   const cardsDone = getProgress<{ done: number[] }>(CARDS_KEY)?.done.length ?? 0;
-  const cardsChecked = checkedCount('xf:');
   const solved = solvedOf(ALL_KEY);
   const total = data ? ordered.length : XF_SUMMARY.questions;
   const wrong = getWrongMap();
@@ -299,123 +304,55 @@ function XfHome({ data, onBack, onGo }: { data: XfData | null; onBack: () => voi
     for (let i = 1; i <= examCount; i++) best = Math.max(best, results[`xf2-exam${i}`]?.best ?? 0);
     return best;
   })();
-  const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
-
-  const steps = [
-    {
-      no: 1,
-      title: '핵심 정리 카드',
-      when: '먼저',
-      desc: '벌점 기준부터 학법 감점 규칙, 처벌·면허·고속도로·등화·사고 처리까지 꼭 나오는 규칙을 중국어 시험 표현으로 정리했어요.',
-      progress: pct(cardsDone, cardCount),
-      status: `${cardsDone}/${cardCount}장 외움 · 체크 ${cardsChecked}/${cardCount}장`,
-      actions: [{ label: '카드 보기', cls: btn.primary, onClick: () => onGo({ mode: 'cards' }) }],
-    },
-    {
-      no: 2,
-      title: `실전 고사 (${examCount}회 × ${EXAM_SIZE}문제)`,
-      when: '그다음',
-      desc: '실제 앱 시험과 같은 방식이에요. 회차마다 판단 5 · 단선 10 · 다선 5문제, 사진 문제 5~7장. 문제당 60초, 오답 3개 누적 시 자동 불합격.',
-      progress: examBest ? Math.min(100, Math.round((examBest / EXAM_SIZE) * 100)) : 0,
-      status: examBest ? `최고 ${examBest}/${EXAM_SIZE}문제 정답` : '아직 안 봤어요',
-      actions: [{ label: '실전 고사 보기', cls: btn.primary, onClick: () => onGo({ mode: 'exams' }) }],
-    },
-    {
-      no: 3,
-      title: `법규학습은행 ${total}문제`,
-      when: '마지막',
-      desc: '연습할 때는 여기서 풀어요. 처음에는 1단계(한국어 + 작은 중국어 핵심 단어)로 뜻을 익히고, 익숙해지면 2단계(시험처럼 중국어만)로 바꿔 보세요.',
-      progress: pct(solved, total),
-      status: `${solved}/${total} 풀이${wrongCount ? ` · 틀린 문제 ${wrongCount}` : ''}`,
-      actions: [
-        { label: '은행 열기', cls: btn.primary, onClick: () => onGo({ mode: 'bank' }) },
-        {
-          label: solved > 0 && solved < total ? `전체 이어서 풀기 (${solved}/${total})` : '전체 순서대로 풀기',
-          cls: btn.plain,
-          onClick: () =>
-            onGo(data ? { mode: 'quiz', title: `법규학습은행 ${total}문제 (순서대로)`, questions: ordered, storageKey: ALL_KEY, pool: ordered, key: Date.now() } : { mode: 'quizAll' }),
-        },
-        ...(wrongCount > 0 ? [{ label: `틀린 문제만 (${wrongCount})`, cls: btn.danger, onClick: () => onGo({ mode: 'allWrong' }) }] : []),
-      ],
-    },
-    {
-      no: 4,
-      title: '📘 단어 시험',
-      when: '틈틈이',
-      desc: '문제에 나오는 핵심 단어를 한자 + 병음 + 뜻으로 외우고 4지선다로 확인해요. 내가 틀린 문제에 나온 단어만 골라 볼 수도 있어요.',
-      progress: 0,
-      status: '',
-      actions: [
-        { label: '단어 시험 보기', cls: btn.primary, onClick: () => onGo({ mode: 'vocab', start: 'test' }) },
-        { label: '단어장', cls: btn.plain, onClick: () => onGo({ mode: 'vocab', start: 'dict' }) },
-      ],
-    },
+  const cards: CourseCard[] = [
+    { key: 'cards', icon: 'fa-layer-group', color: '#f39c12', title: '핵심 카드', badge: '먼저', desc: `꼭 나오는 규칙 ${cardCount}장`, status: cardsDone ? `${cardsDone}/${cardCount}장 외움` : undefined, onClick: () => onGo({ mode: 'cards' }) },
+    { key: 'exams', icon: 'fa-pen-to-square', color: '#8e6cf0', title: '실전 고사', desc: `실제 앱처럼 ${examCount}회 × ${EXAM_SIZE}문제`, status: examBest ? `최고 ${examBest}/${EXAM_SIZE}` : undefined, onClick: () => onGo({ mode: 'exams' }) },
+    { key: 'bank', icon: 'fa-book-open', color: '#ff6b6b', title: '법규학습은행', desc: `${total}문제 주제별 연습`, status: solved ? `${solved}/${total} 풀이` : undefined, onClick: () => onGo({ mode: 'bank' }) },
+    { key: 'vocab', icon: 'fa-language', color: '#2E7D7A', title: '단어 시험', desc: '한자 + 병음 + 뜻 외우기', onClick: () => onGo({ mode: 'vocab', start: 'test' }) },
   ];
+  const startAll = () =>
+    onGo(data ? { mode: 'quiz', title: `법규학습은행 ${total}문제 (순서대로)`, questions: ordered, storageKey: ALL_KEY, pool: ordered, key: Date.now() } : { mode: 'quizAll' });
 
   return (
-    <div className="max-w-[1000px] mx-auto px-4 sm:px-5 py-8 sm:py-12">
-      <BackButton onClick={onBack} label="운전면허 홈으로" />
-      <header className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#2c3e50] mb-1">
-          학법 감점 <span lang="zh-CN" className="text-lg sm:text-xl font-normal text-gray-500">学法减分</span>
-        </h1>
-        <p className="text-[15px] text-gray-600 leading-relaxed">벌점이 쌓이기 전에 공부해서 줄이는 제도예요. 만점 교육만큼 어렵지 않으니 가볍게 준비하세요.</p>
-      </header>
-
-      {/* 시작 전 간단한 설명 */}
-      <div className="p-4 sm:p-6 rounded-xl border border-[#bfe2fa] bg-[#eef7fe] mb-8">
-        <h2 className="text-lg font-bold text-[#2c3e50] mb-2">什么是学法减分? (학법 감점이란?)</h2>
-        <ul className="flex flex-col gap-1.5 text-sm sm:text-[15px] text-gray-800 leading-relaxed mb-3">
-          <li>
-            • 벌점 12점이 되기 전, <b>교통법규를 학습하고 시험에 합격하면 벌점을 1~2점씩 깎아 줍니다</b>. 한 벌점 주기(1년)에 최대 <b>6점</b>까지 감면.
-          </li>
-          <li>• 온라인 학습 30분 + 시험 = <b>1점</b>. 交管12123 앱에서 신청합니다.</li>
-          <li>
-            • 시험 규칙: <b>20문제 · 문제당 60초</b>, <b>18문제 이상</b> 정답이면 합격. <b>오답(또는 시간 초과)이 3문제 누적</b>되면 자동으로 불합격 처리돼요.
-          </li>
-          <li>
-            • 문제 유형: 판단형(正确/错误) + 단일 선택형. 시험은 <b>중국어로만</b> 나오니 보기 단계로 한국어 도움을 줄여 가며 연습하세요.
-          </li>
-        </ul>
-        <div className="text-sm font-medium text-[#c0392b] mb-1.5">학법 감점을 못 받는 경우</div>
-        <ul className="flex flex-col gap-1 text-[13px] sm:text-sm text-gray-700 leading-relaxed">
-          {CANNOT.map((line) => (
-            <li key={line}>• {line}</li>
-          ))}
-        </ul>
-      </div>
-
-      <ol className="flex flex-col gap-4">
-        {steps.map((step) => (
-          <li key={step.no} className="p-4 sm:p-6 rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-start gap-3 sm:gap-4">
-              <span className="shrink-0 w-9 h-9 rounded-full bg-[#f39c12] text-white font-bold flex items-center justify-center">{step.no}</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
-                  <h2 className="text-lg font-bold text-gray-800">{step.title}</h2>
-                  <span className="px-2 py-0.5 rounded-full bg-[#fff4e0] text-[#d35400] text-xs">{step.when}</span>
-                </div>
-                <p className="text-[15px] text-gray-600 leading-relaxed mb-3">{step.desc}</p>
-                <div className={`flex items-center gap-3 mb-3 ${step.status ? '' : 'hidden'}`}>
-                  <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
-                    <div className="h-full bg-[#f39c12]" style={{ width: `${step.progress}%` }}></div>
-                  </div>
-                  <span className="shrink-0 text-xs text-gray-500">{step.status}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {step.actions.map((action) => (
-                    <button key={action.label} onClick={action.onClick} className={action.cls}>
-                      {action.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <p className="mt-6 text-xs text-gray-400 leading-relaxed">
+    <div className="max-w-[1100px] mx-auto px-4 pb-12">
+      <CourseHero
+        eyebrow="벌점 12점 전에 · 交管12123 앱"
+        title="학법 감점"
+        zh="学法减分"
+        desc="교통법규를 공부하고 시험에 합격하면 벌점을 깎아 줘요."
+        stats={[['20', '문제'], ['60초', '문제당'], ['18개', '맞히면 합격']]}
+        warn="중국어로만 출제 · 오답(시간 초과 포함) 3개면 바로 불합격"
+      />
+      <CourseLinks
+        links={[
+          { label: solved > 0 && solved < total ? `이어서 풀기 ${solved}/${total}` : '전체 순서대로 풀기', icon: 'fa-list-ol', color: '#37a7f0', onClick: startAll },
+          ...(wrongCount > 0 ? [{ label: `틀린 문제 ${wrongCount}`, icon: 'fa-xmark', color: '#e74c3c', onClick: () => onGo({ mode: 'allWrong' }) }] : []),
+          { label: '단어장', icon: 'fa-book', color: '#2E7D7A', onClick: () => onGo({ mode: 'vocab', start: 'dict' }) },
+        ]}
+      />
+      <CourseCards cards={cards} />
+      <CourseNotes
+        points={[
+          <>
+            온라인 학습 30분 + 시험 = <b>1점</b>, 현장 학습 1시간 + 시험 = <b>2점</b>. 한 주기(1년)에 최대 <b>6점</b>까지 깎을 수 있어요.
+          </>,
+          <>
+            문제는 판단형(正确/错误)과 선택형이에요. 만점 교육보다 훨씬 가벼워요.
+          </>,
+          <>
+            <b>못 받는 경우:</b> {CANNOT.join(' / ')}
+          </>,
+        ]}
+      />
+      <CourseSteps
+        title="공부 순서"
+        steps={[
+          { title: '핵심 카드', desc: '규칙을 시험 표현으로 익히기' },
+          { title: '실전 고사', desc: '실제 앱처럼 시간 재고 풀기' },
+          { title: '법규학습은행', desc: '틀린 유형을 채우기 (단어 시험은 틈틈이)' },
+        ]}
+      />
+      <p className="text-xs text-gray-400 leading-relaxed">
         근거: 《接受交通安全教育扣减交通违法行为记分工作规范》· 交管12123 앱 "学法减分". 지역마다 운영 방식이 조금 다를 수 있으니 앱에서 꼭 확인하세요.
       </p>
     </div>

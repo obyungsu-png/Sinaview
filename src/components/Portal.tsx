@@ -359,7 +359,8 @@ export function Portal() {
       <Suspense fallback={<LoadingSpinner />}>
         <div className={readable ? 'sv-read contents' : 'contents'}>{pageMap[currentPage]}</div>
         <AiAssistantWidget hideFab={currentPage === 'driverlicense'} page={currentPage} />
-        <div className="sv-read contents">{bottomNav}</div>
+        {/* 운전면허는 따로 들어온 사람도 쓰게: 사이트 아래 탭을 숨기고, 운전면허 위의 'sinaview' 버튼으로만 사이트로 나감 */}
+        {currentPage !== 'driverlicense' && <div className="sv-read contents">{bottomNav}</div>}
         {authModals}
       </Suspense>
     );

@@ -1,5 +1,3 @@
-import { ArrowLeft } from 'lucide-react@0.487.0';
-import { Button } from '../components/ui/button';
 import { useEffect, useState } from 'react';
 
 import {
@@ -10,6 +8,11 @@ import {
   SequentialPracticePage,
   WrongNotesPage,
   readSequentialStats,
+  CourseCards,
+  CourseHero,
+  CourseLinks,
+  CourseNotes,
+  CourseSteps,
 } from '../components/DriverLicenseQuiz';
 import { RETENTION_DAYS, startDriverLicenseSync, useDriverLicenseRecords } from '../utils/driverLicenseRecords';
 import { EXAM_GUIDE } from '../data/driverLicenseGuide';
@@ -256,7 +259,6 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
   const [selectedCity, setSelectedCity] = useState('대련');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [currentView, setCurrentView] = useState<'home' | 'practice' | 'lecture' | 'faq' | 'favorites' | 'sequential' | 'chapter' | 'fast' | 'mock' | 'wrong' | 'app123' | 'fullscore' | 'xuefa'>('home');
-  const [introOpen, setIntroOpen] = useState(false);
   useDriverLicenseRecords();
   useEffect(() => {
     startDriverLicenseSync();
@@ -332,16 +334,15 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
               </div>
             </div>
             <div className="flex items-center gap-4">
-              <Button 
-                variant="ghost" 
-                size="sm" 
+              {/* 운전면허 안에서는 이 버튼으로만 사이트(sinaview)로 나감 */}
+              <button
                 onClick={onBack}
-                className="sm:mr-4 px-2 sm:px-3"
-                aria-label="돌아가기"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gray-200 bg-white text-[13px] sm:text-sm font-medium text-gray-600 hover:border-[#37a7f0] hover:text-[#2a8bc9] transition"
+                aria-label="sinaview 사이트로 가기"
               >
-                <ArrowLeft className="w-5 h-5 sm:w-4 sm:h-4 sm:mr-2" />
-                <span className="hidden sm:inline">돌아가기</span>
-              </Button>
+                <i className="fa-solid fa-house text-[12px]"></i>
+                sinaview
+              </button>
               <div className="hidden md:flex border border-gray-300">
                 <input 
                   type="text" 
@@ -748,6 +749,27 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                 {/* 휴대폰: 바로 풀기 */}
 
 
+                {/* 세 과정 바로가기 (운전면허만 보러 온 사람이 바로 시작) */}
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-[460px] max-[900px]:mx-auto mb-5">
+                  {([
+                    ['practice', '필기시험', '科目一', 'fa-file-pen', '#37a7f0'],
+                    ['fullscore', '만점 교육', '满分教育', 'fa-triangle-exclamation', '#ff6b6b'],
+                    ['xuefa', '학법 감점', '学法减分', 'fa-graduation-cap', '#f39c12'],
+                  ] as const).map(([view, label, zh, icon, color]) => (
+                    <button
+                      key={view}
+                      onPointerDown={view === 'fullscore' ? preloadFullScore : view === 'xuefa' ? preloadXuefa : undefined}
+                      onClick={() => setCurrentView(view)}
+                      className="flex flex-col items-center gap-1 rounded-2xl bg-white border border-gray-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition px-2 py-3"
+                    >
+                      <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${color}1a`, color }}>
+                        <i className={`fa-solid ${icon}`}></i>
+                      </span>
+                      <span className="text-[14.5px] font-bold text-gray-900">{label}</span>
+                      <span lang="zh-CN" className="text-[11px] text-gray-400">{zh}</span>
+                    </button>
+                  ))}
+                </div>
                 <div className="hero-btn-group">
                   <a className="hero-btn hero-btn-outline">위챗 미니 프로그램</a>
                 </div>
@@ -804,165 +826,89 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
           </div>
         </div>
       ) : currentView === 'practice' ? (
-        // 순서 연습 페이지 (기존 메인 콘텐츠)
-        <div className="max-w-[1200px] mx-auto px-4">
-          {/* 브레드크럼 */}
-          <div className="py-4 text-sm text-gray-500">
-            현재 위치: 홈 &gt; 모의고사 &gt; 필기시험 (과목1)
-          </div>
+        // 필기시험 첫 화면 (만점 교육·학법 감점과 같은 틀)
+        <div className="max-w-[1100px] mx-auto px-4 pb-12">
+          <CourseHero
+            eyebrow={`${selectedCity} · 소형차 C1 · 과목1`}
+            title="필기시험"
+            zh="科目一"
+            desc="전국 공통 문제은행에서 100문제가 무작위로 나와요."
+            stats={[['100', '문제'], ['45분', '시험 시간'], ['90점', '합격']]}
+          />
+          <CourseLinks
+            links={[
+              { label: '동영상 강의', icon: 'fa-circle-play', color: '#37a7f0', onClick: () => setCurrentView('lecture') },
+              { label: '틀린 문제', icon: 'fa-xmark', color: '#e74c3c', onClick: () => setCurrentView('wrong') },
+              { label: '즐겨찾기', icon: 'fa-star', color: '#f5b301', onClick: () => setCurrentView('favorites') },
+            ]}
+          />
+          <CourseCards
+            cards={[
+              { key: 'chapter', icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: '영역 설명 + 기출 풀기', onClick: () => setCurrentView('chapter') },
+              {
+                key: 'seq',
+                icon: 'fa-list-ol',
+                color: '#37a7f0',
+                title: '순서 연습',
+                desc: '처음부터 차례대로',
+                status: sequentialStats && sequentialStats.correct + sequentialStats.wrong > 0 ? `${sequentialStats.correct + sequentialStats.wrong}/${sequentialStats.total} 풀이` : undefined,
+                onClick: () => setCurrentView('sequential'),
+              },
+              { key: 'fast', icon: 'fa-bolt', color: '#f39c12', title: '속성 과정', badge: '시간 없을 때', desc: '암기 요령 → 실전 100문제', onClick: () => setCurrentView('fast') },
+              { key: 'mock', icon: 'fa-pen-to-square', color: '#8e6cf0', title: '모의고사', desc: '실전처럼 100문제 · 45분', onClick: () => setCurrentView('mock') },
+            ]}
+          />
+          <CourseNotes
+            points={[
+              <>
+                100문제 중 <b>오답 10개까지</b> 합격이에요. 판단형(O/X)과 4지선다만 나와요.
+              </>,
+              <>
+                12123 앱에 <b>학습 기록만 등록하면</b> 예약할 수 있어요. 시험은 중국어(지역에 따라 외국어 선택 가능)로 봐요.
+              </>,
+              <>
+                2026년부터 <b>신에너지차·스마트 보조주행·그림 상황</b> 문제가 크게 늘었어요.
+              </>,
+            ]}
+          />
+          <CourseSteps
+            title="공부 순서"
+            steps={[
+              { title: '주제별 연습', desc: '영역 설명을 읽고 기출 풀기' },
+              { title: '순서 연습', desc: '전체를 돌며 틀린 문제 다시 보기' },
+              { title: '모의고사', desc: '90점이 넘을 때까지 (급하면 속성 과정)' },
+            ]}
+          />
 
-          <div className="flex flex-col lg:flex-row gap-8 mb-12">
-            {/* 왼쪽 메인 패널 */}
-            <div className="lg:flex-[3] min-w-0">
-              {/* 소개 박스 */}
-              <div className="bg-gray-50 border border-gray-200 p-4 sm:p-8 text-center mb-5 rounded sm:rounded-none">
-                <h2 className="text-lg sm:text-2xl mb-3 sm:mb-4 text-gray-900 font-medium sm:font-normal">2026년 운전면허 필기시험 (과목1)</h2>
-                <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-2 sm:mb-4">
-                  {['100문제', '45분', '90점 이상 합격', '판단형 + 단일 선택형'].map((fact) => (
-                    <span key={fact} className="px-2.5 py-1 rounded-full bg-white border border-gray-200 text-xs sm:text-sm text-gray-700">
-                      {fact}
-                    </span>
-                  ))}
-                </div>
-                <button onClick={() => setIntroOpen((open) => !open)} className="sm:hidden text-xs text-[#2a8bc9] py-1">
-                  {introOpen ? '접기 ▲' : '시험 안내 자세히 보기 ▼'}
-                </button>
-                <p className={`${introOpen ? 'block mt-2' : 'hidden'} sm:block text-sm text-gray-700 leading-relaxed text-left`}>
-                  필기시험(과목1)은 운전면허 이론 시험으로, 운전자 이론 시험이라고도 합니다. 자동차 운전면허 신청 및 사용 규정에 따라 시험 내용은 운전 이론 기초, 도로 안전 법률 및 규정, 지방성 법규 등 관련 지식을 포함합니다. 시험은 전국 통일 문제 은행에서 무작위로 뽑은 100문제를 컴퓨터로 푸는 방식이며, 문제 유형은 판단형(맞음/틀림)과 단일 선택형(4지선다) 두 가지입니다. 시험 시간은 45분, 100점 만점에 90점 이상이면 합격(오답 10문제까지)입니다. 2026년부터는 신에너지차(전기차) 안전 사용, 스마트 보조 주행 기초, 그림·영상을 보고 상황을 판단하는 문제가 크게 늘었습니다.
-                </p>
-              </div>
-
-              {/* 연습 메뉴 그리드 - 한 줄로 표시 */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5 mb-8">
-                <div 
-                  onClick={() => setCurrentView('sequential')}
-                  className="order-2 bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
-                >
-                  <i className="fa-solid fa-list-ol text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#37a7f0' }}></i>
-                  <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-3">순서 연습</span>
-                  <p className="hidden sm:block text-xs text-gray-500 text-center leading-relaxed">
-                    과목별로 순차적으로 문제 풀이<br/>
-                    체계적인 단계별 학습 가능
-                  </p>
-                </div>
-                <div 
-                  onClick={() => setCurrentView('chapter')}
-                  className="order-1 bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
-                >
-                  <i className="fa-solid fa-book-open text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#ff6b6b' }}></i>
-                  <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-3">주제별 연습</span>
-                  <p className="hidden sm:block text-xs text-gray-500 text-center leading-relaxed">
-                    교통법규를 단원별로 학습<br/>
-                    특정 주제를 집중적으로 연습
-                  </p>
-                </div>
-                <div 
-                  onClick={() => setCurrentView('fast')}
-                  className="order-3 relative bg-[#fff8ec] border border-[#f7d9a8] flex flex-col justify-center items-center cursor-pointer hover:bg-[#fff1da] hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
-                >
-                  <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#f39c12] text-white text-[11px]">시간 없을 때</span>
-                  <i className="fa-solid fa-bolt text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#f39c12' }}></i>
-                  <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-3">⚡ 속성 과정</span>
-                  <p className="hidden sm:block text-xs text-gray-500 text-center leading-relaxed">
-                    암기 요령 → 핵심 500문제<br/>
-                    → 시험 전날 실전 100문제
-                  </p>
-                </div>
-                <div 
-                  onClick={() => setCurrentView('mock')}
-                  className="order-4 bg-gray-50 flex flex-col justify-center items-center cursor-pointer hover:bg-gray-100 hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6"
-                >
-                  <i className="fa-solid fa-pen-to-square text-4xl sm:text-5xl mb-2 sm:mb-3" style={{ color: '#37a7f0' }}></i>
-                  <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-3">모의고사</span>
-                  <p className="hidden sm:block text-xs text-gray-500 text-center leading-relaxed">
-                    실제 시험 환경의 모의 테스트<br/>
-                    2026년 최신 문제 반영
-                  </p>
-                </div>
-              </div>
-
-              {/* 통계 섹션 */}
-              <div className="mt-10 hidden sm:block">
-                <h3 className="text-xl mb-5 pb-3 border-b border-gray-200">운전면허 필기시험 연습 및 시험 통계</h3>
-                <RecordSyncNotice onLoginClick={onLoginClick} />
-                
-                <div className="flex items-center justify-between gap-8 overflow-x-auto">
-                  {/* 차트 영역 */}
-                  <div className="flex items-center gap-8 shrink-0">
-                    <div
-                      className="w-24 h-24 rounded-full flex items-center justify-center"
-                      style={{
-                        background: `conic-gradient(#37a7f0 0 ${correctPercent}%, #ff6b6b ${correctPercent}% ${correctPercent + wrongPercent}%, #eee ${correctPercent + wrongPercent}% 100%)`,
-                      }}
-                    >
-                      <div className="w-16 h-16 rounded-full bg-white"></div>
-                    </div>
-                    <div className="text-sm text-gray-600 leading-loose">
-                      <div className="flex items-center">
-                        <i className="fa-solid fa-circle text-xs mr-2" style={{ color: '#37a7f0' }}></i>
-                        <span>정답 {sequentialStats ? `${correctPercent}%` : '*%'}</span>
-                      </div>
-                      <div className="flex items-center">
-                        <i className="fa-solid fa-circle text-xs mr-2" style={{ color: '#ff6b6b' }}></i>
-                        <span>오답 {sequentialStats ? `${wrongPercent}%` : '*%'}</span>
-                      </div>
-                      <div className="flex items-center">
-                        <i className="fa-solid fa-circle text-xs mr-2" style={{ color: '#eee' }}></i>
-                        <span>미풀이 {sequentialStats ? `${100 - correctPercent - wrongPercent}%` : '*%'}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 하단 아이콘 버튼 */}
-                  <div className="ml-auto flex items-center gap-10 shrink-0">
-                    <div onClick={() => setCurrentView('favorites')} className="flex flex-col items-center cursor-pointer hover:scale-105 transition-transform">
-                      <div className="w-16 h-16 rounded-full flex justify-center items-center text-white text-2xl mb-2 shadow-lg" style={{ backgroundColor: '#ff7675' }}>
-                        <i className="fa-solid fa-star"></i>
-                      </div>
-                      <span className="text-sm">나의 즐겨찾기</span>
-                    </div>
-                    <div onClick={() => setCurrentView('mock')} className="flex flex-col items-center cursor-pointer hover:scale-105 transition-transform">
-                      <div className="w-16 h-16 rounded-full flex justify-center items-center text-white text-2xl mb-2 shadow-lg" style={{ backgroundColor: '#37a7f0' }}>
-                        <i className="fa-solid fa-clock-rotate-left"></i>
-                      </div>
-                      <span className="text-sm">시험 기록</span>
-                    </div>
-                    <div className="flex flex-col items-center cursor-pointer hover:scale-105 transition-transform">
-                      <div className="w-16 h-16 rounded-full flex justify-center items-center text-white text-2xl mb-2 shadow-lg" style={{ backgroundColor: '#f1c40f' }}>
-                        <i className="fa-solid fa-trophy"></i>
-                      </div>
-                      <span className="text-sm">랭킹</span>
-                    </div>
-                    <button
-                      onClick={() => setCurrentView('sequential')}
-                      className="text-sm underline hover:text-blue-600 shrink-0"
-                      style={{ color: '#37a7f0' }}
-                    >
-                      계속 풀기
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 오른쪽 사이드바 */}
-            <div className="lg:flex-1 lg:min-w-[280px]">
-              {/* 동영상 강의 */}
-              <div 
-                onClick={() => setCurrentView('lecture')}
-                className="flex items-center p-5 bg-gray-50 border border-gray-200 mb-8 cursor-pointer hover:bg-gray-100 transition-colors"
+          {/* PC: 학습 통계 */}
+          <section className="hidden sm:block mb-6 rounded-2xl border border-gray-200/80 p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-3">순서 연습 통계</h3>
+            <RecordSyncNotice onLoginClick={onLoginClick} />
+            <div className="flex items-center gap-8">
+              <div
+                className="w-24 h-24 rounded-full flex items-center justify-center shrink-0"
+                style={{
+                  background: `conic-gradient(#37a7f0 0 ${correctPercent}%, #ff6b6b ${correctPercent}% ${correctPercent + wrongPercent}%, #eee ${correctPercent + wrongPercent}% 100%)`,
+                }}
               >
-                <div className="text-5xl mr-4" style={{ color: '#37a7f0' }}>
-                  <i className="fa-solid fa-circle-play"></i>
+                <div className="w-16 h-16 rounded-full bg-white"></div>
+              </div>
+              <div className="text-sm text-gray-600 leading-loose">
+                <div>
+                  <i className="fa-solid fa-circle text-xs mr-2" style={{ color: '#37a7f0' }}></i>정답 {sequentialStats ? `${correctPercent}%` : '-'}
                 </div>
                 <div>
-                  <h4 className="text-lg mb-1">동영상 강의</h4>
-                  <p className="text-xs text-gray-500">운전면허 온라인 강의 수강</p>
+                  <i className="fa-solid fa-circle text-xs mr-2" style={{ color: '#ff6b6b' }}></i>오답 {sequentialStats ? `${wrongPercent}%` : '-'}
+                </div>
+                <div>
+                  <i className="fa-solid fa-circle text-xs mr-2" style={{ color: '#eee' }}></i>미풀이 {sequentialStats ? `${100 - correctPercent - wrongPercent}%` : '-'}
                 </div>
               </div>
-
+              <button onClick={() => setCurrentView('sequential')} className="ml-auto px-5 py-2.5 rounded-full bg-[#37a7f0] text-white text-sm hover:bg-[#2a8bc9]">
+                계속 풀기
+              </button>
             </div>
-          </div>
+          </section>
         </div>
       ) : currentView === 'faq' ? (
         // FAQ 페이지

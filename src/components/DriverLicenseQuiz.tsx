@@ -1039,6 +1039,123 @@ export function LoadingState({ failed, onBack }: { failed: boolean; onBack: () =
   );
 }
 
+// ───── 과정 첫 화면 공통 틀 (필기시험·만점 교육·학법 감점이 같은 모양): 요약 → 바로가기 → 버튼 4칸 → 꼭 알아 둘 점 → 순서 ─────
+/** 맨 위 요약: 작은 머리말 · 제목 · 한 줄 설명 · 핵심 숫자 · (빨간) 주의 한 줄 */
+export function CourseHero({ eyebrow, title, zh, desc, stats, warn }: { eyebrow: string; title: string; zh?: string; desc: ReactNode; stats: [string, string][]; warn?: ReactNode }) {
+  return (
+    <section className="mt-4 sm:mt-6 mb-4 rounded-2xl bg-gradient-to-br from-[#eaf5fe] via-[#f5faff] to-white border border-[#e1effb] p-5 sm:p-8">
+      <div className="text-[12px] sm:text-[13px] font-medium text-[#2a8bc9] mb-1">{eyebrow}</div>
+      <h2 className="text-[23px] sm:text-[30px] font-bold text-gray-900 tracking-[-0.03em] leading-tight">
+        {title}
+        {zh && (
+          <span lang="zh-CN" className="ml-2 text-[15px] sm:text-lg font-normal text-gray-400 tracking-normal">
+            {zh}
+          </span>
+        )}
+      </h2>
+      <p className="mt-1.5 text-[14.5px] sm:text-base text-gray-600 leading-relaxed">{desc}</p>
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3 sm:max-w-[520px]">
+        {stats.map(([value, label]) => (
+          <div key={label} className="rounded-xl bg-white/90 border border-[#e6f0f8] px-2 py-2.5 text-center">
+            <div className="text-[19px] sm:text-[22px] font-bold text-gray-900 leading-none tracking-[-0.02em]">{value}</div>
+            <div className="mt-1 text-[11.5px] sm:text-xs text-gray-500">{label}</div>
+          </div>
+        ))}
+      </div>
+      {warn && (
+        <p className="mt-3 flex gap-1.5 text-[13.5px] sm:text-sm text-[#c0392b] leading-snug">
+          <i className="fa-solid fa-circle-exclamation mt-[3px] text-[12px]"></i>
+          <span>{warn}</span>
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** 바로가기 칩 한 줄 (단어 시험·즐겨찾기·틀린 문제 등) */
+export type CourseLink = { label: string; icon: string; color: string; onClick: () => void };
+export function CourseLinks({ links }: { links: CourseLink[] }) {
+  return (
+    <div className="flex flex-wrap gap-2 mb-4">
+      {links.map((link) => (
+        <button
+          key={link.label}
+          onClick={link.onClick}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-gray-200 text-[13.5px] sm:text-sm text-gray-700 hover:border-gray-300 hover:bg-gray-50 active:scale-[0.98] transition"
+        >
+          <i className={`fa-solid ${link.icon} text-[13px]`} style={{ color: link.color }}></i>
+          {link.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 큰 버튼 4칸 (휴대폰 2칸 × 2줄): 아이콘 · 이름 · 한 줄 설명 · 진행 상황 */
+export type CourseCard = { key: string; icon: string; color: string; title: string; desc: string; status?: string; badge?: string; onClick: () => void };
+export function CourseCards({ cards }: { cards: CourseCard[] }) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 mb-6">
+      {cards.map((card) => (
+        <button
+          key={card.key}
+          onClick={card.onClick}
+          className="relative flex flex-col items-start text-left rounded-2xl bg-white border border-gray-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition p-4 sm:p-5"
+        >
+          {card.badge && <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-[#fff1dc] text-[#c96a00] text-[11px] font-medium">{card.badge}</span>}
+          <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: `${card.color}1a`, color: card.color }}>
+            <i className={`fa-solid ${card.icon} text-[18px] sm:text-xl`}></i>
+          </span>
+          <span className="text-[16px] sm:text-[17px] font-bold text-gray-900 tracking-[-0.02em]">{card.title}</span>
+          <span className="mt-1 text-[12.5px] sm:text-[13px] text-gray-500 leading-snug">{card.desc}</span>
+          {card.status && <span className="mt-2 text-[12px] font-medium text-[#2a8bc9]">{card.status}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 꼭 알아 둘 점: 짧은 줄 2~4개, 늘 보임 */
+export function CourseNotes({ title = '꼭 알아 둘 점', points }: { title?: string; points: ReactNode[] }) {
+  return (
+    <section className="mb-6 rounded-2xl bg-[#fffaf1] border border-[#f6e6c6] p-4 sm:p-6">
+      <h3 className="text-[15.5px] sm:text-lg font-bold text-gray-900 mb-2.5">
+        <i className="fa-solid fa-lightbulb mr-2 text-[#f39c12]"></i>
+        {title}
+      </h3>
+      <ul className="flex flex-col gap-2">
+        {points.map((point, i) => (
+          <li key={i} className="flex gap-2 text-[14px] sm:text-[15px] text-gray-700 leading-relaxed">
+            <span className="mt-[9px] shrink-0 w-1.5 h-1.5 rounded-full bg-[#f39c12]"></span>
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 순서 (진행 순서·공부 순서): 번호 + 이름 + 한 줄 */
+export function CourseSteps({ title, steps, after }: { title: string; steps: { title: string; desc: string }[]; after?: ReactNode }) {
+  return (
+    <section className="mb-6">
+      <h3 className="text-[15.5px] sm:text-lg font-bold text-gray-900 mb-2.5">{title}</h3>
+      <ol className={`grid gap-2 sm:gap-3 ${steps.length >= 5 ? 'sm:grid-cols-5' : steps.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+        {steps.map((step, i) => (
+          <li key={step.title} className="flex sm:flex-col gap-3 sm:gap-2 rounded-xl bg-gray-50 px-4 py-3 sm:p-4">
+            <span className="shrink-0 w-6 h-6 rounded-full bg-[#37a7f0] text-white text-[12.5px] font-bold flex items-center justify-center">{i + 1}</span>
+            <div className="min-w-0">
+              <div className="text-[14.5px] sm:text-[15px] font-bold text-gray-800">{step.title}</div>
+              <div className="text-[13px] text-gray-500 leading-snug">{step.desc}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {after && <div className="mt-2.5 text-[13px] sm:text-sm text-gray-500 leading-relaxed">{after}</div>}
+    </section>
+  );
+}
+
 export function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
     <button

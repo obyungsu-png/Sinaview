@@ -6,6 +6,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BackButton,
+  CourseCards,
+  CourseHero,
+  CourseLinks,
+  CourseNotes,
+  CourseSteps,
+  type CourseCard,
   EXAM_SECONDS,
   ExamResult,
   ExamRunner,
@@ -417,159 +423,64 @@ function FullScoreInner({ onBack }: { onBack: () => void }) {
 }
 
 // ───────── 안내 (첫 화면) ─────────
-const COMPARE: [string, string, string][] = [
-  ['문제 수', '100문제', '100문제'],
-  ['시험 시간', '45분', '45분'],
-  ['합격 기준', '90점', '90점'],
-  ['문제 유형', '판단형 + 단일 선택형', '판단형 + 단일 선택형 (C1은 다중 선택 없음)'],
-  ['시험 언어', '중국어 (지역에 따라 외국어 선택 가능)', '중국어로만 (일부지역 한국어 가능)'],
-  ['응시 조건', '학습 기록만 등록하면 예약 가능', '7일 만점 교육을 먼저 끝내야 예약 가능 (현장 2일 이상 + 온라인 포함 5일 이상, 나머지는 자율 학습)'],
-  ['출제 내용', '기본 이론, 차량 상식, 표지·노면 표시 위주', '기본 법규 + 실제 사고 사례 경고 + 안전·문명 상식 + 응급처치 + 새 규정'],
-];
-
 const STEPS: { title: string; desc: string }[] = [
-  { title: '벌점 12점', desc: '면허증 압수, "만점 교육 통지서" 받음 (30일 안에 안 받으면 면허 사용 정지)' },
-  { title: '7일 교육', desc: '交管12123 앱 "满分学习考试"에서 신청. 현장 2일 이상, 현장+온라인 5일 이상 (하루 3시간 = 1일)' },
-  { title: '시험 예약·응시', desc: '100문제 45분, 90점 이상 합격. 중국어로만 출제 (일부지역 한국어 가능)' },
-  { title: '불합격하면', desc: '10일 뒤에 다시 예약' },
-  { title: '면허 반환', desc: '합격 + 벌금 납부를 마치면 벌점이 지워지고 면허증을 돌려받음' },
+  { title: '벌점 12점', desc: '면허증 압수, 교육 통지서 받음 (30일 안에 안 받으면 면허 정지)' },
+  { title: '7일 교육', desc: '12123 앱 "满分学习考试"에서 신청 · 현장 2일 + 온라인 포함 5일 이상' },
+  { title: '시험', desc: '100문제 · 45분 · 90점 이상 합격' },
+  { title: '불합격하면', desc: '10일 뒤 다시 예약' },
+  { title: '면허 반환', desc: '합격 + 벌금 납부 → 벌점 삭제' },
 ];
 
 function GuideHome({ data, onGo }: { data: MjData | null; onGo: (view: View) => void }) {
   const qCount = data?.questions.length ?? MJ_SUMMARY.questions;
   const topicCount = data?.topics.length ?? MJ_SUMMARY.topics;
   const [level] = useMjLevel();
-  const [introOpen, setIntroOpen] = useState(false);
   const sequentialCount = data ? sequentialPool(data, level).length : 0;
   const results = getMockResults<MockResult>();
   const best = Math.max(0, ...Object.entries(results).filter(([k]) => k.startsWith('mj-')).map(([, r]) => r.best));
   const favoriteIds = new Set(getFavorites());
   const favoriteCount = data ? [...data.written, ...data.questions, ...data.real.flatMap((e) => e.questions)].filter((q) => favoriteIds.has(q.id)).length : 0;
-  const cards = [
-    { view: { mode: 'topics' } as View, icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `만점 ${qCount}문제 + 필기 기초 보강\n${topicCount}개 주제의 설명·함정·기출` },
-    { view: { mode: 'sequential', key: Date.now() } as View, icon: 'fa-list-ol', color: '#37a7f0', title: '순서 연습', desc: `필기·만점·실전 ${sequentialCount}문제\n처음부터 차례대로 풀기` },
-    { view: { mode: 'fast' } as View, icon: 'fa-bolt', color: '#f39c12', title: '⚡ 속성 과정', desc: '만점·필기 핵심 카드 → 문제은행\n→ 시험 전날 실전 100문제', hot: true },
-    { view: { mode: 'mock' } as View, icon: 'fa-pen-to-square', color: '#37a7f0', title: '모의고사', desc: best ? `최고 ${best}점\n만점 실전 + 필기 기초 모의고사` : `실전 3회 + 만점 ${SET_COUNT}회 + 필기 23회\n100문제 · 45분` },
+  const cards: CourseCard[] = [
+    { key: 'topics', icon: 'fa-book-open', color: '#ff6b6b', title: '주제별 연습', desc: `${topicCount}개 주제 설명 + 기출`, onClick: () => onGo({ mode: 'topics' }) },
+    { key: 'seq', icon: 'fa-list-ol', color: '#37a7f0', title: '순서 연습', desc: sequentialCount ? `${sequentialCount}문제 차례대로` : '처음부터 차례대로', onClick: () => onGo({ mode: 'sequential', key: Date.now() }) },
+    { key: 'fast', icon: 'fa-bolt', color: '#f39c12', title: '속성 과정', badge: '시간 없을 때', desc: '핵심 카드 → 실전 100문제', onClick: () => onGo({ mode: 'fast' }) },
+    { key: 'mock', icon: 'fa-pen-to-square', color: '#8e6cf0', title: '모의고사', desc: '실전처럼 100문제 · 45분', status: best ? `최고 ${best}점` : undefined, onClick: () => onGo({ mode: 'mock' }) },
   ];
   return (
     <div className="max-w-[1100px] mx-auto px-4 pb-12">
-      <div className="py-4 text-sm text-gray-500">현재 위치: {BREADCRUMB}</div>
-
-      <div className="bg-gray-50 border border-gray-200 p-4 sm:p-8 mb-5 rounded sm:rounded-none">
-        <h2 className="text-lg sm:text-2xl mb-3 text-gray-900 font-medium sm:font-normal text-center">
-          만점 교육 시험 <span className="text-gray-500 text-base sm:text-xl">(满分学习考试 · 소형차 C1)</span>
-        </h2>
-        <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-3 sm:mb-4">
-          {['100문제', '45분', '90점 이상 합격', '중국어로만 출제 (일부지역 한국어 가능)'].map((fact) => (
-            <span
-              key={fact}
-              className={`px-2.5 py-1 rounded-full border text-xs sm:text-sm ${
-                fact.startsWith('중국어로만') ? 'bg-[#fdf0ef] border-[#f1b7b1] text-[#c0392b] font-medium' : 'bg-white border-gray-200 text-gray-700'
-              }`}
-            >
-              {fact}
-            </span>
-          ))}
-        </div>
-        <button onClick={() => setIntroOpen((open) => !open)} className="sm:hidden text-xs text-[#2a8bc9] py-1">
-          {introOpen ? '접기 ▲' : '시험 안내 자세히 보기 ▼'}
-        </button>
-        <p className={`${introOpen ? 'block mt-2' : 'hidden'} sm:block text-sm sm:text-[15px] text-gray-700 leading-relaxed text-left`}>
-          1년(벌점 주기) 안에 벌점이 12점이 되면 면허증을 압수당하고, 7일 동안 만점 교육을 받은 뒤 이 시험에 합격해야 면허증을 돌려받습니다. 외국인도 이 시험은{' '}
-          <b>중국어로만 출제되며, 일부지역에서는 한국어 응시가 가능합니다.</b> 여기 있는 만점 문제은행 {qCount}문제는 모두 중국어 원문으로 나옵니다. <b>보기 단계</b>(1단계 한국어 → 2단계
-          중국어)로 한국어 도움을 줄여 가며 익히세요. 모의고사는 실제 시험처럼 중국어로만 나옵니다.
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <button onClick={() => onGo({ mode: 'vocab' })} className="px-3 py-1.5 rounded-full border border-[#cfe6e3] bg-[#eef7f6] text-sm text-[#2E7D7A] hover:bg-[#e2f1ef]">
-          <i className="fa-solid fa-language mr-1.5"></i>단어 시험
-        </button>
-        <button onClick={() => onGo({ mode: 'favorites' })} className="px-3 py-1.5 rounded-full border border-[#f5d58a] bg-[#fff8e6] text-sm text-[#b9560e] hover:bg-[#ffecb8]">
-          <i className="fa-solid fa-star mr-1.5"></i>즐겨찾기 ({favoriteCount})
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 mb-10">
-        {cards.map((card) => (
-          <button
-            key={card.title}
-            onClick={() => onGo(card.view)}
-            className={`relative flex flex-col justify-center items-center text-center cursor-pointer hover:-translate-y-1 transition-all rounded shadow-sm hover:shadow-md p-4 sm:p-6 ${
-              card.hot ? 'bg-[#fff8ec] border border-[#f7d9a8] hover:bg-[#fff1da]' : 'bg-gray-50 hover:bg-gray-100'
-            }`}
-          >
-            {card.hot && <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#f39c12] text-white text-[11px]">시간 없을 때</span>}
-            <i className={`fa-solid ${card.icon} text-4xl sm:text-5xl mb-2 sm:mb-3`} style={{ color: card.color }}></i>
-            <span className="text-base sm:text-lg font-medium text-gray-700 sm:mb-2">{card.title}</span>
-            <span className="hidden sm:block text-xs text-gray-500 leading-relaxed whitespace-pre-line">{card.desc}</span>
-          </button>
-        ))}
-      </div>
-
-      <h3 className="text-lg sm:text-xl font-medium text-gray-800 mb-3">한눈에 보는 핵심 비교</h3>
-      <div className="mb-8 border border-gray-200 rounded-lg overflow-hidden">
-        <table className="w-full text-[13px] sm:text-[15px] table-fixed">
-          <thead className="bg-[#eef7fe] text-gray-700">
-            <tr>
-              <th className="w-[22%] sm:w-[16%] px-2.5 sm:px-4 py-2.5 text-left font-medium">비교 항목</th>
-              <th className="px-2.5 sm:px-4 py-2.5 text-left font-medium">일반 과목1</th>
-              <th className="px-2.5 sm:px-4 py-2.5 text-left font-medium text-[#c0392b]">만점 교육 시험</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {COMPARE.map(([item, normal, full]) => (
-              <tr key={item} className="align-top">
-                <td className="px-2.5 sm:px-4 py-2.5 text-gray-500">{item}</td>
-                <td className="px-2.5 sm:px-4 py-2.5 text-gray-700">{normal}</td>
-                <td className={`px-2.5 sm:px-4 py-2.5 ${normal === full ? 'text-gray-700' : 'text-gray-900 font-medium'}`}>{full}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="mb-8 p-4 sm:p-6 rounded-lg bg-[#fff8e1] border border-[#f7d9a8]">
-        <h3 className="text-base sm:text-lg font-bold text-[#b9560e] mb-2">⚠️ 가장 주의할 점: 문제은행이 완전히 같지 않아요</h3>
-        <p className="text-sm sm:text-[15px] text-gray-700 mb-2">만점 교육 문제은행은 일반 과목1 문제은행을 바탕으로 이렇게 바뀌었습니다.</p>
-        <ul className="flex flex-col gap-1.5 text-sm sm:text-[15px] text-gray-800 leading-relaxed mb-3">
-          <li>
-            <b>새 규정 문제 추가</b> — 일반 과목1 문제은행에 없을 수 있는 새 규정 문제가 나옵니다.
-          </li>
-          <li>
-            <b>안전·문명 상식</b> — 과목4 유형의 종합 문제가 섞여 나옵니다.
-          </li>
-          <li>
-            <b>실제 사고 사례 경고</b> — 실제 교통사고를 소재로 한 경고 교육 문제가 나옵니다.
-          </li>
-          <li>
-            <b>실전 후기</b> — 일반 과목1 모의고사는 10번 중 8번 넘게 붙었는데, 실제 시험은 앞 20~30문제만 비슷하고 뒤쪽은 처음 보는 문제라 당황했다는 경우가
-            많습니다.
-          </li>
-        </ul>
-        <p className="text-sm sm:text-[15px] text-gray-800">
-          <b>한마디로</b> 형식은 같지만 문제가 "더 실전적"이고 "더 경고적"입니다. 그래서 여기서는 일반 과목1 문제가 아니라 <b>만점 교육 전용 문제은행</b>으로
-          연습합니다.
-        </p>
-      </div>
-
-      <h3 className="text-lg sm:text-xl font-medium text-gray-800 mb-3">만점 교육 절차</h3>
-      <ol className="grid sm:grid-cols-5 gap-2 sm:gap-3 mb-4">
-        {STEPS.map((step, i) => (
-          <li key={step.title} className="flex sm:flex-col gap-3 sm:gap-2 p-3 sm:p-4 rounded-lg border border-gray-200 bg-white">
-            <span className="shrink-0 w-7 h-7 rounded-full bg-[#37a7f0] text-white text-sm font-bold flex items-center justify-center">{i + 1}</span>
-            <div>
-              <div className="font-medium text-gray-800 mb-0.5">{step.title}</div>
-              <div className="text-[13px] text-gray-600 leading-relaxed">{step.desc}</div>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <ul className="mb-6 flex flex-col gap-1 text-[13px] sm:text-sm text-gray-600 leading-relaxed">
-        <li>• 같은 주기에 두 번째 만점이면 학습이 7일 늘고, 시험 합격 뒤 도로 주행(과목3)도 다시 봅니다. 세 번째부터는 과목2·과목3을 모두 다시 봅니다.</li>
-        <li>• 아직 12점이 안 됐다면 학법감점(学法减分)으로 한 주기에 최대 6점까지 줄일 수 있습니다. (온라인 30분+시험 = 1점, 현장 1시간+시험 = 2점)</li>
-        <li>• 교육·시험은 면허 발급지, 위반 발생지 또는 처리지에서 받을 수 있습니다.</li>
-      </ul>
+      <CourseHero
+        eyebrow="벌점 12점이 되면 · 소형차 C1"
+        title="만점 교육"
+        zh="满分学习考试"
+        desc="7일 교육을 받고 이 시험에 합격해야 면허증을 돌려받아요."
+        stats={[['100', '문제'], ['45분', '시험 시간'], ['90점', '합격']]}
+        warn="중국어로만 출제 (일부 지역 한국어 가능)"
+      />
+      <CourseLinks
+        links={[
+          { label: '단어 시험', icon: 'fa-language', color: '#2E7D7A', onClick: () => onGo({ mode: 'vocab' }) },
+          { label: `즐겨찾기 ${favoriteCount}`, icon: 'fa-star', color: '#f5b301', onClick: () => onGo({ mode: 'favorites' }) },
+        ]}
+      />
+      <CourseCards cards={cards} />
+      <CourseNotes
+        points={[
+          <>
+            형식은 과목1과 같지만 <b>문제은행이 달라요.</b> 새 규정·안전 문명 상식·실제 사고 사례 문제가 더해졌어요.
+          </>,
+          <>
+            실제 시험은 앞 20~30문제만 과목1과 비슷했다는 후기가 많아요. 그래서 <b>만점 전용 {qCount}문제</b>로 연습해요.
+          </>,
+          <>
+            문제는 중국어 원문이에요. <b>1단계 한국어 → 2단계 중국어</b>로 도움을 줄여 가세요.
+          </>,
+        ]}
+      />
+      <CourseSteps
+        title="진행 순서"
+        steps={STEPS}
+        after="같은 주기에 두 번째 만점이면 교육 7일 추가 + 과목3 재시험, 세 번째부터는 과목2·3 모두 재시험이에요. 교육·시험은 면허 발급지·위반지·처리지 중 한 곳에서 받아요."
+      />
       <p className="text-xs text-gray-400 leading-relaxed">
         근거: 《道路交通安全违法行为记分管理办法》(공안부령 제163호). 지역마다 운영 방식이 조금 다를 수 있으니 交管12123 앱의 "满分学习考试"에서 꼭 확인하세요.
       </p>
@@ -591,12 +502,11 @@ function TopicsPage({ data, onBack, onStart }: { data: MjData; onBack: () => voi
       <BackButton onClick={onBack} label="만점 교육으로 돌아가기" />
       <h1 className="text-2xl font-bold text-[#2c3e50] mb-1">주제별 연습</h1>
       <p className="text-sm sm:text-[15px] text-gray-500 mb-5 leading-relaxed">
-        1단계는 <b>필기시험 전체 내용을 기본</b>으로 하고 만점 {data.questions.length}문제를 더해 한 번에 풀어요. 2단계는 기존 만점 중국어 원문으로 실전 연습을 해요. 주제를 고르면 <b>영역 설명</b>(핵심 내용·<span className="text-[#d35400]">🔥 자주 출제</span>·그림·이 내용 체크)을 먼저 보고 문제를 풀어요.
-        풀이 화면 위의 <b>보기 단계</b>(1단계 한국어 → 2단계 중국어)로 한국어 도움을 줄여 가세요. <span className="text-[#d35400]">★ 중점</span> 주제가 만점 교육 시험에 특히 많이 나옵니다.
+        주제를 고르면 <b>영역 설명</b>(핵심 내용·<span className="text-[#d35400]">🔥 자주 출제</span>·그림)을 먼저 보고 문제를 풀어요. <span className="text-[#d35400]">★ 중점</span> 주제가 만점 교육 시험에 특히 많이 나와요.
       </p>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <LevelSwitch level={level} onChange={setLevel} size="sm" />
-        <span className="text-xs text-gray-500">{level === 1 ? '필기 + 만점 통합 풀이' : '만점 중국어 원문 풀이'}</span>
+        <span className="text-xs text-gray-500">{level === 1 ? '1단계: 필기 전체 + 만점 문제를 한국어 도움과 함께' : '2단계: 만점 중국어 원문으로 실전 연습'}</span>
       </div>
       <div className="flex flex-col gap-3">
         {data.topics.map((topic) => {
