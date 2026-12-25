@@ -18,9 +18,9 @@ export function BoardRow({ item, onOpen, showSub = true }: { item: BoardItem; on
   return (
     <button onClick={() => onOpen(item)} className="w-full text-left flex gap-3 py-3.5 border-b border-gray-100 last:border-b-0 active:bg-gray-50">
       <div className="flex-1 min-w-0">
-        <h3 className="text-[16px] sm:text-[17px] font-medium text-gray-900 leading-snug line-clamp-2">{item.title}</h3>
-        {item.summary && <p className={`mt-1 text-[14px] text-gray-600 leading-snug ${item.thumb ? 'line-clamp-1' : 'line-clamp-2'}`}>{item.summary}</p>}
-        <div className="mt-1.5 flex items-center gap-1.5 text-[12.5px] text-gray-500 min-w-0">
+        <h3 className="text-[15px] sm:text-[16px] font-medium text-gray-900 leading-snug line-clamp-2">{item.title}</h3>
+        {item.summary && <p className={`mt-1 text-[13.5px] text-gray-600 leading-snug ${item.thumb ? 'line-clamp-1' : 'line-clamp-2'}`}>{item.summary}</p>}
+        <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-gray-500 min-w-0">
           {showSub && <span className="shrink-0 text-[#03a94d] font-medium">{item.sub}</span>}
           {showSub && <span className="shrink-0 text-gray-300">·</span>}
           {item.ai && <Sparkles className="shrink-0 w-3 h-3 text-teal-600" />}
@@ -40,8 +40,8 @@ function Headline({ item, onOpen }: { item: BoardItem; onOpen: (item: BoardItem)
     <button onClick={() => onOpen(item)} className="w-full text-left pt-1 pb-4 border-b border-gray-100 active:opacity-90">
       <img src={big(item.thumb)} alt="" className="w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />
       <div className="mt-2.5 text-[12.5px] text-[#03a94d] font-medium">{item.sub}</div>
-      <h3 className="mt-0.5 text-[19px] sm:text-[20px] font-bold text-gray-900 leading-snug line-clamp-2 tracking-[-0.03em]">{item.title}</h3>
-      {item.summary && <p className="mt-1 text-[14px] text-gray-600 leading-snug line-clamp-2">{item.summary}</p>}
+      <h3 className="mt-0.5 text-[18px] sm:text-[19px] font-bold text-gray-900 leading-snug line-clamp-2 tracking-[-0.03em]">{item.title}</h3>
+      {item.summary && <p className="mt-1 text-[13.5px] text-gray-600 leading-snug line-clamp-2">{item.summary}</p>}
     </button>
   );
 }
