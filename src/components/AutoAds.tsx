@@ -52,11 +52,11 @@ export function AutoBrandStrip() {
 
 /** 홈 자동차 칸: 추천 전기차 4대 (판매 순위처럼 한 줄씩) */
 const HOME_PICKS = ['model-y', 'yu7', 'ev5', 'xingyuan'];
-export function PopularEvList() {
+export function PopularEvList({ bare = false }: { bare?: boolean }) {
   const picks = HOME_PICKS.map((id) => EV_PICKS.find((p) => p.id === id)!).filter(Boolean);
   return (
-    <div className="mt-3">
-      <div className="flex items-end justify-between">
+    <div className={bare ? '' : 'mt-3'}>
+      {!bare && <div className="flex items-end justify-between">
         <div>
           <div className="text-[16px] font-bold text-gray-900 tracking-[-0.02em]">추천 전기차</div>
           <div className="text-[12px] text-gray-500">{SALES_MONTH} 판매량 · 매장 견적</div>
@@ -64,13 +64,13 @@ export function PopularEvList() {
         <button onClick={() => goEv()} className="shrink-0 whitespace-nowrap text-[12.5px] text-gray-500 flex items-center">
           모두 보기 <ChevronRight className="w-3.5 h-3.5" />
         </button>
-      </div>
+      </div>}
       <div onClick={() => goEv()} className="cursor-pointer">
         {picks.map((p) => (
           <EvPickRow key={p.id} p={p} rank={p.rank} compact />
         ))}
       </div>
-      <button onClick={() => goEv()} className="w-full mt-1 py-2.5 rounded-xl bg-gray-900 text-white text-[14px] font-semibold">
+      <button onClick={() => goEv()} className="w-full mt-1 py-2 rounded-xl bg-gray-900 text-white text-[13.5px] font-semibold">
         전기차 {EV_PICKS.length}대 가격·판매량 보기
       </button>
     </div>

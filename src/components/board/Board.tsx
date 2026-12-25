@@ -399,6 +399,8 @@ export function BoardSection({
   adRow,
   userRegion,
   listTitle,
+  listHead = true,
+  hideList = false,
 }: {
   board: BoardKey;
   onOpen?: (item: BoardItem) => void;
@@ -410,6 +412,8 @@ export function BoardSection({
   adRow?: ReactNode; // 목록 2번째 글 뒤에 끼우는 광고 글 (자동차)
   userRegion?: string;
   listTitle?: string; // 있으면 분류 탭 없이 "제목 · N개"만 (자동차: 글은 짧게, 전체는 게시판에서)
+  listHead?: boolean; // listTitle 제목 줄을 보일지 (위에서 이미 제목을 보여 주면 false)
+  hideList?: boolean; // 글 목록과 더보기 버튼을 숨김 (자동차의 '추천 전기차' 탭)
 }) {
   const meta = BOARD_META[board];
   const { items, subs } = useBoardItems(board, userRegion);
@@ -424,8 +428,8 @@ export function BoardSection({
         </button>
       </div>
       {top && <div className="px-4 pt-3">{top}</div>}
-      {listTitle ? (
-        <div className="mt-5 px-4 flex items-baseline justify-between">
+      {hideList ? null : listTitle ? (
+        listHead && <div className="mt-5 px-4 flex items-baseline justify-between">
           <h3 className="text-[16px] font-bold text-gray-900 tracking-[-0.02em]">{listTitle}</h3>
           <span className="text-[12.5px] text-gray-500">{items.length}개</span>
         </div>
@@ -443,18 +447,22 @@ export function BoardSection({
         {extra}
       </div>
       )}
-      <div className="px-4">
-        {shown.map((item, i) => (
-          <Fragment key={item.id}>
-            <BoardRow item={item} onOpen={(it) => onOpen?.(it)} showSub={sub === '전체'} />
-            {i === 1 && sub === '전체' && adRow}
-          </Fragment>
-        ))}
-        {shown.length === 0 && <p className="py-8 text-center text-[14px] text-gray-500">소식을 불러오는 중이거나 아직 없어요.</p>}
-      </div>
-      <button onClick={() => onMore?.(sub === '전체' ? undefined : sub)} className="w-full py-3 border-t border-gray-100 text-[14px] text-gray-600">
-        {listTitle ? `${listTitle} ${items.length}개 모두 보기` : `${sub === '전체' ? meta.title : sub} 더보기`} <ChevronRight className="inline w-4 h-4 -mt-0.5" />
-      </button>
+      {!hideList && (
+        <>
+          <div className="px-4">
+            {shown.map((item, i) => (
+              <Fragment key={item.id}>
+                <BoardRow item={item} onOpen={(it) => onOpen?.(it)} showSub={sub === '전체'} />
+                {i === 1 && sub === '전체' && adRow}
+              </Fragment>
+            ))}
+            {shown.length === 0 && <p className="py-8 text-center text-[14px] text-gray-500">소식을 불러오는 중이거나 아직 없어요.</p>}
+          </div>
+          <button onClick={() => onMore?.(sub === '전체' ? undefined : sub)} className="w-full py-3 border-t border-gray-100 text-[14px] text-gray-600">
+            {listTitle ? `${listTitle} ${items.length}개 모두 보기` : `${sub === '전체' ? meta.title : sub} 더보기`} <ChevronRight className="inline w-4 h-4 -mt-0.5" />
+          </button>
+        </>
+      )}
       {footer && <div className="px-4 pb-3">{footer}</div>}
     </div>
   );
