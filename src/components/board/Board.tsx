@@ -51,21 +51,21 @@ const STRONG_SUBS = new Set(['한국학교', '국제학교']);
 
 // ───────── 밑줄 탭 (하위 분류) ─────────
 // 하위 분류 탭 글씨 (강조 분류는 빨간 글씨 + 빨간 점)
-function tabTone(sub: string, active: string, hot?: string) {
-  if (sub === hot) return sub === active ? 'border-[#e5322d] text-[#e5322d] font-bold' : 'border-transparent text-[#e5322d] font-semibold';
+function tabTone(sub: string, active: string, hot?: string[]) {
+  if (hot?.includes(sub)) return sub === active ? 'border-[#e5322d] text-[#e5322d] font-bold' : 'border-transparent text-[#e5322d] font-semibold';
   if (sub === active) return 'border-gray-900 text-gray-900 font-bold';
   return STRONG_SUBS.has(sub) ? 'border-transparent text-gray-800 font-semibold' : 'border-transparent text-gray-500';
 }
-function TabLabel({ sub, hot }: { sub: string; hot?: string }) {
+function TabLabel({ sub, hot }: { sub: string; hot?: string[] }) {
   return (
     <>
       {sub}
-      {sub === hot && <span className="ml-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#e5322d] align-top"></span>}
+      {sub === hot?.[0] && <span className="ml-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#e5322d] align-top"></span>}
     </>
   );
 }
 
-function SubTabs({ subs, active, onPick, hot }: { subs: string[]; active: string; onPick: (sub: string) => void; hot?: string }) {
+function SubTabs({ subs, active, onPick, hot }: { subs: string[]; active: string; onPick: (sub: string) => void; hot?: string[] }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[data-on="1"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
