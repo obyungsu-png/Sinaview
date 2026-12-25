@@ -369,7 +369,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
               onClick={() => setCurrentView('practice')}
               className={`shrink-0 whitespace-nowrap px-3.5 sm:px-6 text-[15px] sm:text-base leading-[50px] text-white font-medium cursor-pointer transition-colors hover:bg-blue-600 ${currentView === 'practice' ? 'bg-blue-600' : ''}`}
             >
-              필기시험
+              필기시험 <span lang="zh-CN" className="text-[12px] sm:text-[13px] opacity-80">科目一</span>
             </li>
             <li
               onPointerDown={preloadFullScore}
