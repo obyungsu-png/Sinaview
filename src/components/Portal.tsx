@@ -486,7 +486,7 @@ export function Portal() {
                     <RealEstateSection
                       category="부동산"
                       onMoreClick={handleGoToRealEstatePage}
-                      userCity={currentUser?.city || '베이징'}
+                      userCity={currentUser?.region}
                     />
                   </div>
                 </Suspense>
@@ -524,7 +524,7 @@ export function Portal() {
               )}
               {visibleSections >= 5 && (
                 <Suspense fallback={<LoadingSpinner />}>
-                  <HospitalWidget userCity={currentUser?.city || '베이징'} />
+                  <HospitalWidget userCity={currentUser?.region} />
                 </Suspense>
               )}
               {visibleSections >= 6 && showCalendar && (

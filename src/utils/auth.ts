@@ -1,5 +1,6 @@
 import { supabase, serverUrl } from './supabase/client';
 import { publicAnonKey } from './supabase/info';
+import { notifyUserChange } from './region';
 
 /*
  * 회원 로그인 (Supabase Auth)
@@ -29,6 +30,7 @@ function saveCurrentUser(user: { id: string; user_metadata?: Record<string, any>
   const meta = user.user_metadata || {};
   const current: CurrentUser = { id: user.id, username: meta.username || '회원', name: meta.username || '회원', region: meta.region || undefined };
   localStorage.setItem('currentUser', JSON.stringify(current));
+  notifyUserChange();
   return current;
 }
 
@@ -48,6 +50,7 @@ export async function signOut() {
   await import('./driverLicenseRecords').then((m) => m.finishDriverLicenseSync()).catch(() => {});
   await supabase.auth.signOut().catch(() => {});
   localStorage.removeItem('currentUser');
+  notifyUserChange();
 }
 
 /** 앱 시작 시: 로그인 세션이 있으면 회원 정보를 맞추고, 없으면 (예전 방식의) 로그인 표시를 지운다 */

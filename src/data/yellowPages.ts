@@ -1,4 +1,5 @@
 // 옐로우 페이지 업체 (예시 데이터) — 홈 섹션과 옐로우 페이지 화면이 같이 씀. 실제 업체 정보로 바꿀 때 여기만 고치면 됨
+// 한국 업체(한인 가게)와 그 지역의 유명한 중국 업체(맛집·명소·쇼핑 등)를 함께 싣는다: 중국 업체는 origin: 'local', zhName 에 중국어 상호
 export interface Business {
   name: string;
   category: string;
@@ -15,7 +16,20 @@ export interface Business {
   reviews: number;
   tier?: 'free' | 'paid' | 'vip';  // 회원 등급 (CMS 연동)
   isMemberBusiness?: boolean;       // 회원 등록 업체 여부
+  origin?: 'korean' | 'local';      // 한국 업체(기본) / 지역 유명 중국 업체
+  zhName?: string;                  // 중국어 상호 (현지 업체는 꼭: 택시·지도 앱에서 보여 주기)
 }
+
+export type Origin = '전체' | '한국 업체' | '현지 업체';
+export const ORIGINS: Origin[] = ['전체', '한국 업체', '현지 업체'];
+export const isLocal = (b: Business) => b.origin === 'local';
+export const matchOrigin = (b: Business, o: Origin) => o === '전체' || (o === '현지 업체' ? isLocal(b) : !isLocal(b));
+
+/** 분류 (홈 섹션·옐로우 페이지 화면 공통) */
+export const YP_CATEGORIES = ['전체', '음식점', '관광·쇼핑', '병원', '교육', '서비스'];
+
+/** 지도 앱 검색 주소 — 현지 업체는 중국어 상호로 찾는 게 정확함 */
+export const mapUrl = (b: Business) => `https://map.baidu.com/search/${encodeURIComponent(b.zhName ? `${b.zhName} ${b.chineseAddress || ''}`.trim() : b.chineseAddress || b.address)}`;
 
 // 지역별 업체 데이터 (상세 정보 포함)
 export const BUSINESSES_BY_REGION: Record<string, Record<string, Business[]>> = {
