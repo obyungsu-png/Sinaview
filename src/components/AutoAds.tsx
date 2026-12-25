@@ -1,7 +1,9 @@
 // 자동차 칸 광고: ① 브랜드 줄 ② 이달의 스폰서 차 ③ 게시판 사이 광고 글 ④ 상담 줄
 import { ChevronRight, MessageCircle } from 'lucide-react';
-import { CarArt, wordmark } from './EvArt';
-import { EV_BRANDS, activeAutoAds, brandById, goEv, sponsorOfTheDay, sponsoredBrandIds, type AutoAd } from '../data/autoAds';
+import { CarArt } from './EvArt';
+import { EvPickRow, PickPhoto } from './EvPickRow';
+import { EV_PICKS, SALES_MONTH, priceText } from '../data/evPicks';
+import { activeAutoAds, brandById, goEv, sponsorOfTheDay, type AutoAd } from '../data/autoAds';
 
 export function AdLabel({ className = '' }: { className?: string }) {
   return <span className={`shrink-0 text-[11.5px] font-medium text-[#d93025] ${className}`}>광고 · 广告</span>;
@@ -21,42 +23,56 @@ export function BrandBadge({ id, size = 36 }: { id: string; size?: number }) {
   );
 }
 
-/** ① 전기차 줄 — 브랜드마다 대표 차 1대를 카드로 (광고 중인 브랜드가 앞에, 초록 테두리) */
+/** ① 추천 전기차 줄 — 사진 카드를 옆으로 넘겨 봄 (게시판 화면 위) */
 export function AutoBrandStrip() {
-  const sp = sponsoredBrandIds();
-  const brands = [...EV_BRANDS].sort((a, b) => Number(sp.includes(b.id)) - Number(sp.includes(a.id)));
   return (
     <div className="mt-3">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[15px] font-bold text-gray-900 tracking-[-0.02em]">전기차 둘러보기</span>
+        <span className="text-[15px] font-bold text-gray-900 tracking-[-0.02em]">추천 전기차</span>
         <button onClick={() => goEv()} className="text-[12.5px] text-gray-500 flex items-center">
-          전체 보기 <ChevronRight className="w-3.5 h-3.5" />
+          {EV_PICKS.length}대 모두 보기 <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1 snap-x" style={{ scrollbarWidth: 'none' }}>
-        {brands.map((b) => {
-          const m = b.models[0];
-          return (
-            <button
-              key={b.id}
-              onClick={() => goEv(b.id)}
-              className={`snap-start shrink-0 w-[128px] rounded-2xl border bg-white overflow-hidden text-left active:scale-[0.98] transition ${sp.includes(b.id) ? 'border-[#03c75a]' : 'border-gray-100'}`}
-            >
-              <div className="h-[64px] flex items-end justify-center px-2 pb-1" style={{ background: `linear-gradient(160deg, ${b.color}17, #f8fafc 75%)` }}>
-                <CarArt type={m.type} color={b.color} className="w-[94%]" />
+        {EV_PICKS.map((p) => (
+          <button key={p.id} onClick={() => goEv()} className="snap-start shrink-0 w-[136px] rounded-xl border border-gray-100 bg-white overflow-hidden text-left active:scale-[0.98] transition">
+            <PickPhoto p={p} className="w-full h-[88px]" />
+            <div className="px-2.5 pt-1.5 pb-2">
+              <div className="text-[13.5px] font-bold text-gray-900 tracking-[-0.02em] truncate">{p.name}</div>
+              <div className="text-[12.5px] font-semibold text-[#e5322d] truncate">
+                {p.price ? priceText(p.price) : p.guide ? priceText(p.guide) : p.guideFrom ? `${p.guideFrom}만부터` : '매장 상담'}
               </div>
-              <div className="px-2.5 pt-1.5 pb-2">
-                <div className="text-[10.5px] font-black tracking-[-0.02em] truncate" style={{ color: b.color }}>{wordmark(b)}</div>
-                <div className="text-[13.5px] font-bold text-gray-900 tracking-[-0.02em] truncate">{m.name}</div>
-              </div>
-            </button>
-          );
-        })}
-        <button onClick={() => goEv()} className="snap-start shrink-0 w-[96px] rounded-2xl bg-gray-900 text-white flex flex-col items-center justify-center gap-1 text-[13px] font-semibold">
-          전체 보기
-          <ChevronRight className="w-4 h-4 text-white/60" />
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 홈 자동차 칸: 추천 전기차 4대 (판매 순위처럼 한 줄씩) */
+const HOME_PICKS = ['model-y', 'yu7', 'ev5', 'xingyuan'];
+export function PopularEvList() {
+  const picks = HOME_PICKS.map((id) => EV_PICKS.find((p) => p.id === id)!).filter(Boolean);
+  return (
+    <div className="mt-3">
+      <div className="flex items-end justify-between">
+        <div>
+          <div className="text-[16px] font-bold text-gray-900 tracking-[-0.02em]">추천 전기차</div>
+          <div className="text-[12px] text-gray-500">{SALES_MONTH} 판매량 · 매장 견적</div>
+        </div>
+        <button onClick={() => goEv()} className="shrink-0 whitespace-nowrap text-[12.5px] text-gray-500 flex items-center">
+          모두 보기 <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
+      <div onClick={() => goEv()} className="cursor-pointer">
+        {picks.map((p) => (
+          <EvPickRow key={p.id} p={p} rank={p.rank} compact />
+        ))}
+      </div>
+      <button onClick={() => goEv()} className="w-full mt-1 py-2.5 rounded-xl bg-gray-900 text-white text-[14px] font-semibold">
+        전기차 {EV_PICKS.length}대 가격·판매량 보기
+      </button>
     </div>
   );
 }
