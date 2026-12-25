@@ -29,9 +29,44 @@ export interface Post {
   likes: number;
   comments: number;
   content?: string;
+  video?: string;       // 빌리빌리 BV 번호 — 있으면 글 위에 영상이 나옴
+  images?: string[];    // 영상이 없을 때 넘겨 보는 그림
+  links?: { label: string; url: string }[]; // 글 아래 출처 링크
 }
 
 export const CHINA_LIFE_POSTS: Post[] = [
+  {
+    id: 1062,
+    badge: '소식',
+    badgeType: 'important',
+    title: '틱톡샵, 2027년 3월 한국 정식 출시 발표 — 확정된 것과 아닌 것',
+    category: '생활',
+    author: 'sinaview 뉴스',
+    authorBadge: 'S',
+    date: '2026.12.25',
+    views: 0,
+    likes: 0,
+    comments: 0,
+    images: [1, 2, 3, 4, 5].map(n => `/news/tiktok-shop/${n}.jpg`),
+    content: `틱톡코리아가 2026년 12월 10일 서울 미디어데이에서 틱톡샵을 한국에 정식 출시한다고 발표했습니다.
+
+✓ 출시 목표: 2027년 3월 (공식 발표)
+✓ 방식: 틱톡 영상·라이브를 보다가 앱 안에서 바로 결제
+✓ 지금까지 한국 판매자는 해외 7개국(미국·일본·동남아 등)에만 판매할 수 있었고, 출시 후에는 한국 소비자도 구매할 수 있게 됩니다.
+
+확정 아님
+• 3월은 내부 목표로, 상황에 따라 앞당기거나 미룰 수 있다고 밝혔습니다.
+• "2027년 4월, 약 1조 원 투자해 라이브 쇼핑 시작" 보도(KED Global)는 틱톡이 확인하지 않은 내용입니다.
+
+아직 공개되지 않은 것
+• 판매자 입점 조건 · 수수료 · 판매 품목 → 2027년 상반기 공개 예정`,
+    links: [
+      { label: '파이낸셜뉴스 — \'틱톡샵\' 내년 3월 韓 출시', url: 'https://www.fnnews.com/news/202612101614371852' },
+      { label: '뉴스1 — 틱톡, 韓 틱톡샵 내년 3월 출시', url: 'https://www.news1.kr/it-science/internet-platform/6382545' },
+      { label: 'The Korea Herald — TikTok Shop finally coming to Korea in March', url: 'https://www.koreaherald.com/article/10965688' },
+      { label: 'scommerce — 2027년 4월 출시 보도 (KED Global 인용, 미확인)', url: 'https://www.scommerce.com/tiktok-shop-korea/' },
+    ],
+  },
   {
     id: 1061,
     title: '귀국 정리합니다 - 가전·가구 일괄 판매 (대련)',
