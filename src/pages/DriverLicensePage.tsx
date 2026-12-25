@@ -411,7 +411,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
             </li>
             <li 
               onClick={() => setCurrentView('app123')}
-              className={`shrink-0 whitespace-nowrap px-3.5 sm:px-6 text-[15px] sm:text-base leading-[50px] text-white font-medium cursor-pointer transition-colors hover:bg-blue-600 ${currentView === 'app123' ? 'bg-blue-600' : ''}`}
+              className={`shrink-0 whitespace-nowrap px-3.5 sm:px-6 text-[15px] sm:text-base leading-[50px] text-[#ffe14d] font-bold cursor-pointer transition-colors hover:bg-blue-600 ${currentView === 'app123' ? 'bg-blue-600' : ''}`}
             >
               12123 앱
             </li>
