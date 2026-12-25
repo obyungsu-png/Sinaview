@@ -1,5 +1,6 @@
 // 자동차 칸 광고: ① 브랜드 줄 ② 이달의 스폰서 차 ③ 게시판 사이 광고 글 ④ 상담 줄
-import { Car, ChevronRight, MessageCircle } from 'lucide-react';
+import { ChevronRight, MessageCircle } from 'lucide-react';
+import { CarArt, wordmark } from './EvArt';
 import { EV_BRANDS, activeAutoAds, brandById, goEv, sponsorOfTheDay, sponsoredBrandIds, type AutoAd } from '../data/autoAds';
 
 export function AdLabel({ className = '' }: { className?: string }) {
@@ -20,29 +21,41 @@ export function BrandBadge({ id, size = 36 }: { id: string; size?: number }) {
   );
 }
 
-/** ① 브랜드 줄 — 광고 중인 브랜드가 앞에, 초록 테두리 */
+/** ① 전기차 줄 — 브랜드마다 대표 차 1대를 카드로 (광고 중인 브랜드가 앞에, 초록 테두리) */
 export function AutoBrandStrip() {
   const sp = sponsoredBrandIds();
   const brands = [...EV_BRANDS].sort((a, b) => Number(sp.includes(b.id)) - Number(sp.includes(a.id)));
   return (
     <div className="mt-3">
-      <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[14px] font-bold text-gray-900">전기차 브랜드</span>
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[15px] font-bold text-gray-900 tracking-[-0.02em]">전기차 둘러보기</span>
         <button onClick={() => goEv()} className="text-[12.5px] text-gray-500 flex items-center">
-          전체 비교 <ChevronRight className="w-3.5 h-3.5" />
+          전체 보기 <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
-        {brands.map((b) => (
-          <button
-            key={b.id}
-            onClick={() => goEv(b.id)}
-            className={`shrink-0 flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full border text-[13px] whitespace-nowrap hover:bg-gray-50 ${sp.includes(b.id) ? 'border-[#03c75a] text-gray-900 font-medium' : 'border-gray-200 text-gray-700'}`}
-          >
-            <BrandBadge id={b.id} size={24} />
-            {b.ko}
-          </button>
-        ))}
+      <div className="flex gap-2 overflow-x-auto pb-1 snap-x" style={{ scrollbarWidth: 'none' }}>
+        {brands.map((b) => {
+          const m = b.models[0];
+          return (
+            <button
+              key={b.id}
+              onClick={() => goEv(b.id)}
+              className={`snap-start shrink-0 w-[128px] rounded-2xl border bg-white overflow-hidden text-left active:scale-[0.98] transition ${sp.includes(b.id) ? 'border-[#03c75a]' : 'border-gray-100'}`}
+            >
+              <div className="h-[64px] flex items-end justify-center px-2 pb-1" style={{ background: `linear-gradient(160deg, ${b.color}17, #f8fafc 75%)` }}>
+                <CarArt type={m.type} color={b.color} className="w-[94%]" />
+              </div>
+              <div className="px-2.5 pt-1.5 pb-2">
+                <div className="text-[10.5px] font-black tracking-[-0.02em] truncate" style={{ color: b.color }}>{wordmark(b)}</div>
+                <div className="text-[13.5px] font-bold text-gray-900 tracking-[-0.02em] truncate">{m.name}</div>
+              </div>
+            </button>
+          );
+        })}
+        <button onClick={() => goEv()} className="snap-start shrink-0 w-[96px] rounded-2xl bg-gray-900 text-white flex flex-col items-center justify-center gap-1 text-[13px] font-semibold">
+          전체 보기
+          <ChevronRight className="w-4 h-4 text-white/60" />
+        </button>
       </div>
     </div>
   );
@@ -51,18 +64,8 @@ export function AutoBrandStrip() {
 /** ② 이달의 스폰서 차 — 광고주가 없으면 "광고 자리" 안내 */
 export function SponsorCarCard() {
   const ad = sponsorOfTheDay();
-  if (!ad) {
-    return (
-      <button onClick={() => goEv()} className="mt-3 w-full flex items-center gap-3 rounded-xl border border-dashed border-gray-300 px-3 py-3 text-left hover:bg-gray-50">
-        <span className="shrink-0 w-10 h-10 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center"><Car className="w-5 h-5" /></span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-[14.5px] font-bold text-gray-900">이달의 전기차 광고 자리</span>
-          <span className="block text-[12.5px] text-gray-500">BYD·현대·기아 등 전기차 광고를 받고 있어요</span>
-        </span>
-        <ChevronRight className="shrink-0 w-4 h-4 text-gray-400" />
-      </button>
-    );
-  }
+  // 광고주가 없으면 아무것도 안 보임 (빈 '광고 자리' 상자는 보이지 않게)
+  if (!ad) return null;
   return <SponsorCard ad={ad} />;
 }
 
@@ -73,7 +76,9 @@ export function SponsorCard({ ad, big = false }: { ad: AutoAd; big?: boolean }) 
       {ad.image ? (
         <img src={ad.image} alt={ad.model} className="shrink-0 w-[110px] h-[80px] sm:w-[140px] sm:h-[96px] object-cover rounded-lg bg-gray-100" />
       ) : (
-        <span className="shrink-0 w-[110px] h-[80px] sm:w-[140px] sm:h-[96px] rounded-lg bg-gray-50 flex items-center justify-center"><BrandBadge id={ad.brand} size={44} /></span>
+        <span className="shrink-0 w-[110px] h-[80px] sm:w-[140px] sm:h-[96px] rounded-lg flex items-end justify-center px-1.5 pb-1" style={{ background: `linear-gradient(160deg, ${b?.color ?? '#94a3b8'}17, #f8fafc 75%)` }}>
+          {b && <CarArt type={b.models[0].type} color={b.color} className="w-full" />}
+        </span>
       )}
       <div className="flex-1 min-w-0">
         <AdLabel />
