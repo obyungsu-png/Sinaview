@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from './ui/card';
+import { pickCityName, useUserRegion } from '../utils/region';
 import { Button } from './ui/button';
 import { Search, MapPin, Phone, Clock, Star } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
-import { BUSINESSES_BY_REGION, type Business } from '../data/yellowPages';
+import { BUSINESSES_BY_REGION, ORIGINS, YP_CATEGORIES, isLocal, matchOrigin, type Business, type Origin } from '../data/yellowPages';
 
 interface YellowPagesSectionProps {
   category: string;
@@ -14,22 +15,12 @@ interface YellowPagesSectionProps {
 export function YellowPagesSection({ category, onMoreClick }: YellowPagesSectionProps) {
   const [activeRegion, setActiveRegion] = useState('대련');
   const [activeSubcategory, setActiveSubcategory] = useState('전체');
+  const [origin, setOrigin] = useState<Origin>('전체');
   const [userRegion, setUserRegion] = useState('');
   const [hoveredBusiness, setHoveredBusiness] = useState<number | null>(0);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedBusinessForDetail, setSelectedBusinessForDetail] = useState<Business | null>(null);
 
-  // 사용자 지역 가져오기
-  useEffect(() => {
-    const user = localStorage.getItem('currentUser');
-    if (user) {
-      const userData = JSON.parse(user);
-      if (userData.region) {
-        setUserRegion(userData.region);
-        setActiveRegion(userData.region);
-      }
-    }
-  }, []);
 
   const regions = [
     { id: 'dalian', name: '대련', count: 450 },
@@ -52,6 +43,14 @@ export function YellowPagesSection({ category, onMoreClick }: YellowPagesSection
     { id: 'qingdao', name: '청도', count: 520 }
   ];
 
+  // 회원 지역(가입 이름 '옌타이')을 이 화면의 이름('연태')으로 맞춰 처음 고르고 맨 앞에 둠 — 로그인·로그아웃하면 바로 바뀜
+  const myRegion = useUserRegion();
+  useEffect(() => {
+    const name = pickCityName(regions.map((r) => r.name), myRegion) || '';
+    setUserRegion(name);
+    if (name) setActiveRegion(name);
+  }, [myRegion]);
+
   // 사용자 지역을 맨 앞으로 정렬
   const sortedRegions = React.useMemo(() => {
     if (!userRegion) return regions;
@@ -65,18 +64,17 @@ export function YellowPagesSection({ category, onMoreClick }: YellowPagesSection
 
   const [showAllRegions, setShowAllRegions] = React.useState(false);
 
-  const subcategories = [
-    { id: 'all', name: '전체', count: 2450 },
-    { id: 'hospital', name: '병원', count: 380 },
-    { id: 'restaurant', name: '음식점', count: 650 },
-    { id: 'education', name: '교육', count: 420 },
-    { id: 'service', name: '서비스', count: 1000 }
-  ];
+  const subcategories = YP_CATEGORIES.map((name) => ({ id: name, name }));
 
   const businessesByRegion = BUSINESSES_BY_REGION;
 
-  const currentRegionData = businessesByRegion[activeRegion] || businessesByRegion['대련'];
-  const baseBusinesses = currentRegionData[activeSubcategory] || currentRegionData['전체'];
+  // 그 지역 업체가 아직 없으면 다른 지역 업체를 보여 주지 않고 '준비 중'으로
+  const currentRegionData: Record<string, Business[]> = businessesByRegion[activeRegion] || {};
+  // 분류별 목록이 따로 없으면 전체 목록에서 그 분류만 골라 씀 (예: 관광·쇼핑), 한국/현지도 거름
+  const baseBusinesses = (activeSubcategory === '전체'
+    ? currentRegionData['전체'] || []
+    : currentRegionData[activeSubcategory] ?? (currentRegionData['전체'] || []).filter((b) => b.category === activeSubcategory)
+  ).filter((b) => matchOrigin(b, origin));
 
   // CMS 회원 데이터에서 유료/VIP 회원의 업체 정보를 끌어옴
   const memberBusinesses = useMemo<Business[]>(() => {
@@ -90,7 +88,8 @@ export function YellowPagesSection({ category, onMoreClick }: YellowPagesSection
           m.status === 'active' &&
           m.businessName &&
           (activeRegion === '전체' || m.region === activeRegion) &&
-          (activeSubcategory === '전체' || m.businessCategory === activeSubcategory)
+          (activeSubcategory === '전체' || m.businessCategory === activeSubcategory) &&
+          origin !== '현지 업체'
         )
         .map(m => ({
           name: m.businessName,
@@ -112,7 +111,7 @@ export function YellowPagesSection({ category, onMoreClick }: YellowPagesSection
     } catch {
       return [];
     }
-  }, [activeRegion, activeSubcategory]);
+  }, [activeRegion, activeSubcategory, origin]);
 
   // VIP → 유료 → 일반(기존 데이터) 순으로 정렬
   const currentBusinesses = useMemo(() => {
@@ -171,6 +170,13 @@ export function YellowPagesSection({ category, onMoreClick }: YellowPagesSection
           </div>
         </div>
         
+        {/* 한국 업체 / 현지 업체 */}
+        <div className="flex gap-1 mb-2">
+          {ORIGINS.map((o) => (
+            <button key={o} onClick={() => { setOrigin(o); setHoveredBusiness(0); }} className={`px-2.5 py-1 rounded-md text-xs ${o === origin ? 'bg-[#03a94d] text-white font-semibold' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{o}</button>
+          ))}
+        </div>
+
         {/* 서브카테고리 탭 */}
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-gray-600 mb-4 pt-3 border-t border-gray-100">
           {subcategories.map((subcat, index) => (
@@ -210,6 +216,9 @@ export function YellowPagesSection({ category, onMoreClick }: YellowPagesSection
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
         {/* 왼쪽: 업체 리스트 */}
         <div className="space-y-2">
+          {currentBusinesses.length === 0 && (
+            <div className="py-10 text-center text-sm text-gray-500 leading-relaxed">{activeRegion} {origin === '전체' ? '업체' : origin} 정보는 준비 중이에요.<br />한국 가게와 지역 유명 맛집·명소를 곧 올릴게요.</div>
+          )}
           {currentBusinesses.slice(0, 4).map((business, index) => (
             <div 
               key={index} 
@@ -238,7 +247,8 @@ export function YellowPagesSection({ category, onMoreClick }: YellowPagesSection
                     {business.tier === 'paid' && (
                       <span className="px-1.5 py-0.5 bg-blue-500 text-white text-[10px] font-bold rounded">⭐ 유료</span>
                     )}
-                    <h3 className="text-sm font-medium text-gray-900">{business.name}</h3>
+                    {isLocal(business) && <span className="px-1.5 py-0.5 bg-orange-50 text-orange-600 text-[10px] font-semibold rounded">현지</span>}
+                    <h3 className="text-sm font-medium text-gray-900">{business.name}{business.zhName && <span className="ml-1 text-xs font-normal text-gray-400">{business.zhName}</span>}</h3>
                     {business.isOpen && (
                       <div className="flex items-center space-x-1">
                         <Clock className="w-3 h-3 text-green-500" />

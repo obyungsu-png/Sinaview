@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from './ui/card';
+import { cityInText, cityOf, pickCityName, useUserRegion } from '../utils/region';
+import { useAiArticles } from '../utils/aiContent';
 
 interface RegionalNewsWidgetProps {
   onMoreClick?: () => void;
@@ -11,17 +13,6 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
   const [activeRegion, setActiveRegion] = useState('대련');
   const [userRegion, setUserRegion] = useState('');
 
-  // 사용자 지역 가져오기
-  useEffect(() => {
-    const user = localStorage.getItem('currentUser');
-    if (user) {
-      const userData = JSON.parse(user);
-      if (userData.region) {
-        setUserRegion(userData.region);
-        setActiveRegion(userData.region);
-      }
-    }
-  }, []);
 
   const regions = [
     { id: 'dalian', name: '대련', count: 450 },
@@ -43,6 +34,14 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
     { id: 'weihai', name: '위해', count: 180 },
     { id: 'qingdao', name: '청도', count: 520 }
   ];
+
+  // 회원 지역(가입 이름 '옌타이')을 이 화면의 이름('연태')으로 맞춰 처음 고르고 맨 앞에 둠 — 로그인·로그아웃하면 바로 바뀜
+  const myRegion = useUserRegion();
+  useEffect(() => {
+    const name = pickCityName(regions.map((r) => r.name), myRegion) || '';
+    setUserRegion(name);
+    if (name) setActiveRegion(name);
+  }, [myRegion]);
 
   // 사용자 지역을 맨 앞으로 정렬
   const sortedRegions = React.useMemo(() => {
@@ -192,7 +191,14 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
     ]
   };
 
-  const currentNews = regionalNews[activeRegion] || regionalNews['대련'];
+  // 서버 AI 기사 중 이 도시 소식(지역 언론)을 먼저, 그다음 지역 게시글
+  const aiNews = useAiArticles('/news/china');
+  const city = cityOf(activeRegion)?.key;
+  const localAi = aiNews
+    .filter((a) => !a.isSample && city && (cityOf(a.city)?.key ?? cityInText(`${a.originalTitle} ${a.title}`)?.key) === city)
+    .slice(0, 2)
+    .map((a) => ({ id: 'ai-' + (a.id || a.url), title: a.title, category: '현지뉴스', date: a.publishedAt.slice(5, 10), views: undefined as number | undefined }));
+  const currentNews: any[] = [...localAi, ...(regionalNews[activeRegion] || regionalNews['대련'])];
 
   if (variant === 'mobile') {
     return (
@@ -227,8 +233,8 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
                 <span>{activeRegion}</span>
                 <span className="text-gray-300">·</span>
                 <span>{news.date}</span>
-                <span className="text-gray-300">·</span>
-                <span>조회 {news.views.toLocaleString()}</span>
+                {news.views != null && <span className="text-gray-300">·</span>}
+                {news.views != null && <span>조회 {news.views.toLocaleString()}</span>}
               </div>
             </div>
           ))}
@@ -297,7 +303,7 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
                 </h4>
                 <div className="flex items-center space-x-3 text-[11px] lg:text-xs text-gray-500">
                   <span>{news.date}</span>
-                  <span>👁️ {news.views.toLocaleString()}</span>
+                  {news.views != null && <span>👁️ {news.views.toLocaleString()}</span>}
                 </div>
               </div>
             </div>

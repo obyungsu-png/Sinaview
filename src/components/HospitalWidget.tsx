@@ -1,17 +1,30 @@
 import { useState } from 'react';
 import { Phone, MapPin, X, Clock, Star } from 'lucide-react';
 import { Card } from './ui/card';
+import { cityOf, sameCity, useUserRegion } from '../utils/region';
 
 interface HospitalWidgetProps {
   userCity?: string;
 }
 
-export function HospitalWidget({ userCity = '베이징' }: HospitalWidgetProps) {
+export function HospitalWidget({ userCity }: HospitalWidgetProps) {
+  const myRegion = useUserRegion();
+  const region = userCity || myRegion;
   const [activeTab, setActiveTab] = useState<'hospitals' | 'info'>('hospitals');
   const [showContactModal, setShowContactModal] = useState(false);
   const [selectedHospital, setSelectedHospital] = useState<any>(null);
 
   const cityData: Record<string, any[]> = {
+    // 옌타이·칭다오: 공개된 병원 명단의 주소·대표 전화 (가기 전에 전화로 다시 확인)
+    '옌타이': [
+      { id: 1, name: '옌타이 위황딩병원 (烟台毓璜顶医院)', dept: '종합병원 · 3급 갑등', location: '즈푸구 위둥로 20호 (毓东路20号)', phone: '0535-6691999', korean: false, hours: '외래 평일 오전·오후', isHot: true },
+      { id: 2, name: '옌타이산병원 (烟台山医院)', dept: '종합병원 · 3급 갑등', location: '즈푸구 제팡로 91호 (解放路91号)', phone: '0535-6604282', korean: false, hours: '외래 평일 오전·오후', isHot: false },
+    ],
+    '칭다오': [
+      { id: 1, name: '칭다오대학 부속병원 국제의료부', dept: '외국인 진료 · 영어 가능', location: '스난구 장쑤로 16호 외래동 5층', phone: '0532-82912071', korean: false, hours: '예약 24시간', isHot: true },
+      { id: 2, name: '칭다오대학 부속병원 (青大附院)', dept: '종합병원 · 대표 전화', location: '스난구 장쑤로 16호 (江苏路16号)', phone: '0532-82911111', korean: false, hours: '외래 평일 오전·오후', isHot: false },
+      { id: 3, name: '칭다오시 시립병원 본원 (青岛市市立医院)', dept: '종합병원', location: '스베이구 장저우로 1호 (江州路1号)', phone: '0532-82789000', korean: false, hours: '외래 평일 오전·오후', isHot: false },
+    ],
     '베이징': [
       { id: 1, name: '베이징 화신 국제의료센터', dept: '내과 · 외과 · 산부인과', location: '차오양구 영수로', phone: '010-8456-1234', korean: true, rating: 4.8, hours: '09:00 – 18:00', isHot: true },
       { id: 2, name: '베이징유나이티드가정병원', dept: '종합진료 · 소아과', location: '차오양구 리앙마교', phone: '010-5927-7000', korean: true, rating: 4.7, hours: '24시간', isHot: true },
@@ -39,7 +52,10 @@ export function HospitalWidget({ userCity = '베이징' }: HospitalWidgetProps) 
     ],
   };
 
-  const hospitals = cityData[userCity] ?? cityData['베이징'];
+  // 회원 지역의 병원 (가입 이름 '선전'·목록 이름 '선전'처럼 달라도 같은 도시로 맞춤). 지역이 없으면 베이징
+  const cityKey = Object.keys(cityData).find((k) => sameCity(k, region));
+  const hospitals: any[] = region ? (cityKey ? cityData[cityKey] : []) : cityData['베이징'];
+  const cityLabel = region ? cityOf(region)?.key ?? region : '베이징';
 
   const emergencyInfo = [
     { label: '응급구조', number: '120' },
@@ -59,7 +75,7 @@ export function HospitalWidget({ userCity = '베이징' }: HospitalWidgetProps) 
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-3">
         <span className="text-sm font-semibold text-gray-900">병원 정보</span>
-        <span className="text-xs text-gray-400">{userCity}</span>
+        <span className="text-xs text-gray-400">{cityLabel}</span>
       </div>
 
       {/* 탭 */}
@@ -81,6 +97,9 @@ export function HospitalWidget({ userCity = '베이징' }: HospitalWidgetProps) 
       {/* 병원 목록 */}
       {activeTab === 'hospitals' && (
         <div className="divide-y divide-gray-100">
+          {hospitals.length === 0 && (
+            <p className="py-6 text-center text-xs text-gray-500 leading-relaxed">{cityLabel} 병원 정보는 준비 중이에요.<br />급할 때는 120(응급구조)에 전화하세요.</p>
+          )}
           {hospitals.map(h => (
             <button
               key={h.id}
@@ -101,10 +120,12 @@ export function HospitalWidget({ userCity = '베이징' }: HospitalWidgetProps) 
                     {h.location}
                   </div>
                 </div>
+                {h.rating && (
                 <div className="flex items-center gap-0.5 shrink-0 mt-0.5">
                   <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
                   <span className="text-xs text-gray-500">{h.rating}</span>
                 </div>
+                )}
               </div>
             </button>
           ))}

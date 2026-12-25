@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { pickCityName, useUserRegion } from '../utils/region';
 import { MemberStories } from './MemberStories';
 import { Home, TrendingUp, ExternalLink, X, Search, MapPin, Bed, Bath, Square, Filter } from 'lucide-react';
 import { Card } from './ui/card';
@@ -13,7 +14,7 @@ interface RealEstateSectionProps {
   userCity?: string;
 }
 
-export function RealEstateSection({ category = '부동산', onMoreClick, userCity = '베이징' }: RealEstateSectionProps) {
+export function RealEstateSection({ category = '부동산', onMoreClick, userCity }: RealEstateSectionProps) {
   const [activeTab, setActiveTab] = useState<'listings' | 'apps'>('listings');
   const [activeCategory, setActiveCategory] = useState('전체');
   const [activeRegion, setActiveRegion] = useState('전체');
@@ -24,6 +25,12 @@ export function RealEstateSection({ category = '부동산', onMoreClick, userCit
     '전체', '대련', '북경', '상해', '소주', '무석', '난징', '항저우',
     '천진', '심천', '심양', '연길', '시안', '우한', '청두', '광저우', '연태', '위해', '청도'
   ];
+  // 회원 지역(예: 가입 이름 '옌타이' → 이 화면의 '연태')을 처음 고름
+  const myRegion = useUserRegion();
+  useEffect(() => {
+    const name = pickCityName(regions, userCity || myRegion);
+    if (name) setActiveRegion(name);
+  }, [userCity, myRegion]);
   const [showContactModal, setShowContactModal] = useState(false);
   const [beikeSubTab, setBeikeSubTab] = useState<'info' | 'guide'>('info');
   const [anjukeSubTab, setAnjukeSubTab] = useState<'info' | 'guide'>('info');
@@ -160,7 +167,7 @@ export function RealEstateSection({ category = '부동산', onMoreClick, userCit
           </div>
 
           {filteredProperties.length === 0 && (
-            <div className="text-center py-8 text-gray-400 text-sm">검색 결과가 없습니다</div>
+            <div className="text-center py-8 text-gray-400 text-sm">{activeRegion !== '전체' && !searchQuery ? `${activeRegion} 매물은 아직 없어요` : '검색 결과가 없습니다'}</div>
           )}
 
           <div className="mt-3 text-center">

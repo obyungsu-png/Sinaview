@@ -38,7 +38,7 @@ export function BoardRow({ item, onOpen, showSub = true }: { item: BoardItem; on
 function Headline({ item, onOpen }: { item: BoardItem; onOpen: (item: BoardItem) => void }) {
   return (
     <button onClick={() => onOpen(item)} className="w-full text-left pt-1 pb-4 border-b border-gray-100 active:opacity-90">
-      <img src={big(item.thumb)} alt="" className="w-full aspect-[16/9] object-cover rounded-lg bg-gray-100" />
+      <img src={big(item.thumb)} alt="" className="w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />
       <div className="mt-2.5 text-[12.5px] text-[#03a94d] font-medium">{item.sub}</div>
       <h3 className="mt-0.5 text-[19px] sm:text-[20px] font-bold text-gray-900 leading-snug line-clamp-2 tracking-[-0.03em]">{item.title}</h3>
       {item.summary && <p className="mt-1 text-[14px] text-gray-600 leading-snug line-clamp-2">{item.summary}</p>}
@@ -46,11 +46,15 @@ function Headline({ item, onOpen }: { item: BoardItem; onOpen: (item: BoardItem)
   );
 }
 
+// 눈에 띄게 조금 굵게 쓰는 하위 분류 (교육: 한국학교·국제학교)
+const STRONG_SUBS = new Set(['한국학교', '국제학교']);
+
 // ───────── 밑줄 탭 (하위 분류) ─────────
 // 하위 분류 탭 글씨 (강조 분류는 빨간 글씨 + 빨간 점)
 function tabTone(sub: string, active: string, hot?: string) {
   if (sub === hot) return sub === active ? 'border-[#e5322d] text-[#e5322d] font-bold' : 'border-transparent text-[#e5322d] font-semibold';
-  return sub === active ? 'border-gray-900 text-gray-900 font-bold' : 'border-transparent text-gray-500';
+  if (sub === active) return 'border-gray-900 text-gray-900 font-bold';
+  return STRONG_SUBS.has(sub) ? 'border-transparent text-gray-800 font-semibold' : 'border-transparent text-gray-500';
 }
 function TabLabel({ sub, hot }: { sub: string; hot?: string }) {
   return (
@@ -161,7 +165,7 @@ function BoardDetail({
   return (
     <div className="min-h-screen bg-white pb-24">
       <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-200">
-        <div className="max-w-3xl mx-auto h-12 px-2 flex items-center">
+        <div className="max-w-5xl mx-auto h-12 px-2 flex items-center">
           <button onClick={onBack} className="flex items-center gap-1 px-2 py-2 text-[15px] text-gray-800">
             <ArrowLeft className="w-5 h-5" /> 목록
           </button>
@@ -169,7 +173,7 @@ function BoardDetail({
           <span className="ml-1.5 text-[14px] text-gray-500 whitespace-nowrap">· {item.sub}</span>
         </div>
       </div>
-      <article className="max-w-3xl mx-auto px-4 pt-5">
+      <article className="max-w-5xl mx-auto px-4 pt-5">
         <div className="text-[13px] text-[#03a94d] font-semibold">{item.sub}</div>
         <h1 className="mt-1 text-[22px] sm:text-[26px] font-bold text-gray-900 leading-snug">{item.title}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[13px] text-gray-500">
@@ -184,7 +188,7 @@ function BoardDetail({
           <span>{item.ai ? boardDate(item.date) : `${boardDate(item.date, false)} 확인`}</span>
         </div>
         <div className="mt-4 border-t border-gray-100"></div>
-        {item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] object-cover rounded-lg bg-gray-100" />}
+        {item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
         {item.summary && <p className="mt-4 p-4 rounded-lg bg-gray-50 text-[16px] font-medium text-gray-800 leading-relaxed">{item.summary}</p>}
         <div className="mt-4">
           {item.body ? (
@@ -222,7 +226,7 @@ function BoardDetail({
           </section>
         )}
       </article>
-      <div className="max-w-3xl mx-auto px-4 mt-8">
+      <div className="max-w-5xl mx-auto px-4 mt-8">
         <CommentSection pageType={`board-${item.board}`} itemId={item.id} currentUser={currentUser} isAdmin={isAdmin} />
       </div>
     </div>
@@ -337,7 +341,7 @@ export function BoardPage({
   return (
     <div className="min-h-screen bg-white pb-24">
       <div className="sticky top-0 z-20 bg-white">
-        <div className="max-w-3xl mx-auto h-[52px] px-2 flex items-center gap-1">
+        <div className="max-w-5xl mx-auto h-[52px] px-2 flex items-center gap-1">
           <button onClick={onBack} aria-label="홈으로" className="p-2 text-gray-800">
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -347,7 +351,7 @@ export function BoardPage({
           </button>
         </div>
         {searchOpen && (
-          <div className="max-w-3xl mx-auto px-4 pb-2.5">
+          <div className="max-w-5xl mx-auto px-4 pb-2.5">
             <input
               autoFocus
               value={q}
@@ -357,11 +361,11 @@ export function BoardPage({
             />
           </div>
         )}
-        <div className="max-w-3xl mx-auto">
+        <div className="max-w-5xl mx-auto">
           <SubTabs subs={subs} active={sub} onPick={setSub} hot={meta.hot} />
         </div>
       </div>
-      <div className="max-w-3xl mx-auto px-4">
+      <div className="max-w-5xl mx-auto px-4">
         {top}
         <p className="pt-3 text-[13px] text-gray-500">{sub === '전체' ? meta.desc : `${meta.title} · ${sub}`} · {shown.length}개</p>
         {head && <Headline item={head} onOpen={openItem} />}

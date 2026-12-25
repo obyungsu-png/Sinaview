@@ -188,11 +188,11 @@ export function MobileHome({
         {contentTab==='auto'       && <AutoSection category="자동차" onMoreClick={(sub)=>onBoardOpen?.('auto',undefined,sub)} onArticleClick={(it)=>onBoardOpen?.('auto',it.id)} onDriverLicenseClick={onDriverLicenseClick}/>}
         {contentTab==='market'     && <UsedMarketSection category="중고장터" onMoreClick={()=>onNavigate?.('usedmarket')} userRegion={currentUser?.region} currentUser={currentUser} isAdmin={isAdmin}/>}
         {contentTab==='securities' && <SecuritiesSection category="증권" onMoreClick={()=>onNavigate?.('securities')}/>}
-        {contentTab==='realestate' && <RealEstateSection category="부동산" onMoreClick={()=>onNavigate?.('realestate')} userCity={currentUser?.city||'베이징'}/>}
+        {contentTab==='realestate' && <RealEstateSection category="부동산" onMoreClick={()=>onNavigate?.('realestate')} userCity={currentUser?.region}/>}
         {contentTab==='koreanbiz'  && <KoreanBizSection/>}
         {contentTab==='blog'       && <BlogSection onViewHomeClick={()=>onNavigate?.('blog')}/>}
         {contentTab==='weather'    && <WeatherWidget/>}
-        {contentTab==='hospital'   && <HospitalWidget userCity={currentUser?.city||'베이징'}/>}
+        {contentTab==='hospital'   && <HospitalWidget userCity={currentUser?.region}/>}
       </Suspense>
       </div>
     </div>

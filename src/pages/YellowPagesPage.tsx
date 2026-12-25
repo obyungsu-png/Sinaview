@@ -1,26 +1,29 @@
-// 엘로우 페이지 (한인 업체 찾기) — 홈 섹션과 같은 업체 자료(data/yellowPages.ts)를 씀
+// 엘로우 페이지 (한국 업체 + 지역 유명 중국 업체 찾기) — 홈 섹션과 같은 업체 자료(data/yellowPages.ts)를 씀
 // 구성: 위 흰 바(← 제목 · 검색) → 분류 밑줄 탭 → 지역 한 줄 → 업체 목록 (게시판 목록과 같은 모양)
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Search, X, MapPin, Phone, Clock, Star } from 'lucide-react';
-import { regionBusinesses, REGIONS_WITH_BUSINESSES, type Business } from '../data/yellowPages';
+import { regionBusinesses, REGIONS_WITH_BUSINESSES, ORIGINS, YP_CATEGORIES, isLocal, mapUrl, matchOrigin, type Business, type Origin } from '../data/yellowPages';
+import { pickCityName, useUserRegion } from '../utils/region';
 
 interface YellowPagesPageProps {
   onBack: () => void;
 }
 
-const CATEGORIES = ['전체', '병원', '음식점', '교육', '서비스'];
+const CATEGORIES = YP_CATEGORIES;
 const REGIONS = ['대련', '북경', '상해', '소주', '무석', '난징', '항저우', '천진', '심천', '심양', '연길', '시안', '우한', '청두', '광저우', '연태', '위해', '청도'];
 const ALL = '전체 지역';
 
-const mapUrl = (b: Business) => `https://map.baidu.com/search/${encodeURIComponent(b.chineseAddress || b.address)}`;
 
 function BusinessRow({ b }: { b: Business }) {
   return (
     <div className="py-4 border-b border-gray-100 last:border-b-0">
       <div className="flex gap-3">
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] text-[#03a94d] font-semibold">{b.category}</div>
-          <h3 className="mt-0.5 text-[17px] font-bold text-gray-900 leading-snug">{b.name}</h3>
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold">
+            <span className={isLocal(b) ? 'px-1.5 rounded bg-orange-50 text-orange-600' : 'px-1.5 rounded bg-blue-50 text-blue-600'}>{isLocal(b) ? '현지' : '한국'}</span>
+            <span className="text-[#03a94d]">{b.category}</span>
+          </div>
+          <h3 className="mt-0.5 text-[17px] font-bold text-gray-900 leading-snug">{b.name}{b.zhName && <span className="ml-1.5 text-[14px] font-normal text-gray-500">{b.zhName}</span>}</h3>
           <p className="mt-1 text-[14.5px] text-gray-600 leading-snug line-clamp-2">{b.description}</p>
         </div>
         {b.imageUrl && (
@@ -59,18 +62,13 @@ export function YellowPagesPage({ onBack }: YellowPagesPageProps) {
   const [region, setRegion] = useState(ALL);
   const [term, setTerm] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [userRegion, setUserRegion] = useState('');
-
-  // 회원 지역을 맨 앞에 두고, 그 지역에 업체가 있으면 처음부터 그 지역을 보여 줌
+  const [origin, setOrigin] = useState<Origin>('전체');
+  // 회원 지역(가입 이름 '옌타이' → 이 화면의 '연태')을 맨 앞에 두고, 그 지역에 업체가 있으면 처음부터 그 지역을 보여 줌
+  const myRegion = useUserRegion();
+  const userRegion = pickCityName(REGIONS, myRegion) || '';
   useEffect(() => {
-    try {
-      const region = JSON.parse(localStorage.getItem('currentUser') || 'null')?.region;
-      if (region) {
-        setUserRegion(region);
-        if (REGIONS_WITH_BUSINESSES.includes(region)) setRegion(region);
-      }
-    } catch {}
-  }, []);
+    if (userRegion && REGIONS_WITH_BUSINESSES.includes(userRegion)) setRegion(userRegion);
+  }, [userRegion]);
 
   const regions = useMemo(() => {
     const list = userRegion && REGIONS.includes(userRegion) ? [userRegion, ...REGIONS.filter((r) => r !== userRegion)] : REGIONS;
@@ -83,14 +81,15 @@ export function YellowPagesPage({ onBack }: YellowPagesPageProps) {
     return base.filter(
       (b) =>
         (category === '전체' || b.category === category) &&
-        (!q || [b.name, b.description, b.address, ...(b.features || [])].some((t) => t.toLowerCase().includes(q))),
+        matchOrigin(b, origin) &&
+        (!q || [b.name, b.zhName || '', b.description, b.address, ...(b.features || [])].some((t) => t.toLowerCase().includes(q))),
     );
-  }, [category, region, term]);
+  }, [category, region, term, origin]);
 
   return (
     <div className="min-h-screen bg-white pb-24">
       <div className="sticky top-0 z-20 bg-white border-b border-gray-200">
-        <div className="max-w-3xl mx-auto h-[52px] px-2 flex items-center gap-1">
+        <div className="max-w-5xl mx-auto h-[52px] px-2 flex items-center gap-1">
           <button onClick={onBack} aria-label="홈으로" className="p-2 text-gray-800">
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -100,18 +99,18 @@ export function YellowPagesPage({ onBack }: YellowPagesPageProps) {
           </button>
         </div>
         {searchOpen && (
-          <div className="max-w-3xl mx-auto px-4 pb-2.5">
+          <div className="max-w-5xl mx-auto px-4 pb-2.5">
             <input
               autoFocus
               type="search"
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              placeholder="업체명, 서비스 검색"
+              placeholder="업체명(한국어·중국어), 서비스 검색"
               className="w-full h-10 px-4 rounded-full bg-gray-100 text-[16px] outline-none focus:ring-2 focus:ring-[#03a94d]/40"
             />
           </div>
         )}
-        <div className="max-w-3xl mx-auto flex gap-5 overflow-x-auto scrollbar-hide px-4" style={{ scrollbarWidth: 'none' }}>
+        <div className="max-w-5xl mx-auto flex gap-5 overflow-x-auto scrollbar-hide px-4" style={{ scrollbarWidth: 'none' }}>
           {CATEGORIES.map((c) => (
             <button
               key={c}
@@ -124,7 +123,7 @@ export function YellowPagesPage({ onBack }: YellowPagesPageProps) {
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-4">
+      <div className="max-w-5xl mx-auto px-4">
         <div className="-mx-4 px-4 pt-3 flex gap-2 overflow-x-auto scrollbar-hide sm:flex-wrap" style={{ scrollbarWidth: 'none' }}>
           {regions.map((r) => (
             <button
@@ -136,8 +135,13 @@ export function YellowPagesPage({ onBack }: YellowPagesPageProps) {
             </button>
           ))}
         </div>
+        <div className="pt-3 flex gap-1.5">
+          {ORIGINS.map((o) => (
+            <button key={o} onClick={() => setOrigin(o)} className={`px-3 h-8 rounded-md text-[14px] ${o === origin ? 'bg-[#03a94d] text-white font-semibold' : 'bg-gray-100 text-gray-700'}`}>{o}</button>
+          ))}
+        </div>
         <p className="pt-3 text-[13.5px] text-gray-500">
-          {region}{category !== '전체' && ` · ${category}`} · 업체 {shown.length}곳
+          {region}{category !== '전체' && ` · ${category}`}{origin !== '전체' && ` · ${origin}`} · 업체 {shown.length}곳
         </p>
 
         {shown.map((b) => <BusinessRow key={b.name + b.address} b={b} />)}

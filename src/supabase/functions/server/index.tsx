@@ -939,6 +939,7 @@ async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) 
     source: result.source && !hasForeignScript(String(result.source)) ? String(result.source) : "중국 현지 언론",
     url: raw.url,
     publishedAt: raw.publishedAt,
+    ...(raw.city ? { city: raw.city } : {}),
   };
 }
 
@@ -1209,19 +1210,71 @@ const CHINA_TOPIC: ArticleTopic = {
 };
 
 const CHINA_CITY_KEYWORDS: Record<string, string[]> = {
-  연태: ["烟台"],
-  청도: ["青岛"],
+  옌타이: ["烟台"],
+  칭다오: ["青岛"],
+  웨이하이: ["威海"],
+  대련: ["大连"],
 };
 
+// 도시별 지역 언론 — 목록 페이지에서 날짜가 든 기사 주소와 제목을 읽는다 (회원 지역 소식용)
+// city 는 화면의 도시 대표 이름(src/utils/region.ts 의 key)과 같게 쓴다
+const CITY_NEWS_SOURCES: { city: string; url: string; link: RegExp; must?: RegExp; source: string }[] = [
+  {
+    city: "옌타이",
+    url: "http://news.shm.com.cn/",
+    link: /^https?:\/\/news\.shm\.com\.cn\/(\d{4})-(\d{2})\/(\d{2})\/content_\d+\.htm$/,
+    must: /烟台|芝罘|莱山|福山|牟平|蓬莱|龙口|莱阳|莱州|招远|栖霞|海阳|黄渤海/, // 수모망 첫 화면에는 전국 기사도 섞여 있음
+    source: "水母网",
+  },
+  {
+    city: "칭다오",
+    url: "https://news.qingdaonews.com/",
+    link: /^https?:\/\/news\.qingdaonews\.com\/qingdao\/(\d{4})-(\d{2})\/(\d{2})\/content_\d+\.htm$/,
+    source: "青岛新闻网",
+  },
+];
+const CITY_NEWS_PER_RUN = 2; // 한 번 실행에 도시마다 새로 쓰는 기사 수
+
+async function fetchCityNews() {
+  const out: any[] = [];
+  const seen = new Set<string>();
+  for (const s of CITY_NEWS_SOURCES) {
+    try {
+      const res = await fetchWithTimeout(s.url);
+      if (!res.ok) continue;
+      const html = await res.text();
+      for (const m of html.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([^<]{6,80})<\/a>/g)) {
+        const url = m[1].trim();
+        const title = m[2].replace(/&nbsp;/g, " ").replace(/[\u200b\s]+/g, " ").trim();
+        const d = url.match(s.link);
+        if (!d || seen.has(url) || (s.must && !s.must.test(title))) continue;
+        const publishedAt = new Date(`${d[1]}-${d[2]}-${d[3]}T09:00:00+08:00`);
+        if (Date.now() - publishedAt.getTime() > NEWS_MAX_AGE_MS) continue;
+        seen.add(url);
+        out.push({ title, intro: "", url, source: s.source, publishedAt: publishedAt.toISOString(), city: s.city });
+      }
+    } catch (e) {
+      console.error(`City news source failed (${s.url}): ${e.message}`);
+    }
+  }
+  return out.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+}
+
 async function runChinaNews() {
-  const raws = await fetchChineseNews(CHINA_NEWS_SOURCES);
-  const local = Object.values(CHINA_CITY_KEYWORDS)
-    .flatMap((keywords) => raws.filter((raw) => keywords.some((keyword) => `${raw.title} ${raw.intro}`.includes(keyword))).slice(0, 1))
-    .filter((raw, index, array) => array.findIndex((item) => item.url === raw.url) === index);
+  const [raws, cityRaws] = await Promise.all([fetchChineseNews(CHINA_NEWS_SOURCES), fetchCityNews().catch(() => [])]);
+  const cached = (await kv.get(CHINA_NEWS_KEY).catch(() => null)) || {};
+  const known = new Set([...(cached.items || []).map((i: any) => i.url), ...(cached.skippedUrls || [])]);
+  // 지역 언론 기사: 도시마다 아직 안 쓴 것 몇 건 (관련 없으면 버려지니 넉넉히 후보로)
+  const fromCity = CITY_NEWS_SOURCES.flatMap((s) => cityRaws.filter((r) => r.city === s.city && !known.has(r.url)).slice(0, CITY_NEWS_PER_RUN * 2));
+  // 전국 목록에 나온 도시 소식도 도시 이름을 붙여 먼저
+  const fromKeyword = Object.entries(CHINA_CITY_KEYWORDS)
+    .flatMap(([city, keywords]) => raws.filter((raw) => keywords.some((keyword) => `${raw.title} ${raw.intro}`.includes(keyword))).slice(0, 1).map((raw) => ({ ...raw, city })));
+  const local = [...fromCity, ...fromKeyword].filter((raw, index, array) => array.findIndex((item) => item.url === raw.url) === index);
   const localUrls = new Set(local.map((raw) => raw.url));
   const general = raws.filter((raw) => !localUrls.has(raw.url));
-  // 도시 소식이 있으면 각 1건을 먼저 쓰고, 전국 생활·정책 소식은 매번 2건을 유지한다
-  return writeAndStoreArticles(CHINA_NEWS_KEY, [...local, ...general], CHINA_TOPIC, 2 + local.length, AI_ARTICLES_MAX_STORED);
+  const cityCount = new Set(local.map((raw) => raw.city)).size;
+  // 도시 소식을 먼저 쓰고(도시마다 최대 2건), 전국 생활·정책 소식은 매번 2건을 유지한다
+  return writeAndStoreArticles(CHINA_NEWS_KEY, [...local, ...general], CHINA_TOPIC, 2 + cityCount * CITY_NEWS_PER_RUN, AI_ARTICLES_MAX_STORED);
 }
 
 // --- 비자/서류 공지 (17:00): 새 공지가 있을 때만 ---

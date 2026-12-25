@@ -3,6 +3,7 @@
 // - 최신 소식: 서버 AI 기사 (/news/china: 중국소식 전체·교육·교통, /notices/visa: 비자 공지)
 import { useAiArticles } from './aiContent';
 import type { MarketNewsItem } from './market';
+import { cityInText, cityOf } from './region';
 import { AUTO_GUIDES, EDUCATION_GUIDES, VISA_GUIDES, type Guide, type GuideBlock } from '../data/portalGuides';
 
 export type BoardKey = 'visa' | 'education' | 'auto' | 'news';
@@ -35,7 +36,7 @@ export interface BoardMeta {
 
 export const BOARD_META: Record<BoardKey, BoardMeta> = {
   visa: { title: '비자/서류', page: 'visadocument', subs: ['비자', '거류증', '공증서류', '은행계좌', '기타', '최신 공지'], aiSub: '최신 공지', desc: '비자·거류증·공증 절차 안내와 출입국 최신 공지' },
-  education: { title: '교육', page: 'education', subs: ['대치동 소식', '유학', 'HSK·어학', '국제학교', '현지학교', '입시', '중국 교육'], aiSub: '중국 교육', hot: '대치동 소식', desc: '중국 유학·자녀 교육 안내와 대치동·중국 교육 소식' },
+  education: { title: '교육', page: 'education', subs: ['대치동 소식', '유학', 'HSK·어학', '국제학교', '한국학교', '입시', '중국 교육'], aiSub: '중국 교육', hot: '대치동 소식', desc: '중국 유학·자녀 교육 안내와 대치동·중국 교육 소식' },
   auto: { title: '자동차', page: 'auto', subs: ['운전면허', '차량 구입', '보험·검사', '교통 위반', '전기차', '교통 소식'], aiSub: '교통 소식', desc: '운전면허·차량·교통 규칙 안내와 교통 소식' },
   news: { title: '중국소식', page: 'news', subs: [], desc: '공식 자료를 바탕으로 한 중국 생활·정책 소식' },
 };
@@ -46,19 +47,9 @@ const GUIDES: Record<Exclude<BoardKey, 'news'>, Guide[]> = { visa: VISA_GUIDES, 
 
 const fromGuide = (board: BoardKey) => (g: Guide): BoardItem => ({ ...g, board });
 
-const REGION_ALIASES: Record<string, string[]> = {
-  연태: ['연태', '옌타이', '烟台', 'yantai'],
-  청도: ['청도', '칭다오', '青岛', 'qingdao'],
-};
-
-function canonicalRegion(region?: string) {
-  if (!region) return undefined;
-  return Object.entries(REGION_ALIASES).find(([, aliases]) => aliases.includes(region))?.[0] ?? region;
-}
-
+// 기사 도시: 서버가 붙인 도시(지역 언론) → 없으면 원문 제목·한국어 제목에서 찾음
 function articleCity(article: MarketNewsItem) {
-  const text = [article.title, article.originalTitle, article.summary, article.content, article.source].join(' ').toLowerCase();
-  return Object.entries(REGION_ALIASES).find(([, aliases]) => aliases.some((alias) => text.includes(alias.toLowerCase())))?.[0];
+  return cityOf(article.city)?.key ?? cityInText([article.originalTitle, article.title].join(' '))?.key;
 }
 
 const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem => ({
@@ -77,18 +68,21 @@ const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem
 
 const byDate = (a: BoardItem, b: BoardItem) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0);
 
-/** 게시판 글 목록 (안내 글 + AI 소식). 중국소식은 사용자 도시 기사 최대 2건을 먼저 보여 준다 */
+/** 게시판 글 목록 (안내 글 + AI 소식). 중국소식은 회원 도시 기사 최대 2건을 먼저, 도시 이름 탭(예: 옌타이)도 맨 앞에 */
 export function useBoardItems(board: BoardKey, region?: string): { items: BoardItem[]; subs: string[] } {
   const news = useAiArticles('/news/china');
   const notices = useAiArticles('/notices/visa');
   if (board === 'news') {
     const items = news.map(fromAi('news')).sort(byDate);
     const subs = [...new Set(items.map((i) => i.sub))];
-    const city = canonicalRegion(region);
+    const city = cityOf(region)?.key;
     if (!city) return { items, subs };
-    const local = items.filter((item) => item.city === city).slice(0, 2);
+    // 내 도시 기사는 분류 대신 도시 이름으로 (탭에서 모아 보기)
+    const mine = items.map((item) => (item.city === city ? { ...item, sub: city } : item));
+    const local = mine.filter((item) => item.city === city).slice(0, 2);
+    if (!local.length) return { items, subs };
     const localIds = new Set(local.map((item) => item.id));
-    return { items: [...local, ...items.filter((item) => !localIds.has(item.id))], subs };
+    return { items: [...local, ...mine.filter((item) => !localIds.has(item.id))], subs: [city, ...new Set(mine.map((i) => i.sub).filter((s) => s !== city))] };
   }
   const guides = GUIDES[board].map(fromGuide(board));
   const ai =
