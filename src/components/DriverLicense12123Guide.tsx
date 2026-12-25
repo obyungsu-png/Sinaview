@@ -1,6 +1,7 @@
 // 12123 앱 사용 안내 — 면허 신청 · 벌금 납부 · 학법 감점 · 만점 교육 · 검사 표지 · 전자 면허증 · 전자 차량등록증을 화면 사진과 함께 단계별로 설명
 // 화면 사진: public/driver-license/app12123 (home-*·cert-*·license-4는 직접 캡처, 나머지는 정부·언론 공개 안내. 이름·번호판·QR은 가림, 출처는 guide.source)
 import { useEffect, useState, type ReactNode } from 'react';
+import { setAiTopic } from '../utils/aiAssistant';
 
 const shot = (name: string) => `${import.meta.env.BASE_URL}driver-license/app12123/${name}.webp`;
 
@@ -400,6 +401,26 @@ const GUIDES: Guide[] = [
   },
 ];
 
+// 오른쪽 아래 AI 로봇에게 보내는 참고 내용: 이 탭의 안내 전체를 짧은 글로 (안내를 고치면 AI도 같이 바뀜)
+function app12123AiGuide(current: Guide) {
+  const body = GUIDES.map((g) => {
+    const steps = g.steps
+      .map((step, i) => {
+        const keys = step.keys?.map(([zh, ko]) => `${zh}(${ko})`).join(' → ');
+        return `${i + 1}. ${step.title}${keys ? ` [누를 버튼: ${keys}]` : ''}${step.desc ? ` — ${step.desc}` : ''}`;
+      })
+      .join('\n');
+    const cautions = g.cautions.length ? `\n주의: ${g.cautions.join(' / ')}` : '';
+    return `■ ${g.title} (${g.zh})\n${g.summary}\n${steps}${cautions}`;
+  }).join('\n\n');
+  return `[交管12123 앱 사용 안내 — 이 사이트의 '12123 앱' 탭 내용]
+사용자는 지금 交管12123 앱 사용 안내 중 '${current.title}(${current.zh})'을 보고 있습니다.
+아래 안내를 먼저 근거로 삼아 한국어로 단계별로 짧게 답하세요. 앱 메뉴·버튼 이름은 중국어 원문과 한국어 뜻을 함께 쓰세요 (예: 考试预约(시험 예약)).
+안내에 없는 내용이나 지역마다 다른 내용은 추측하지 말고, 앱 안의 안내나 차량관리소(车管所)·교통경찰(交警) 창구에 확인하라고 말해 주세요.
+
+${body}`;
+}
+
 function Key({ zh, ko }: { zh: string; ko: string }) {
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
@@ -462,6 +483,23 @@ export function App12123Guide() {
   const [activeId, setActiveId] = useState(GUIDES[0].id);
   const [zoom, setZoom] = useState<number | null>(null);
   const guide = GUIDES.find((g) => g.id === activeId) ?? GUIDES[0];
+
+  // 이 탭에서는 오른쪽 아래 AI 로봇이 보이고, 12123 앱에 대해 물어볼 수 있음 (탭을 떠나면 다시 숨김)
+  useEffect(() => {
+    setAiTopic({
+      key: '12123',
+      greeting: '12123 앱 도우미예요',
+      sub: `지금 보는 '${guide.title}'을 포함해 交管12123 앱 사용법을 물어보세요`,
+      questions: [
+        `${guide.title}은 어떤 순서로 하나요?`,
+        '앱에서 메뉴가 안 보이면 어디서 찾나요?',
+        '필기시험 예약을 취소하려면 어떻게 하나요?',
+        '벌금 납부와 벌점 처리는 어떻게 하나요?',
+      ],
+      guide: app12123AiGuide(guide),
+    });
+  }, [guide]);
+  useEffect(() => () => setAiTopic(null), []);
 
   return (
     <section className="mb-12">

@@ -42,3 +42,25 @@ export function onAiAsk(listener: (context: AiAsk) => void) {
   window.addEventListener(ASK_EVENT, handler);
   return () => window.removeEventListener(ASK_EVENT, handler);
 }
+
+// 화면이 AI 도우미에게 "이 주제로 도와줘"를 알려 둠 (예: 운전면허 12123 앱 탭)
+// - 평소 로봇 버튼을 숨기는 화면에서도 주제가 있으면 오른쪽 아래 로봇이 보임
+// - guide: AI 에게 함께 보내는 참고 내용 (그 화면의 안내 글)
+export type AiTopic = { key: string; greeting: string; sub: string; questions: string[]; guide: string };
+
+const TOPIC_EVENT = 'ai-assistant:topic';
+let topic: AiTopic | null = null;
+
+export function setAiTopic(next: AiTopic | null) {
+  topic = next;
+  window.dispatchEvent(new Event(TOPIC_EVENT));
+}
+
+export function getAiTopic() {
+  return topic;
+}
+
+export function onAiTopicChange(listener: () => void) {
+  window.addEventListener(TOPIC_EVENT, listener);
+  return () => window.removeEventListener(TOPIC_EVENT, listener);
+}

@@ -4,7 +4,7 @@ import { X, Sparkles, Send, Bot, User } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { serverUrl } from '../utils/supabase/client';
-import { getAiContext, onAiAsk, onAiContextChange, type AiContext } from '../utils/aiAssistant';
+import { getAiContext, getAiTopic, onAiAsk, onAiContextChange, onAiTopicChange, type AiContext, type AiTopic } from '../utils/aiAssistant';
 import AiTutorRobot, { useDraggableFab } from './AiTutorRobot.single';
 
 interface ChatMessage {
@@ -192,7 +192,13 @@ function renderMarkdown(content: string): ReactElement {
 
 export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?: boolean; page?: string } = {}) {
   const fab = useDraggableFab<HTMLDivElement>();
-  const questions = pageSuggestedQuestions[page] ?? suggestedQuestions;
+  // 화면이 알려 준 주제 (예: 운전면허 12123 앱 탭) — 있으면 로봇이 보이고, 그 주제의 안내를 함께 보냄
+  const [topic, setTopic] = useState<AiTopic | null>(getAiTopic);
+  useEffect(() => onAiTopicChange(() => setTopic(getAiTopic())), []);
+  const topicRef = useRef<AiTopic | null>(topic);
+  topicRef.current = topic;
+  const showFab = !hideFab || !!topic;
+  const questions = topic?.questions ?? pageSuggestedQuestions[page] ?? suggestedQuestions;
   const [isOpen, setIsOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
@@ -250,8 +256,9 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
     try {
       const historyForRequest = newHistory.slice(0, -1).slice(-10).map(msg => ({ role: msg.role, content: msg.prompt ?? msg.content }));
       const user = prompt ?? userMessage;
+      const topicGuide = topicRef.current?.guide;
       const system = page === 'driverlicense'
-        ? `${DRIVER_LICENSE_AI_GUIDE}\n\n중국 운전면허와 도로교통 질문에만 답변하세요. 다른 국가의 제도를 기준으로 설명하지 마세요.`
+        ? `${DRIVER_LICENSE_AI_GUIDE}\n\n중국 운전면허와 도로교통 질문에만 답변하세요. 다른 국가의 제도를 기준으로 설명하지 마세요.${topicGuide ? `\n\n${topicGuide}` : ''}`
         : "당신은 중국에 거주하는 한국인(재중 한인)을 위한 생활 도우미 AI입니다. 비자, 거류증, 생활정보, 병원, 부동산, 교육, 교통 등 중국 생활 전반에 대해 한국어로 친절하고 정확하게 답변해주세요. 답변은 간결하고 실용적으로 해주세요.";
       const response = await fetch(`${serverUrl}/api/ai-chat`, {
         method: 'POST',
@@ -462,11 +469,11 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
       `}</style>
 
       {/* AI 도움 버튼 (이모티콘) */}
-      {!hideFab && (
+      {showFab && (
         <div
           ref={fab.boxRef}
           style={fab.style}
-          className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-50 touch-none"
+          className={`fixed right-4 lg:bottom-6 lg:right-6 z-50 touch-none ${page === 'driverlicense' ? 'bottom-5' : 'bottom-20'}`}
         >
           <button
             {...fab.handlers}
@@ -524,10 +531,10 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
               <div className="flex-1 overflow-y-auto px-5 py-6">
                 <p className="text-2xl font-bold text-gray-800 mb-1">hi~</p>
                 <p className="text-2xl font-bold text-gray-800 mb-1 flex items-center gap-1">
-                  {page === 'driverlicense' ? '중국 운전면허 도우미예요' : '중국 생활 도우미예요'} <Sparkles className="w-5 h-5 text-yellow-400" />
+                  {topic?.greeting ?? (page === 'driverlicense' ? '중국 운전면허 도우미예요' : '중국 생활 도우미예요')} <Sparkles className="w-5 h-5 text-yellow-400" />
                 </p>
                 <p className="text-sm text-gray-500 mt-2 mb-6">
-                  {page === 'driverlicense' ? '중국 도로교통 규정과 운전면허 제도를 기준으로 답해 드려요' : '비자, 거류증, 병원, 부동산 등 무엇이든 편하게 물어보세요'}
+                  {topic?.sub ?? (page === 'driverlicense' ? '중국 도로교통 규정과 운전면허 제도를 기준으로 답해 드려요' : '비자, 거류증, 병원, 부동산 등 무엇이든 편하게 물어보세요')}
                 </p>
                 {contextButton && <div className="mb-4">{contextButton}</div>}
                 <div className="bg-gray-50 rounded-2xl px-4">
