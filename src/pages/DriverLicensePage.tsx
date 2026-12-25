@@ -750,7 +750,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
 
 
                 {/* 세 과정 바로가기 (운전면허만 보러 온 사람이 바로 시작) */}
-                <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-[460px] max-[900px]:mx-auto mb-5">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-[460px] max-[900px]:mx-auto mb-9 sm:mb-5">
                   {([
                     ['practice', '필기시험', '科目一', 'fa-file-pen', '#37a7f0'],
                     ['fullscore', '만점 교육', '满分教育', 'fa-triangle-exclamation', '#ff6b6b'],
@@ -769,9 +769,6 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                       <span lang="zh-CN" className="text-[11px] text-gray-400">{zh}</span>
                     </button>
                   ))}
-                </div>
-                <div className="hero-btn-group">
-                  <a className="hero-btn hero-btn-outline">위챗 미니 프로그램</a>
                 </div>
               </div>
 
