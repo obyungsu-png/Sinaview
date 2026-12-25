@@ -53,7 +53,7 @@ export function VideoModal({ bv, title, onClose }: { bv: string; title: string; 
 /** 목록 한 줄. compact = 홈 화면용 (버튼·설명 없이) */
 export function EvPickRow({ p, rank, compact = false, onPlay }: { p: EvPick; rank?: number; compact?: boolean; onPlay?: (p: EvPick) => void }) {
   return (
-    <div className="flex gap-3 py-3.5 border-b border-gray-100 last:border-0">
+    <div id={compact ? undefined : `pick-${p.id}`} className="flex gap-3 py-3.5 border-b border-gray-100 last:border-0 scroll-mt-28">
       <div className={`relative shrink-0 rounded-xl overflow-hidden ${compact ? 'w-[104px] h-[72px]' : 'w-[128px] h-[90px] sm:w-[168px] sm:h-[112px]'}`}>
         <PickPhoto p={p} className="w-full h-full" />
         {rank && <span className="absolute top-1.5 left-1.5"><RankBadge rank={rank} /></span>}

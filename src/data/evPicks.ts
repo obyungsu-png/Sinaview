@@ -70,7 +70,12 @@ export const PHOTO_CREDITS: Record<string, { author: string; license: string; ur
   elexio: { author: 'JustAnotherCarDesigner', license: 'CC0', url: C('Hyundai_Elexio_001.jpg') },
   seal06: { author: 'User3204', license: 'CC BY-SA 4.0', url: C('2024_BYD_Seal_06_DM-i.jpg') },
   xingyuan: { author: 'Kevauto', license: 'CC BY-SA 4.0', url: C('2025_Geely_Xingyuan,_front_7.28.25.jpg') },
+  seagull: { author: 'User3204', license: 'CC BY-SA 4.0', url: C('2023_ВYD_Seagull_(front).jpg') },
+  dolphin: { author: 'User3204', license: 'CC BY-SA 4.0', url: C('2021_BYD_Dolphin_EV_(front).jpg') },
 };
+
+// 맨 위 추천 배너에 돌아가며 보여 줄 차 (넓은 사진 public/ev/wide-<id>.jpg 가 있는 차). 광고 차가 있으면 광고가 먼저
+export const BANNER_PICKS = ['model-y', 'yu7', 'elexio', 'i6', 'su7', 'xingyuan'];
 for (const p of EV_PICKS) {
   const c = PHOTO_CREDITS[p.id];
   if (c) {

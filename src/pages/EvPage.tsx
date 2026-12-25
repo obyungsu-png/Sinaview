@@ -7,6 +7,7 @@ import { EV_BRANDS, activeAutoAds, brandById, goEv, type CarType } from '../data
 import { EV_PICKS, PRICE_NOTE, SALES_MONTH, type EvPick } from '../data/evPicks';
 import { AdLabel, SponsorCard } from '../components/AutoAds';
 import { EvPickRow, PickPhoto, VideoModal } from '../components/EvPickRow';
+import { FeaturedBanner, SalesTop3 } from '../components/EvFeature';
 import { shortKo, wordmark } from '../components/EvArt';
 import { useBoardItems } from '../utils/portalBoards';
 
@@ -41,7 +42,13 @@ export function EvPage({ onBack }: { onBack: () => void }) {
   const [brandId, setBrandId] = useState<string | null>(readBrand);
   const [tab, setTab] = useState<Tab>('전체');
   const [sort, setSort] = useState<'추천' | '판매'>('추천');
-  const [playing, setPlaying] = useState<EvPick | null>(null);
+  const [playing, setPlaying] = useState<{ bv: string; title: string } | null>(null);
+  const play = (p: EvPick) => p.bv && setPlaying({ bv: p.bv, title: p.name });
+  const showAll = () => {
+    setTab('전체');
+    setSort('판매');
+    document.getElementById('ev-list')?.scrollIntoView({ behavior: 'smooth' });
+  };
   const { items } = useBoardItems('auto');
   useEffect(() => {
     const on = () => {
@@ -95,21 +102,19 @@ export function EvPage({ onBack }: { onBack: () => void }) {
             {brandPhoto && <PickPhoto p={brandPhoto} className="w-full h-[170px] sm:w-[260px] sm:h-auto" />}
           </section>
         ) : (
-          <section className="pt-5">
-            <div className="text-[12px] font-bold tracking-[0.16em] text-[#0b7a66]">EV PICKS · {SALES_MONTH}</div>
-            <h2 className="mt-1 text-[25px] sm:text-[30px] font-bold text-gray-900 leading-[1.25] tracking-[-0.035em]">
-              한국 사람에게 맞는
-              <br />
-              중국 전기차 {EV_PICKS.length}대
-            </h2>
-            <p className="mt-1.5 text-[13.5px] text-gray-500">한국 브랜드, 많이 팔리는 차, 가족용·시내용으로 골랐어요.</p>
-          </section>
+          <>
+            <FeaturedBanner onPlay={(bv, title) => setPlaying({ bv, title })} />
+            <SalesTop3 onAll={showAll} />
+            <section id="ev-list" className="pt-7 scroll-mt-14">
+              <div className="text-[12px] font-bold tracking-[0.16em] text-[#0b7a66]">EV PICKS · {SALES_MONTH}</div>
+              <h2 className="mt-1 text-[22px] sm:text-[26px] font-bold text-gray-900 leading-[1.25] tracking-[-0.035em]">한국 사람에게 맞는 전기차 {EV_PICKS.length}대</h2>
+              <p className="mt-1 text-[13px] text-gray-500">한국 브랜드, 많이 팔리는 차, 가족용·시내용으로 골랐어요.</p>
+            </section>
+          </>
         )}
 
         {/* 광고 차 (맨 위) */}
-        {ads.map((ad) => (
-          <SponsorCard key={ad.id} ad={ad} big />
-        ))}
+        {brand && ads.map((ad) => <SponsorCard key={ad.id} ad={ad} big />)}
 
         {/* 추천 목록 */}
         <div className="sticky top-14 z-10 -mx-4 px-4 pt-4 pb-2 bg-white">
@@ -136,7 +141,7 @@ export function EvPage({ onBack }: { onBack: () => void }) {
         </div>
         <div>
           {picks.map((p) => (
-            <EvPickRow key={p.id} p={p} rank={sort === '판매' ? p.rank : undefined} onPlay={setPlaying} />
+            <EvPickRow key={p.id} p={p} rank={sort === '판매' ? p.rank : undefined} onPlay={play} />
           ))}
           {picks.length === 0 && <p className="py-10 text-center text-[14px] text-gray-500">아직 추천 차가 없어요.</p>}
         </div>
@@ -294,7 +299,7 @@ export function EvPage({ onBack }: { onBack: () => void }) {
         )}
       </div>
 
-      {playing?.bv && <VideoModal bv={playing.bv} title={playing.name} onClose={() => setPlaying(null)} />}
+      {playing && <VideoModal bv={playing.bv} title={playing.title} onClose={() => setPlaying(null)} />}
     </div>
   );
 }
