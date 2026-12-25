@@ -13,6 +13,8 @@ type Step = {
   /** 눌러야 할 중국어 버튼과 뜻 */
   keys?: [string, string][];
   desc?: string;
+  /** 꼭 봐야 할 한 줄 (빨간 상자로 강조) */
+  warn?: string;
 };
 
 type Guide = {
@@ -46,7 +48,8 @@ const GUIDES: Guide[] = [
           ['体检室', '신체검사실'],
           ['驾驶人体检', '운전자 신체검사'],
         ],
-        desc: '대부분 차량관리소 안에서 받고 바로 접수합니다. 몇 분이면 끝나고 비용은 30~50위안(칭다오 40위안)입니다. 자동 검사기는 중국 신분증만 되는 곳이 많아 외국인은 사람이 있는 검사실로 가세요.',
+        desc: '대부분 차량관리소 안에서 받고 바로 접수합니다. 몇 분이면 끝나고 비용은 30~50위안(칭다오 40위안)입니다.',
+        warn: '자동 검사기는 중국 신분증만 되는 곳이 많아요. 외국인은 사람이 있는 검사실로 가세요.',
       },
       {
         img: 'home-office',
@@ -407,7 +410,7 @@ function app12123AiGuide(current: Guide) {
     const steps = g.steps
       .map((step, i) => {
         const keys = step.keys?.map(([zh, ko]) => `${zh}(${ko})`).join(' → ');
-        return `${i + 1}. ${step.title}${keys ? ` [누를 버튼: ${keys}]` : ''}${step.desc ? ` — ${step.desc}` : ''}`;
+        return `${i + 1}. ${step.title}${keys ? ` [누를 버튼: ${keys}]` : ''}${step.desc ? ` — ${step.desc}` : ''}${step.warn ? ` (중요: ${step.warn})` : ''}`;
       })
       .join('\n');
     const cautions = g.cautions.length ? `\n주의: ${g.cautions.join(' / ')}` : '';
@@ -568,6 +571,12 @@ export function App12123Guide() {
                 </div>
               )}
               {step.desc && <p className="mt-1.5 text-[13px] text-gray-600 leading-relaxed">{step.desc}</p>}
+              {step.warn && (
+                <p className="mt-2 flex gap-1.5 rounded-lg border border-[#f5c6c0] bg-[#fdf0ef] px-2.5 py-2 text-[13px] font-semibold text-[#c0392b] leading-snug">
+                  <i className="fa-solid fa-triangle-exclamation mt-[2px] text-[12px]" aria-hidden="true"></i>
+                  <span>{step.warn}</span>
+                </p>
+              )}
             </li>
           ))}
         </ol>
