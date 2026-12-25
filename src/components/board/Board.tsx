@@ -419,8 +419,9 @@ export function BoardSection({
   const { items, subs } = useBoardItems(board, userRegion);
   const [sub, setSub] = useState('전체');
   const shown = items.filter((i) => sub === '전체' || i.sub === sub).slice(0, count);
+  // h-full + flex: 홈에서 옆 칸과 높이를 맞춤 (더보기 버튼은 맨 아래로)
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div className="h-full flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm">
       <div className="px-4 pt-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-gray-900 whitespace-nowrap">{meta.title}</h2>
         <button onClick={() => onMore?.(sub === '전체' ? undefined : sub)} className="flex items-center text-[13px] text-gray-500">
@@ -449,7 +450,7 @@ export function BoardSection({
       )}
       {!hideList && (
         <>
-          <div className="px-4">
+          <div className="flex-1 px-4">
             {shown.map((item, i) => (
               <Fragment key={item.id}>
                 <BoardRow item={item} onOpen={(it) => onOpen?.(it)} showSub={sub === '전체'} />

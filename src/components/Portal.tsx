@@ -407,7 +407,7 @@ export function Portal() {
               <PopularPosts onPostClick={handleOpenCommunityPost} onMoreClick={() => handleNavigate('chinalife')} />
               {visibleSections >= 1 && (
                 <Suspense fallback={<LoadingSpinner />}>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-6">
                     <div id="visa-documents">
                       <VisaDocumentSection 
                         category="비자/서류" 

@@ -50,8 +50,8 @@ export function AutoBrandStrip() {
   );
 }
 
-/** 홈 자동차 칸: 추천 전기차 4대 (판매 순위처럼 한 줄씩) */
-const HOME_PICKS = ['model-y', 'yu7', 'ev5', 'xingyuan'];
+/** 홈 자동차 칸: 추천 전기차 3대 (판매 순위처럼 한 줄씩) */
+const HOME_PICKS = ['model-y', 'elexio', 'xingyuan'];
 export function PopularEvList({ bare = false }: { bare?: boolean }) {
   const picks = HOME_PICKS.map((id) => EV_PICKS.find((p) => p.id === id)!).filter(Boolean);
   return (

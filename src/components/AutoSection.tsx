@@ -1,5 +1,5 @@
 // 홈 · 자동차 섹션 — 운전면허 연습 → 광고 차 → [추천 전기차 | 자동차 정보] 탭
-// 추천 전기차: 4대 + 전체 보기 / 자동차 정보: 글 3개 + 전체 글 + 한국어 견적 + 회원 이야기
+// 추천 전기차: 3대 + 전체 보기 / 자동차 정보: 글 2개 + 전체 글 + 한국어 견적 + 회원 이야기
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { MemberStories } from './MemberStories';
@@ -61,7 +61,7 @@ export function AutoSection({ onMoreClick, onArticleClick, onDriverLicenseClick 
         </>
       }
       hideList={tab === 'ev'}
-      count={3}
+      count={2}
       listTitle="자동차 정보"
       listHead={false}
       footer={
