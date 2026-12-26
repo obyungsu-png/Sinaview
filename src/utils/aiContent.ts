@@ -30,7 +30,7 @@ export async function fetchMorningBriefing(): Promise<MorningBriefing | null> {
 const cache: Record<string, Promise<MarketNewsItem[]>> = {};
 
 /** AI 기사 목록 (한국어로만 된 기사만, 실패하면 빈 목록) */
-export function useAiArticles(path: '/news/china' | '/notices/visa'): MarketNewsItem[] {
+export function useAiArticles(path: '/news/china' | '/notices/visa' | '/news/weekly-issue'): MarketNewsItem[] {
   const [items, setItems] = useState<MarketNewsItem[]>([]);
   useEffect(() => {
     cache[path] ??= serverFetch(path)

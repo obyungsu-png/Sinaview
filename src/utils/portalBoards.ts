@@ -1,6 +1,7 @@
 // 비자/서류 · 교육 · 자동차 · 중국소식 게시판 데이터 (홈 목록 · 메뉴 목록 · 상세가 모두 이 한 곳을 씀)
 // - 안내 글: data/portalGuides.ts
-// - 최신 소식: 서버 AI 기사 (/news/china: 중국소식 전체·교육·교통, /notices/visa: 비자 공지)
+// - 최신 소식: 서버 AI 기사 (/news/china: 중국소식 전체·교육·교통, /notices/visa: 비자 공지,
+//   /news/weekly-issue: 7일마다 Claude 가 고른 재중 한국인·외국인 주간 이슈 → 비자/서류 '주간 이슈' 탭)
 import { useAiArticles } from './aiContent';
 import type { MarketNewsItem } from './market';
 import { cityInText, cityOf } from './region';
@@ -35,7 +36,7 @@ export interface BoardMeta {
 }
 
 export const BOARD_META: Record<BoardKey, BoardMeta> = {
-  visa: { title: '비자/서류', page: 'visadocument', subs: ['비자', '거류증', '공증서류', '은행계좌', '기타', '최신 공지'], aiSub: '최신 공지', desc: '비자·거류증·공증 절차 안내와 출입국 최신 공지' },
+  visa: { title: '비자/서류', page: 'visadocument', subs: ['주간 이슈', '비자', '거류증', '공증서류', '은행계좌', '기타', '최신 공지'], aiSub: '최신 공지', hot: ['주간 이슈'], desc: '비자·거류증·공증 절차 안내, 출입국 최신 공지와 주간 이슈' },
   education: { title: '교육', page: 'education', subs: ['대치동 소식', '유학', 'HSK·어학', '국제학교', '한국학교', '입시', '중국 교육'], aiSub: '중국 교육', hot: ['대치동 소식', '국제학교', '한국학교'], desc: '중국 유학·자녀 교육 안내와 대치동·중국 교육 소식' },
   auto: { title: '자동차', page: 'auto', subs: ['운전면허', '차량 구입', '보험·검사', '교통 위반', '전기차', '교통 소식'], aiSub: '교통 소식', desc: '운전면허·차량·교통 규칙 안내와 교통 소식' },
   news: { title: '중국소식', page: 'news', subs: [], desc: '공식 자료를 바탕으로 한 중국 생활·정책 소식' },
@@ -72,6 +73,7 @@ const byDate = (a: BoardItem, b: BoardItem) => (b.date > a.date ? 1 : b.date < a
 export function useBoardItems(board: BoardKey, region?: string): { items: BoardItem[]; subs: string[] } {
   const news = useAiArticles('/news/china');
   const notices = useAiArticles('/notices/visa');
+  const weekly = useAiArticles('/news/weekly-issue');
   if (board === 'news') {
     const items = news.map(fromAi('news')).sort(byDate);
     const subs = [...new Set(items.map((i) => i.sub))];
@@ -89,8 +91,14 @@ export function useBoardItems(board: BoardKey, region?: string): { items: BoardI
     board === 'visa'
       ? notices.map(fromAi('visa', BOARD_META.visa.aiSub))
       : news.filter((a) => a.category === (board === 'education' ? '교육' : '교통')).map(fromAi(board, BOARD_META[board].aiSub));
+  // 비자/서류: 주간 이슈(최근 2주 안 것)를 맨 위에, 제목 앞에 [중요]·[필수]·[화제]
+  const issues = board === 'visa'
+    ? weekly.map((a) => ({ ...fromAi('visa', '주간 이슈')(a), title: a.pickKind ? `[${a.pickKind}] ${a.title}` : a.title })).sort(byDate)
+    : [];
+  const recent = issues.filter((i) => Date.now() - new Date(i.date).getTime() < 14 * 864e5);
+  const older = issues.filter((i) => !recent.includes(i));
   // 안내 글을 먼저(분류 순서대로), 그다음 최신 소식
-  return { items: [...guides, ...ai.sort(byDate)], subs: BOARD_META[board].subs };
+  return { items: [...recent, ...guides, ...ai.sort(byDate), ...older], subs: BOARD_META[board].subs };
 }
 
 /** 목록 날짜 표시: 소식은 7일 안이면 "n시간 전", 그 밖(안내 글 확인일 포함)은 "2026.11.07." */

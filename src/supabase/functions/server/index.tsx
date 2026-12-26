@@ -882,6 +882,7 @@ interface ArticleTopic {
   relevance: string;         // 관련 있는 기사 기준
   categories: string[];
   extraRule?: string;
+  preferClaude?: boolean;    // true 면 GLM 대신 Claude 가 먼저 씀 (주간 이슈)
 }
 const MARKET_TOPIC: ArticleTopic = {
   writer: "한국어 경제 기자",
@@ -915,7 +916,10 @@ async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) 
   };
 
   // GLM 먼저 (오류·검열이면 callAIJson 안에서 Claude 로 넘어감)
-  let result: any = await callAIJson(system, user, 4000).catch((e) => {
+  const firstTry = topic.preferClaude && hasClaude()
+    ? callClaude(system, user, 4000).then(extractJsonObject).catch(() => callAIJson(system, user, 4000))
+    : callAIJson(system, user, 4000);
+  let result: any = await firstTry.catch((e) => {
     if (e instanceof GLMBlockedError) return { relevant: false, blocked: true }; // Claude 키가 없을 때 검열 거부
     throw e;
   });
@@ -940,6 +944,7 @@ async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) 
     url: raw.url,
     publishedAt: raw.publishedAt,
     ...(raw.city ? { city: raw.city } : {}),
+    ...(raw.pickKind ? { pickKind: raw.pickKind } : {}),
   };
 }
 
@@ -1262,6 +1267,7 @@ async function fetchCityNews() {
 
 async function runChinaNews() {
   const [raws, cityRaws] = await Promise.all([fetchChineseNews(CHINA_NEWS_SOURCES), fetchCityNews().catch(() => [])]);
+  await addWeeklyIssuePool(raws).catch((e) => console.error(`주간 이슈 후보 저장 실패: ${e.message}`));
   const cached = (await kv.get(CHINA_NEWS_KEY).catch(() => null)) || {};
   const known = new Set([...(cached.items || []).map((i: any) => i.url), ...(cached.skippedUrls || [])]);
   // 지역 언론 기사: 도시마다 아직 안 쓴 것 몇 건 (관련 없으면 버려지니 넉넉히 후보로)
@@ -1275,6 +1281,86 @@ async function runChinaNews() {
   const cityCount = new Set(local.map((raw) => raw.city)).size;
   // 도시 소식을 먼저 쓰고(도시마다 최대 2건), 전국 생활·정책 소식은 매번 2건을 유지한다
   return writeAndStoreArticles(CHINA_NEWS_KEY, [...local, ...general], CHINA_TOPIC, 2 + cityCount * CITY_NEWS_PER_RUN, AI_ARTICLES_MAX_STORED);
+}
+
+// --- 주간 이슈 (일요일 20:00, 주간 인기글 다음): Claude 가 지난 일주일 소식 중 재중 한국인·외국인의 눈길을 끌 것만 골라 씀
+//     중요(법·비자·체류·사업 환경이 바뀜) · 필수(꼭 알아야 할 것) · 화제(놀랍거나 재미있는 판결·사건·이색 규정), 최대 4건 → 비자/서류 '주간 이슈' 탭
+const WEEKLY_ISSUE_KEY = "news:weekly-issue";
+const WEEKLY_ISSUE_LAST_KEY = "news:weekly-issue:last";
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+const WEEKLY_TITLE_RE = /外国人|外籍|境外|签证|免签|居留|入境|出入境|移民|韩国|韩企|中韩|外资|外商|营商环境|跨境|新规|施行|条例|规定|办法|法律|立法|修订|罚款|处罚|违法|法院|判决|判处|宣判|起诉|拘留|严禁|禁止|个税|社保|支付|驾照|驾驶证/;
+const WEEKLY_TOPIC: ArticleTopic = {
+  writer: "재중 한국인을 위한 한국어 생활·제도 기자",
+  relevance: "중국의 법·규정·비자·체류·출입국·세금·사업 환경 변화, 또는 외국인이 알면 좋은 판결·사건·이색 규정이면 true, 정치 행사·외교·군사면 false",
+  categories: ["주간 이슈"],
+  extraRule: "언제부터 누구에게 적용되는지, 어기면 어떻게 되는지를 원문에 있는 만큼 분명히 쓰고, 마지막 문단에 재중 한국인·외국인에게 어떤 영향이 있는지 정리하세요. 법률 상담처럼 단정하지 마세요.",
+  preferClaude: true,
+};
+
+// 매일 중국소식 실행 때 외국인·법·제도 관련 제목을 모아 둔다 (뉴스 목록은 최근 기사만 보여 줘서 일주일 치를 한 번에 못 봄)
+const WEEKLY_ISSUE_POOL_KEY = "news:weekly-issue:pool";
+async function addWeeklyIssuePool(raws: any[]) {
+  const pool: any[] = (await kv.get(WEEKLY_ISSUE_POOL_KEY).catch(() => null)) || [];
+  const have = new Set(pool.map((p) => p.url));
+  const add = raws.filter((r) => WEEKLY_TITLE_RE.test(r.title) && !have.has(r.url)).map((r) => ({ ...r, kind: "뉴스" }));
+  const since = Date.now() - WEEK_MS - 2 * 24 * 3600 * 1000;
+  await kv.set(WEEKLY_ISSUE_POOL_KEY, [...add, ...pool].filter((p) => new Date(p.publishedAt).getTime() >= since).slice(0, 300));
+}
+
+async function runWeeklyIssue({ force = false } = {}) {
+  const last = await kv.get(WEEKLY_ISSUE_LAST_KEY).catch(() => null);
+  if (!force && last?.at && Date.now() - new Date(last.at).getTime() < WEEK_MS - 12 * 3600 * 1000) {
+    return { skipped: "지난 주간 이슈 뒤 7일이 지나지 않음", last: last.at };
+  }
+  const since = Date.now() - WEEK_MS - 24 * 3600 * 1000;
+  const cands: any[] = [];
+  // 1) 중국정부망 최신 정책 (국무원 등이 낸 법령·규정 원문)
+  try {
+    const res = await fetchWithTimeout("https://www.gov.cn/zhengce/zuixin/ZUIXINZHENGCE.json", {}, 10000);
+    const list: any[] = res.ok ? await res.json() : [];
+    for (const d of list.slice(0, 80)) {
+      const at = new Date(`${d.DOCRELPUBTIME}T10:00:00+08:00`);
+      if (!d.TITLE || !d.URL || !(at.getTime() >= since)) continue;
+      cands.push({ title: String(d.TITLE), intro: "", url: String(d.URL), source: "中国政府网", publishedAt: at.toISOString(), kind: "공식" });
+    }
+  } catch (e) {
+    console.error(`gov.cn 최신 정책 실패: ${e.message}`);
+  }
+  // 2) 전국 뉴스 중 외국인·법·제도·사업 환경·판결 이야기: 매일 모아 둔 것 + 지금 목록
+  try {
+    await addWeeklyIssuePool(await fetchChineseNews(CHINA_NEWS_SOURCES));
+  } catch (e) {
+    console.error(`주간 이슈 뉴스 목록 실패: ${e.message}`);
+  }
+  const pool: any[] = (await kv.get(WEEKLY_ISSUE_POOL_KEY).catch(() => null)) || [];
+  cands.push(...pool.filter((p) => new Date(p.publishedAt).getTime() >= since));
+  const cached = (await kv.get(WEEKLY_ISSUE_KEY).catch(() => null)) || {};
+  const known = new Set([...(cached.items || []).map((i: any) => i.url), ...(cached.skippedUrls || [])]);
+  const fresh = cands.filter((c, i, a) => !known.has(c.url) && a.findIndex((x) => x.url === c.url) === i).slice(0, 80);
+  if (!fresh.length) throw new Error("주간 이슈 후보 기사가 없음");
+
+  // 고르기 (Claude, 없으면 GLM)
+  const system = "당신은 중국에 사는 한국인을 위한 편집장입니다. 반드시 JSON 객체 하나만 출력하세요.";
+  const user =
+    "아래는 지난 일주일 중국 기사 제목입니다. 재중 한국인·외국인의 눈길을 끌 것만 최대 4개 고르세요. 마땅한 게 없으면 적게 골라도 됩니다.\n" +
+    "- 중요: 외국인·한국인에게 적용되는 법·비자·체류·출입국·세금·사업 환경이 바뀜\n" +
+    "- 필수: 모르면 손해 보거나 벌을 받을 수 있는, 꼭 알아야 할 규정·주의 사항\n" +
+    "- 화제: 읽으면 놀랍거나 재미있는 판결·사건·이색 규정\n" +
+    "정치 행사·외교·군사·특정 지방 행정 조정·인사 발령은 빼세요.\n" +
+    '형식: {"picks":[{"i":번호,"kind":"중요|필수|화제"}]}\n\n' +
+    fresh.map((c, i) => `${i}. [${c.kind}] ${c.title}`).join("\n");
+  const picked: any = hasClaude()
+    ? await callClaude(system, user, 800).then(extractJsonObject).catch(() => callAIJson(system, user, 800))
+    : await callAIJson(system, user, 800);
+  const kinds = ["중요", "필수", "화제"];
+  const picks = (Array.isArray(picked?.picks) ? picked.picks : [])
+    .map((p: any) => fresh[Number(p.i)] && { ...fresh[Number(p.i)], pickKind: kinds.includes(p.kind) ? p.kind : "중요" })
+    .filter(Boolean)
+    .slice(0, 4);
+  if (!picks.length) return { skipped: "이번 주는 고를 만한 소식이 없음", candidates: fresh.length };
+  const result = await writeAndStoreArticles(WEEKLY_ISSUE_KEY, picks, WEEKLY_TOPIC, picks.length, 60);
+  if (result.added) await kv.set(WEEKLY_ISSUE_LAST_KEY, { at: new Date().toISOString(), added: result.added });
+  return { ...result, picked: picks.map((p: any) => `[${p.pickKind}] ${p.title}`) };
 }
 
 // --- 비자/서류 공지 (17:00): 새 공지가 있을 때만 ---
@@ -1460,7 +1546,7 @@ app.get("/make-server-c6687586/daily/morning", async (c) => {
   return c.json({ success: true, briefing: data || null });
 });
 
-for (const [path, key] of [["/news/china", CHINA_NEWS_KEY], ["/notices/visa", VISA_NOTICES_KEY]] as const) {
+for (const [path, key] of [["/news/china", CHINA_NEWS_KEY], ["/notices/visa", VISA_NOTICES_KEY], ["/news/weekly-issue", WEEKLY_ISSUE_KEY]] as const) {
   app.get(`/make-server-c6687586${path}`, async (c) => {
     const data = await kv.get(key).catch(() => null);
     return c.json({ success: true, items: data?.items || [], updatedAt: data?.updatedAt || null });
@@ -1474,7 +1560,12 @@ const AUTOMATION_JOBS: Record<string, () => Promise<unknown>> = {
   question: runDailyQuestion,
   visa: runVisaNotices,
   market: () => refreshQuotes().catch(() => null).then(() => refreshNews({ withBriefing: true })),
-  "weekly-top": runWeeklyTop,
+  // 일요일 20:00: 주간 인기글 → 주간 이슈 (따로 실행할 때는 weekly-issue: 7일이 안 지나도 실행)
+  "weekly-top": async () => ({
+    top: await runWeeklyTop().catch((e) => ({ error: e.message })),
+    issue: await runWeeklyIssue(),
+  }),
+  "weekly-issue": () => runWeeklyIssue({ force: true }),
   "ai-answer": runAiAnswers,
 };
 

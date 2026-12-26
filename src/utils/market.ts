@@ -23,6 +23,7 @@ export interface MarketNewsItem {
   source: string;
   publishedAt: string;
   city?: string;      // 지역 언론 기사면 도시 이름 (예: '옌타이')
+  pickKind?: string;  // 주간 이슈: 중요 · 필수 · 화제
 }
 
 /** 서버에 저장된 지수·주가 (실패하면 null → 화면은 예시 데이터 사용) */
