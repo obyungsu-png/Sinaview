@@ -1779,6 +1779,47 @@ app.post("/make-server-c6687586/auth/login", async (c) => {
 const COMMUNITY_POSTS_KEY = "community:posts";
 const COMMUNITY_STATS_KEY = "community:stats";          // { [postId]: { views, likes, comments } } - 예시 글 포함 모든 글
 const commentsKey = (postId: number) => `community:comments:${postId}`;
+// --- 게시판 글(비자/서류·교육·자동차·중국소식) 조회·추천: 글마다 { views, likes: 회원 id 목록 } ---
+const BOARD_STAT_ID_RE = /^[\w:.-]{1,200}$/;
+const boardStatKey = (board: string, id: string) => `board:stats:${board}:${id}`;
+function boardStatParams(c: any) {
+  const board = c.req.param("board");
+  const id = decodeURIComponent(c.req.param("id"));
+  return ["visa", "education", "auto", "news"].includes(board) && BOARD_STAT_ID_RE.test(id) ? { board, id } : null;
+}
+async function boardStatView(board: string, id: string, userId?: string) {
+  const [s, comments] = await Promise.all([kv.get(boardStatKey(board, id)), kv.get(`comments:board-${board}:${id}`)]);
+  const likes: string[] = s?.likes || [];
+  return { views: s?.views || 0, likes: likes.length, liked: !!userId && likes.includes(userId), comments: (comments || []).length };
+}
+app.get("/make-server-c6687586/board/:board/:id/stats", async (c) => {
+  const p = boardStatParams(c);
+  if (!p) return c.json({ success: false, error: "잘못된 글" }, 400);
+  const user = await getAuthUser(c).catch(() => null);
+  return c.json({ success: true, stats: await boardStatView(p.board, p.id, user?.id) });
+});
+// 조회수 +1 (중복 방지는 브라우저에서 세션당 1회)
+app.post("/make-server-c6687586/board/:board/:id/view", async (c) => {
+  const p = boardStatParams(c);
+  if (!p) return c.json({ success: false, error: "잘못된 글" }, 400);
+  const key = boardStatKey(p.board, p.id);
+  const s = (await kv.get(key)) || { views: 0, likes: [] };
+  await kv.set(key, { ...s, views: (s.views || 0) + 1 });
+  return c.json({ success: true });
+});
+// 추천 누르기/취소 (회원당 1번)
+app.post("/make-server-c6687586/board/:board/:id/like", async (c) => {
+  const p = boardStatParams(c);
+  if (!p) return c.json({ success: false, error: "잘못된 글" }, 400);
+  const user = await getAuthUser(c);
+  if (!user) return requireLogin(c);
+  const key = boardStatKey(p.board, p.id);
+  const s = (await kv.get(key)) || { views: 0, likes: [] };
+  const likes: string[] = s.likes || [];
+  await kv.set(key, { ...s, likes: likes.includes(user.id) ? likes.filter((u) => u !== user.id) : [...likes, user.id] });
+  return c.json({ success: true, stats: await boardStatView(p.board, p.id, user.id) });
+});
+
 const likesKey = (postId: number) => `community:likes:${postId}`; // 좋아요 누른 회원 id 목록
 const BOARD_CATEGORIES = ["비자/서류", "교육", "부동산", "자동차", "중고장터", "생활", "자유"];
 const MAX_TITLE = 100;

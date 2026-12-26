@@ -112,3 +112,28 @@ export async function deleteComment(postId: number, commentId: number) {
   const data = await request(`/community/posts/${postId}/comments/${commentId}`, { method: 'DELETE' });
   setStats(postId, data.stats);
 }
+
+// ───────── 게시판 글(비자/서류·교육·자동차·중국소식) 조회·추천 ─────────
+export interface BoardStats { views: number; likes: number; liked: boolean; comments: number }
+const boardPath = (board: string, id: string) => `/board/${board}/${encodeURIComponent(id)}`;
+
+export async function fetchBoardStats(board: string, id: string): Promise<BoardStats | null> {
+  try {
+    return (await request(`${boardPath(board, id)}/stats`)).stats;
+  } catch {
+    return null;
+  }
+}
+/** 조회수 +1 (같은 브라우저 세션에서는 글마다 한 번만) */
+export function recordBoardView(board: string, id: string) {
+  const key = `viewed:board:${board}:${id}`;
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, '1');
+  } catch { /* 저장소를 못 쓰면 그냥 센다 */ }
+  request(`${boardPath(board, id)}/view`, { method: 'POST' }).catch(() => {});
+  return true;
+}
+export async function toggleBoardLike(board: string, id: string): Promise<BoardStats> {
+  return (await request(`${boardPath(board, id)}/like`, { method: 'POST' })).stats;
+}

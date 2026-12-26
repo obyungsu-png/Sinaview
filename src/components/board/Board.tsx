@@ -3,7 +3,8 @@
 // - 상세: 홈·목록에서 누른 바로 그 글, "목록" 누르면 같은 분류 목록으로
 // - 홈 섹션(BoardSection)도 같은 데이터·같은 줄 모양을 써서 목록과 상세가 어긋나지 않음
 import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from 'react';
-import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye } from 'lucide-react';
+import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
 import { BOARD_META, boardDate, useBoardItems, type BoardItem, type BoardKey } from '../../utils/portalBoards';
 import type { GuideBlock } from '../../data/portalGuides';
@@ -140,6 +141,117 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
 }
 
 // ───────── 상세 ─────────
+// 소식 글(AI 기사·주간 이슈)은 커뮤니티 글처럼: 작성자 줄 → 본문 → 추천·댓글·공유 → 댓글 → 다른 글
+// 안내 글(비자 절차·학교 안내 등)은 정보가 중요해서 본문 모양은 그대로 두고, 추천·댓글만 같이 씀
+
+// 조회·추천·댓글 수 (서버). 처음 열 때 조회수 +1
+function useBoardStats(item: BoardItem) {
+  const [stats, setStats] = useState<BoardStats | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setStats(null);
+    const counted = recordBoardView(item.board, item.id);
+    fetchBoardStats(item.board, item.id).then((s) => {
+      if (alive && s) setStats(counted ? { ...s, views: s.views + 1 } : s);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [item.board, item.id]);
+  return [stats, setStats] as const;
+}
+
+// 작성자 줄: 동그란 프로필 + 이름 + 시간·조회
+function AuthorLine({ item, stats }: { item: BoardItem; stats: BoardStats | null }) {
+  return (
+    <div className="mt-3 flex items-center gap-2.5">
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${item.ai ? 'bg-teal-50 text-teal-600' : 'bg-gray-100 text-gray-500'}`}>
+        {item.ai ? <Sparkles className="w-4 h-4" /> : <span className="text-[14px] font-bold">S</span>}
+      </div>
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 text-[14px] font-semibold text-gray-900">
+          {item.ai ? '시나뷰 AI' : '시나뷰 안내'}
+          {item.ai && <span className="px-1.5 py-px rounded bg-teal-50 text-[11px] font-medium text-teal-700">AI 작성</span>}
+        </div>
+        <div className="flex items-center gap-1.5 text-[12.5px] text-gray-500">
+          <span>{item.ai ? boardDate(item.date) : `${boardDate(item.date, false)} 확인`}</span>
+          {!!stats?.views && (
+            <>
+              <span className="text-gray-300">·</span>
+              <span className="flex items-center gap-0.5">
+                <Eye className="w-3.5 h-3.5" /> {stats.views}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 추천 · 댓글 · 공유 (숫자는 0이면 숨김)
+function ReactionBar({
+  item,
+  stats,
+  setStats,
+  currentUser,
+  onComments,
+}: {
+  item: BoardItem;
+  stats: BoardStats | null;
+  setStats: (s: BoardStats) => void;
+  currentUser?: { id: string; name: string } | null;
+  onComments: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const flash = (m: string) => {
+    setNote(m);
+    setTimeout(() => setNote(''), 2000);
+  };
+  const like = async () => {
+    if (!currentUser) return flash('로그인하면 추천할 수 있어요');
+    if (busy) return;
+    setBusy(true);
+    try {
+      setStats(await toggleBoardLike(item.board, item.id));
+    } catch {
+      flash('잠시 후 다시 눌러 주세요');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: item.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        flash('링크를 복사했어요');
+      }
+    } catch {
+      /* 공유 창을 닫음 */
+    }
+  };
+  const btn = 'flex-1 h-11 flex items-center justify-center gap-1.5 rounded-full border text-[14px] font-medium transition-colors';
+  return (
+    <div className="mt-6">
+      <div className="flex gap-2">
+        <button onClick={like} className={`${btn} ${stats?.liked ? 'border-[#e5322d] bg-red-50 text-[#e5322d]' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+          <ThumbsUp className={`w-4 h-4 ${stats?.liked ? 'fill-current' : ''}`} /> 추천{!!stats?.likes && ` ${stats.likes}`}
+        </button>
+        <button onClick={onComments} className={`${btn} border-gray-200 text-gray-700 hover:bg-gray-50`}>
+          <MessageCircle className="w-4 h-4" /> 댓글{!!stats?.comments && ` ${stats.comments}`}
+        </button>
+        <button onClick={share} className={`${btn} border-gray-200 text-gray-700 hover:bg-gray-50`}>
+          <Share2 className="w-4 h-4" /> 공유
+        </button>
+      </div>
+      {note && <p className="mt-2 text-center text-[13px] text-gray-500">{note}</p>}
+    </div>
+  );
+}
+
 function BoardDetail({
   item,
   items,
@@ -162,6 +274,10 @@ function BoardDetail({
     const others = items.filter((i) => i.id !== item.id);
     return [...others.filter((i) => i.sub === item.sub), ...others.filter((i) => i.sub !== item.sub)].slice(0, 5);
   }, [items, item]);
+  const [stats, setStats] = useBoardStats(item);
+  const commentsRef = useRef<HTMLDivElement>(null);
+  const toComments = () => commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const story = !item.body; // 소식 글 = 커뮤니티 형식
   return (
     <div className="min-h-screen bg-white pb-24">
       <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-200">
@@ -173,65 +289,78 @@ function BoardDetail({
           <span className="ml-1.5 text-[14px] text-gray-500 whitespace-nowrap">· {item.sub}</span>
         </div>
       </div>
-      <article className="max-w-5xl mx-auto px-4 pt-5">
-        <div className="text-[13px] text-[#03a94d] font-semibold">{item.sub}</div>
-        <h1 className="mt-1 text-[22px] sm:text-[26px] font-bold text-gray-900 leading-snug">{item.title}</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[13px] text-gray-500">
-          {item.ai && (
-            <span className="flex items-center gap-1 text-teal-700">
-              <Sparkles className="w-3.5 h-3.5" /> AI 기사
-            </span>
-          )}
-          {item.ai && <span className="text-gray-300">·</span>}
-          <span>{item.source}</span>
-          <span className="text-gray-300">·</span>
-          <span>{item.ai ? boardDate(item.date) : `${boardDate(item.date, false)} 확인`}</span>
-        </div>
-        <div className="mt-4 border-t border-gray-100"></div>
-        {item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
-        {item.summary && <p className="mt-4 p-4 rounded-lg bg-gray-50 text-[16px] font-medium text-gray-800 leading-relaxed">{item.summary}</p>}
-        <div className="mt-4">
-          {item.body ? (
-            <Blocks blocks={item.body} onLink={onLink} />
-          ) : (
-            <div className="text-[17px] text-gray-900 leading-[1.65] whitespace-pre-line">{item.content || item.summary}</div>
-          )}
-        </div>
-        {item.tags && item.tags.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-1.5">
-            {item.tags.map((t) => (
-              <span key={t} className="px-2.5 py-1 rounded-full bg-gray-100 text-[13px] text-gray-600">
-                #{t}
-              </span>
-            ))}
-          </div>
-        )}
-        <p className="mt-6 pt-4 border-t border-gray-100 text-[12.5px] text-gray-500 leading-relaxed">
-          {item.ai
-            ? `이 글은 AI가 ${item.source} 등 공식 자료를 바탕으로 한국어로 요약·재구성한 기사입니다.`
-            : '절차·서류는 도시와 시기에 따라 다를 수 있어요. 신청 전에 담당 기관(출입경관리국·학교·차량관리소 등)의 최신 안내를 꼭 확인하세요.'}
-        </p>
-
-        {related.length > 0 && (
-          <section className="mt-8">
-            <h2 className="text-[17px] font-bold text-gray-900 mb-1">{meta.title} 다른 글</h2>
-            <div>
-              {related.map((r) => (
-                <BoardRow key={r.id} item={r} onOpen={onOpen} />
-              ))}
+      <article className="max-w-5xl mx-auto px-4 pt-4">
+        {story ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <span className="px-2 py-0.5 rounded-full bg-gray-100 text-[12.5px] font-medium text-gray-600">{item.sub}</span>
+              {item.city && <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[12.5px] font-medium text-blue-600">{item.city}</span>}
             </div>
-            <button onClick={onBack} className="mt-3 w-full py-3 rounded-lg border border-gray-200 text-[15px] text-gray-700">
-              {item.sub} 목록 전체 보기
-            </button>
-          </section>
+            <h1 className="mt-2 text-[20px] sm:text-[23px] font-bold text-gray-900 leading-snug">{item.title}</h1>
+            <AuthorLine item={item} stats={stats} />
+            <div className="mt-4 border-t border-gray-100"></div>
+            <div className="mt-4 text-[16.5px] text-gray-900 leading-[1.75] whitespace-pre-line">{item.content || item.summary}</div>
+            {item.thumb && <img src={big(item.thumb)} alt="" className="mt-5 w-full aspect-[16/9] object-cover rounded-xl bg-gray-100" />}
+            {item.tags && item.tags.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-1.5">
+                {item.tags.map((t) => (
+                  <span key={t} className="text-[14px] text-blue-600">
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="mt-5 text-[12.5px] text-gray-400 leading-relaxed">
+              출처 {item.source} · AI가 공식 자료를 바탕으로 한국어로 정리한 글이에요. 틀린 내용은 댓글로 알려 주세요.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="text-[13px] text-[#03a94d] font-semibold">{item.sub}</div>
+            <h1 className="mt-1 text-[22px] sm:text-[26px] font-bold text-gray-900 leading-snug">{item.title}</h1>
+            <AuthorLine item={item} stats={stats} />
+            <div className="mt-4 border-t border-gray-100"></div>
+            {item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
+            {item.summary && <p className="mt-4 p-4 rounded-lg bg-gray-50 text-[16px] font-medium text-gray-800 leading-relaxed">{item.summary}</p>}
+            <div className="mt-4">
+              <Blocks blocks={item.body!} onLink={onLink} />
+            </div>
+            {item.tags && item.tags.length > 0 && (
+              <div className="mt-6 flex flex-wrap gap-1.5">
+                {item.tags.map((t) => (
+                  <span key={t} className="px-2.5 py-1 rounded-full bg-gray-100 text-[13px] text-gray-600">
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="mt-6 pt-4 border-t border-gray-100 text-[12.5px] text-gray-500 leading-relaxed">
+              절차·서류는 도시와 시기에 따라 다를 수 있어요. 신청 전에 담당 기관(출입경관리국·학교·차량관리소 등)의 최신 안내를 꼭 확인하세요. 경험담은 댓글로 나눠 주세요.
+            </p>
+          </>
         )}
+        <ReactionBar item={item} stats={stats} setStats={setStats} currentUser={currentUser} onComments={toComments} />
       </article>
-      <div className="max-w-5xl mx-auto px-4 mt-8">
+      <div ref={commentsRef} className="max-w-5xl mx-auto px-4 mt-6 scroll-mt-14">
         <CommentSection pageType={`board-${item.board}`} itemId={item.id} currentUser={currentUser} isAdmin={isAdmin} />
       </div>
+      {related.length > 0 && (
+        <section className="max-w-5xl mx-auto px-4 mt-8">
+          <h2 className="text-[16px] font-bold text-gray-900 mb-1">{meta.title} 다른 글</h2>
+          <div>
+            {related.map((r) => (
+              <BoardRow key={r.id} item={r} onOpen={onOpen} />
+            ))}
+          </div>
+          <button onClick={onBack} className="mt-3 w-full py-3 rounded-lg border border-gray-200 text-[15px] text-gray-700">
+            {item.sub} 목록 전체 보기
+          </button>
+        </section>
+      )}
     </div>
   );
 }
+
 
 // ───────── 게시판 페이지 (목록 ↔ 상세) ─────────
 export interface BoardTarget {
