@@ -55,12 +55,13 @@ export function useCommunityPosts(): Post[] {
     loadUserPosts();
     return () => { listeners.delete(fn); };
   }, []);
-  return [...userPosts, ...CHINA_LIFE_POSTS].map(p => {
+  // 조회·추천은 서버에 실제로 쌓인 숫자만 (미리 넣어 둔 글의 예시 숫자는 쓰지 않음)
+  return [...userPosts.map(p => ({ ...p, seed: false })), ...CHINA_LIFE_POSTS.map(p => ({ ...p, seed: true }))].map(({ seed, ...p }) => {
     const s = stats[p.id];
     return {
       ...p,
-      views: p.views + (s?.views || 0),
-      likes: p.likes + (s?.likes || 0),
+      views: (seed ? 0 : p.views) + (s?.views || 0),
+      likes: (seed ? 0 : p.likes) + (s?.likes || 0),
       comments: s?.comments || 0,
     };
   });

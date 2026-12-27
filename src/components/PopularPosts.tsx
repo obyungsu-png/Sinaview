@@ -7,12 +7,11 @@ interface PopularPostsProps {
   limit?: number;
 }
 
-/** 메인 인기글 박스 - 게시판에서 추천이 많은 글 (공지 제외) */
+/** 메인 인기글 박스 - 실제 추천 수가 많은 순, 같으면 조회 수 많은 순 (공지 제외) */
 export function PopularPosts({ onPostClick, onMoreClick, limit = 5 }: PopularPostsProps) {
   const popular = useCommunityPosts()
-    .filter(p => !p.badgeType)
-    // 운영자 추천 글(featured)은 맨 위, 나머지는 추천 많은 순
-    .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || b.likes - a.likes || b.views - a.views)
+    .filter(p => p.badgeType !== 'notice') // 공지만 빼고 소식 글도 포함
+    .sort((a, b) => b.likes - a.likes || b.views - a.views)
     .slice(0, limit);
 
   return (
@@ -37,7 +36,6 @@ export function PopularPosts({ onPostClick, onMoreClick, limit = 5 }: PopularPos
               <span className="flex-1 min-w-0">
                 {/* 휴대폰: 제목은 한 줄 전체 폭, 추천·댓글·조회는 아랫줄 */}
                 <span className="block truncate text-[16px] lg:text-sm text-gray-900 leading-snug group-hover:text-blue-600">
-                  {post.featured && <span className="mr-1.5 align-[1px] px-1.5 py-px rounded bg-red-50 text-[11px] font-bold text-red-500">추천</span>}
                   {post.title}
                   {post.comments > 0 && <span className="ml-1 text-blue-600">[{post.comments}]</span>}
                 </span>

@@ -39,6 +39,7 @@ export interface Post {
 export const CHINA_LIFE_POSTS: Post[] = [
   {
     id: 1064,
+    featured: true,
     title: '중국 주유 앱 4종 장점 비교 & 추천 조합: 투안요·디디·메이투안·도우인 (2026년 12월)',
     category: '자동차',
     author: 'sinaview 정리',
@@ -228,6 +229,7 @@ export const CHINA_LIFE_POSTS: Post[] = [
   },
   {
     id: 1062,
+    featured: true,
     badge: '소식',
     badgeType: 'important',
     title: '틱톡샵, 2027년 3월 한국 정식 출시 발표 — 확정된 것과 아닌 것',

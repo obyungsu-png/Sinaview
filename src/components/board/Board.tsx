@@ -261,6 +261,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                         </div>
                       )}
                       {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed"><Marked text={s.desc} /></p>}
+                      {s.cap && <p className="mt-1.5 text-[13px] text-gray-500 leading-snug">📷 {s.cap}</p>}
                     </div>
                   </li>
                 );
