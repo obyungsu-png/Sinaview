@@ -94,7 +94,7 @@ export function PostBody({ post }: { post: Post }) {
                   {table.rows.map((r, n) => (
                     <tr key={n}>
                       {r.map((c, m) => (
-                        <td key={m} style={{ padding: '8px 10px', borderBottom: '1px solid #e5e7eb', verticalAlign: 'top', fontWeight: m === 0 ? 600 : 400, whiteSpace: m === 0 && table.head.length <= 3 ? 'nowrap' : undefined }}>{c}</td>
+                        <td key={m} style={{ padding: '8px 10px', borderBottom: '1px solid #e5e7eb', verticalAlign: 'top', fontWeight: m === 0 ? 600 : 400, whiteSpace: /\d{3,4}-\d{4}/.test(c) ? 'pre' : m === 0 && (table.head.length <= 3 || c.length <= 4) ? 'nowrap' : undefined }}>{c}</td>
                       ))}
                     </tr>
                   ))}
