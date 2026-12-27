@@ -1,6 +1,6 @@
 // 게시글 위쪽 영상·그림 칸, 아래쪽 출처 링크.
 // video(빌리빌리 BV 번호)가 있으면 영상, 없으면 images를 한 장씩 넘겨 보는 그림으로 보여 줌.
-// 넘기기는 사진 안에서: 양옆 둥근 화살표(컴퓨터는 마우스 올리면), 아래 점, 오른쪽 위 1/5, 휴대폰은 손가락으로 밀기
+// 넘기기는 사진 안에서: 양옆 둥근 화살표(컴퓨터는 마우스 올리면), 위쪽 진행 막대, 휴대폰은 손가락으로 밀기
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import type { Post } from '../data/chinaLifePosts';
@@ -15,6 +15,10 @@ export function PostMedia({ post }: { post: Post }) {
   const [hold, setHold] = useState(false); // 마우스를 올려 두거나 손가락으로 끄는 동안 멈춤
   const [dx, setDx] = useState(0); // 밀고 있는 거리
   const drag = useRef<{ x: number; y: number; dx: number; on: boolean } | null>(null);
+  const [run, setRun] = useState(0); // 멈췄다 다시 갈 때 막대도 처음부터 (타이머와 맞춤)
+  useEffect(() => {
+    if (!hold) setRun((r) => r + 1);
+  }, [hold]);
   const count = post.video ? 0 : post.images?.length ?? 0;
   useEffect(() => {
     if (count < 2 || hold) return;
@@ -85,12 +89,19 @@ export function PostMedia({ post }: { post: Post }) {
         </div>
         {many && (
           <>
-            <span className="absolute right-3 bottom-3 rounded-full bg-black/45 px-2.5 py-0.5 text-[12px] font-medium tabular-nums text-white backdrop-blur">
-              {i + 1} / {imgs.length}
-            </span>
-            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/30 px-2.5 py-1.5 backdrop-blur">
+            {/* 위쪽 진행 막대: 지금 사진 칸이 차오르면 다음 사진으로 (누르면 그 사진으로) */}
+            <style>{`@keyframes pm-bar{from{width:0}to{width:100%}}`}</style>
+            <div className="absolute top-3 left-3 right-3 flex gap-1">
               {imgs.map((_, n) => (
-                <button key={n} onClick={() => setI(n)} aria-label={`${n + 1}번째`} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`} />
+                <button key={n} onClick={() => setI(n)} aria-label={`${n + 1}번째`} className="flex-1 py-1 -my-1">
+                  <span className="block h-[3px] rounded-full bg-white/45 overflow-hidden shadow-[0_0_2px_rgba(0,0,0,0.35)]">
+                    <span
+                      key={n === i ? `on-${i}-${run}` : n}
+                      className="block h-full bg-white"
+                      style={n < i ? { width: '100%' } : n === i ? { animation: `pm-bar ${AUTO_MS}ms linear forwards ${hold ? 'paused' : 'running'}` } : { width: 0 }}
+                    />
+                  </span>
+                </button>
               ))}
             </div>
           </>

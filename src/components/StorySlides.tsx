@@ -1,6 +1,6 @@
 // 안내 글 맨 위 "설명 영상"처럼 천천히 넘어가는 사진 슬라이드
 // - 사진은 아주 천천히 확대되며(켄 번스) 6초마다 부드럽게 바뀜, 위에 진행 막대
-// - 누르면 멈춤/재생, 좌우 화살표로 넘김
+// - 누르면 멈춤/재생, 양옆 둥근 화살표(컴퓨터)·손가락 밀기(휴대폰)로 넘김
 // - 배경 음악: 파일 없이 브라우저에서 만드는 중국풍 고쟁 가락 (5음 음계, 처음엔 꺼짐, 버튼으로 켬)
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Music, Pause, Play } from 'lucide-react';
@@ -13,6 +13,8 @@ export interface StorySlide {
 }
 
 const DURATION = 6000;
+const ARROW =
+  'absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 backdrop-blur shadow-md hidden sm:flex items-center justify-center text-gray-800 transition opacity-0 group-hover:opacity-100 hover:bg-white';
 
 /** 중국풍 배경음 (Web Audio): 고쟁처럼 뜯는 5음 음계 가락 */
 function useAmbient() {
@@ -128,9 +130,28 @@ export function StorySlides({ slides }: { slides: StorySlide[] }) {
   }, [i, paused, n]);
 
   const go = (d: number) => setI((v) => (v + d + n) % n);
+  // 휴대폰: 손가락으로 옆으로 밀어 넘기기
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
 
   return (
-    <div className="relative mt-4 w-full aspect-[4/5] sm:aspect-[16/9] overflow-hidden rounded-xl bg-gray-900 select-none">
+    <div
+      className="group relative mt-4 w-full aspect-[4/5] sm:aspect-[16/9] overflow-hidden rounded-xl bg-gray-900 select-none touch-pan-y"
+      onPointerDown={(e) => {
+        if (e.pointerType !== 'mouse') drag.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d) return;
+        const dx = e.clientX - d.x;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - d.y)) {
+          swiped.current = true;
+          go(dx < 0 ? 1 : -1);
+        }
+      }}
+      onPointerCancel={() => (drag.current = null)}
+    >
       <style>{`@keyframes sv-kb{from{transform:scale(1)}to{transform:scale(1.09)}}@keyframes sv-bar{from{width:0}to{width:100%}}@keyframes sv-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}`}</style>
       {slides.map((s, k) => (
         <img
@@ -166,8 +187,23 @@ export function StorySlides({ slides }: { slides: StorySlide[] }) {
         ))}
       </div>
 
-      {/* 누르면 멈춤 */}
-      <button onClick={() => setPaused((p) => !p)} aria-label={paused ? '재생' : '멈춤'} className="absolute inset-0" />
+      {/* 누르면 멈춤 (밀어서 넘겼을 땐 멈추지 않음) */}
+      <button
+        onClick={() => {
+          if (swiped.current) return void (swiped.current = false);
+          setPaused((p) => !p);
+        }}
+        aria-label={paused ? '재생' : '멈춤'}
+        className="absolute inset-0"
+      />
+
+      {/* 양옆 둥근 화살표 (게시판 사진과 같은 모양, 컴퓨터는 마우스 올리면 보임) */}
+      <button onClick={() => go(-1)} aria-label="이전" className={`${ARROW} left-2.5`}>
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+      <button onClick={() => go(1)} aria-label="다음" className={`${ARROW} right-2.5`}>
+        <ChevronRight className="h-5 w-5" />
+      </button>
 
       {/* 글 */}
       <div key={i} className="pointer-events-none absolute left-5 right-5 bottom-14 sm:left-8 sm:bottom-16 text-white" style={{ animation: 'sv-up 700ms ease-out both' }}>
@@ -178,14 +214,8 @@ export function StorySlides({ slides }: { slides: StorySlide[] }) {
 
       {/* 아래 조작 줄 */}
       <div className="absolute left-3 right-3 bottom-3 flex items-center gap-1.5 text-white">
-        <button onClick={() => go(-1)} aria-label="이전" className="w-8 h-8 rounded-full bg-black/35 flex items-center justify-center">
-          <ChevronLeft className="w-4 h-4" />
-        </button>
         <button onClick={() => setPaused((p) => !p)} aria-label={paused ? '재생' : '멈춤'} className="w-8 h-8 rounded-full bg-black/35 flex items-center justify-center">
           {paused ? <Play className="w-3.5 h-3.5 fill-white" /> : <Pause className="w-3.5 h-3.5 fill-white" />}
-        </button>
-        <button onClick={() => go(1)} aria-label="다음" className="w-8 h-8 rounded-full bg-black/35 flex items-center justify-center">
-          <ChevronRight className="w-4 h-4" />
         </button>
         <span className="ml-1 text-[12.5px] text-white/70 tabular-nums">
           {i + 1}/{n}
