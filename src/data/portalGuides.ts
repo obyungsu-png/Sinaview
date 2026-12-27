@@ -16,7 +16,8 @@ export type GuideBlock =
   | { calc: { title: string; formula: string; rows: { name: string; how: string; save: string; note?: string }[]; best?: string } } // 예시 계산 카드 (아끼는 돈을 크게)
   | { steps: GuideStep[] } // 따라 하기 (12123 안내처럼 번호·버튼·설명, 사진이 있으면 사진)
   | { faq: { q: string; a: string }[] } // 자주 묻는 질문 (누르면 펼침)
-  | { more: { title: string; items: { title: string; text: string }[] } }; // 접는 칸
+  | { more: { title: string; items: { title: string; text: string }[] } } // 접는 칸
+  | { files: { name: string; zh?: string; file: string; note?: string }[] }; // 내려받는 양식 목록 (공식 최신 양식)
 
 export interface GuideStep {
   icon?: 'map' | 'talk' | 'pump' | 'pay' | 'done' | 'search' | 'ticket';
@@ -105,7 +106,7 @@ export const VISA_GUIDES: Guide[] = [
     sub: '비자',
     title: '중국 취업비자(Z) 받는 순서: 업무 허가 → 비자 → 거류증',
     summary: '회사가 먼저 외국인 업무 허가 통지를 받아야 Z비자를 신청할 수 있어요. 입국 뒤에는 업무 허가증과 거류증을 차례로 받습니다.',
-    source: '시나뷰 정리 (상하이 一网通办 · 동관 공안국 공고 2026.1)',
+    source: '시나뷰 정리 (상하이 一网通办 · 베이징·후베이 정무서비스망 양식 · 동관 공안국 공고 2026.1)',
     date: '2026-12-27',
     thumb: U('photo-1521791136064-7986c2920216'),
     story: [
@@ -121,19 +122,20 @@ export const VISA_GUIDES: Guide[] = [
       { h: '전체 순서' },
       { ol: ['회사가 외국인 업무 허가 통지(工作许可通知) 신청', '통지서와 초청장을 받아 한국에서 Z비자 신청', '입국 뒤 **15일 안** 업무 허가증(工作许可证) 신청', '입국 뒤 **30일 안** 출입국관리국에서 거류증(居留许可) 신청'] },
       { h: '서류 한눈에 ① 내려받는 양식 (회사가 시스템에 올림)' },
-      { p: '업무 허가는 **회사(고용 단위)가 신청**해요. 아래 양식은 각 성 정무서비스망에서 「**外国人来华工作许可**」를 검색하면 "빈 양식 내려받기"로 받을 수 있어요 (쓰촨·산둥 등).' },
+      { p: '업무 허가는 **회사(고용 단위)가 신청**해요. 아래는 공식 빈 양식·작성 예시(样表)를 **최신 파일로 받아 둔** 거예요. **신청표(申请表)**는 시스템에서 온라인 작성·인쇄하고, 나머지 증명서는 아래 예시를 참고해 각자 발급받아 스캔해 올리면 돼요. (빈 양식이 없는 서류는 예시만 있어요)' },
       {
-        table: {
-          head: ['양식', '중국어 이름', '형식'],
-          rows: [
-            ['업무 허가 신청표 (90일 이상)', '外国人来华工作许可申请表（来华工作90日以上）', '.docx 빈 양식'],
-            ['고용 계약 · 재직 증명', '聘用合同或任职证明', '.docx 예시'],
-            ['범죄경력 증명 요구사항', '无犯罪记录证明要求', '.docx 안내'],
-            ['경력 증명 요구사항', '工作资历证明要求', '.docx 안내'],
-            ['건강검진 증명', '体检证明', '병원 발급 (빈 양식 없음)'],
-            ['동반 가족 서류', '随行家属相关证明材料', '.docx 예시'],
-          ],
-        },
+        files: [
+          { name: '업무 허가 신청표 (90일 이상)', zh: '外国人来华工作许可申请表', file: '/visa/forms/work-permit-application-90days.docx', note: '빈 양식 (Word) · 온라인 작성 후 인쇄해 서명·날인' },
+          { name: '업무 허가 신청표 (인쇄용)', zh: '外国人来华工作许可申请表', file: '/visa/forms/work-permit-application-90days.pdf', note: '빈 양식 (PDF) · 그대로 인쇄' },
+          { name: '고용 계약 · 재직 증명 예시', zh: '聘用合同或任职证明', file: '/visa/forms/employment-contract-sample.docx', note: '작성 예시 (样表) · 표준 근로계약서 포함' },
+          { name: '경력 증명 예시', zh: '工作资历证明', file: '/visa/forms/work-experience-proof-sample.docx', note: '작성 예시 (样表) · 전 직장이 발급' },
+          { name: '범죄경력 증명 예시', zh: '无犯罪记录证明', file: '/visa/forms/no-criminal-record-sample.docx', note: '작성 예시 (样表) · 경찰 발급 + 인증 예시' },
+          { name: '범죄경력 증명 약속서', zh: '无犯罪记录证明承诺书', file: '/visa/forms/no-criminal-record-commitment.doc', note: '약속서(承诺书) 양식 · A급 인재는 증명 대신 제출' },
+          { name: '건강검진 증명 예시', zh: '体检证明', file: '/visa/forms/medical-check-report-sample.docx', note: '작성 예시 (样表) · 검역기관 발급 (빈 양식 없음)' },
+          { name: '동반 가족 · 가족관계 증명 예시', zh: '随行家属相关证明材料', file: '/visa/forms/family-relationship-sample.docx', note: '작성 예시 (样表) · 혼인·출생 증명' },
+          { name: '동반 가족(18세 이상) 건강검진 예시', zh: '随行家属体检报告', file: '/visa/forms/family-medical-report-sample.docx', note: '작성 예시 (样表)' },
+          { name: '최종 학위(학력) 증명 예시', zh: '最高学位（学历）证书', file: '/visa/forms/highest-degree-sample.docx', note: '빈 양식 없음 · 학위증 원본 + 아포스티유' },
+        ],
       },
       { h: '서류 한눈에 ② 본인이 직접 발급받는 서류' },
       {

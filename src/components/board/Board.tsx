@@ -353,6 +353,28 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
               ))}
             </div>
           );
+        if ('files' in b)
+          return (
+            <div key={i} className="flex flex-col gap-2">
+              {b.files.map((f) => (
+                <div key={f.file} className="flex items-center gap-3 rounded-xl border border-gray-200 p-3">
+                  <span className="shrink-0 w-10 h-10 rounded-lg bg-[#eefaf3] text-[#03a94d] flex items-center justify-center">
+                    <FileText className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[15px] font-bold text-gray-900 leading-snug">
+                      {f.name}
+                      {f.zh && <span lang="zh-CN" className="ml-1.5 font-medium text-gray-500">{f.zh}</span>}
+                    </div>
+                    {f.note && <p className="mt-0.5 text-[12.5px] text-gray-500 leading-snug">{f.note}</p>}
+                  </div>
+                  <a href={f.file} target="_blank" rel="noopener noreferrer" download className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-white border border-gray-300 text-[13px] font-semibold text-gray-800 hover:bg-gray-100">
+                    <Download className="w-3.5 h-3.5" /> 내려받기
+                  </a>
+                </div>
+              ))}
+            </div>
+          );
         if ('more' in b)
           return (
             <details key={i} className="group rounded-xl border border-gray-200">
