@@ -1,7 +1,7 @@
 // 안내 글 맨 위 "설명 영상"처럼 천천히 넘어가는 사진 슬라이드
 // - 사진은 아주 천천히 확대되며(켄 번스) 6초마다 부드럽게 바뀜, 위에 진행 막대
 // - 누르면 멈춤/재생, 양옆 둥근 화살표(컴퓨터)·손가락 밀기(휴대폰)로 넘김
-// - 배경 음악: 파일 없이 브라우저에서 만드는 중국풍 고쟁 가락 (5음 음계, 처음엔 꺼짐, 버튼으로 켬)
+// - 배경 음악: 파일 없이 브라우저에서 만드는 중국풍 음악 (고쟁 가락 + 대북·목탁 리듬, 처음엔 꺼짐, 버튼으로 켬)
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Music, Pause, Play } from 'lucide-react';
 
@@ -16,7 +16,7 @@ const DURATION = 6000;
 const ARROW =
   'absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 backdrop-blur shadow-md hidden sm:flex items-center justify-center text-gray-800 transition opacity-0 group-hover:opacity-100 hover:bg-white';
 
-/** 중국풍 배경음 (Web Audio): 고쟁처럼 뜯는 5음 음계 가락 */
+/** 중국풍 배경음 (Web Audio): 고쟁 가락 + 대북·목탁·셰이커 리듬, 기대감 도는 8마디 (파일 없음, 버튼으로 켬) */
 function useAmbient() {
   const ctxRef = useRef<AudioContext | null>(null);
   const timer = useRef<number>();
@@ -28,8 +28,8 @@ function useAmbient() {
     ctxRef.current = null;
     if (ctx) {
       const end = ctx.currentTime;
-      (ctx as AudioContext & { master?: GainNode }).master?.gain.linearRampToValueAtTime(0, end + 0.6);
-      window.setTimeout(() => ctx.close(), 800);
+      (ctx as AudioContext & { master?: GainNode }).master?.gain.linearRampToValueAtTime(0, end + 0.5);
+      window.setTimeout(() => ctx.close(), 700);
     }
     setOn(false);
   };
@@ -40,35 +40,50 @@ function useAmbient() {
     const ctx = new AC();
     const master = ctx.createGain();
     master.gain.value = 0;
-    master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 1.5);
+    master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 1.2);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 4500;
-    master.connect(lp).connect(ctx.destination);
+    lp.frequency.value = 6000;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 24;
+    comp.ratio.value = 3;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.25;
+    master.connect(lp).connect(comp).connect(ctx.destination);
     (ctx as AudioContext & { master?: GainNode }).master = master;
     ctxRef.current = ctx;
 
-    // 중국풍: 5음 음계(D 궁조: D E F# A B) 가야금·고쟁 같은 뜯는 소리 + 낮은 지속음
+    // 공용 화이트노이즈 (북·목탁·셰이커·심벌·빌드업용)
+    const noiseBuf = (() => {
+      const len = Math.floor(ctx.sampleRate);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      return buf;
+    })();
+
     const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+
     // 고쟁처럼 뜯는 소리: 빠르게 커졌다 천천히 사라짐, 처음에 살짝 위에서 내려오는 음
-    const pluck = (c: AudioContext, m: number, at: number, vol = 0.07, len = 2.2) => {
-      const o = c.createOscillator();
-      const o2 = c.createOscillator();
-      const g = c.createGain();
-      const f = c.createBiquadFilter();
+    const pluck = (m: number, at: number, vol = 0.07, len = 2.0) => {
+      const o = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const g = ctx.createGain();
+      const f = ctx.createBiquadFilter();
       f.type = 'lowpass';
-      f.frequency.setValueAtTime(3200, at);
-      f.frequency.exponentialRampToValueAtTime(700, at + 0.8);
+      f.frequency.setValueAtTime(3800, at);
+      f.frequency.exponentialRampToValueAtTime(650, at + 0.7);
       o.type = 'triangle';
       o2.type = 'sawtooth';
       const p = hz(m);
-      o.frequency.setValueAtTime(p * 1.012, at);
-      o.frequency.exponentialRampToValueAtTime(p, at + 0.08);
+      o.frequency.setValueAtTime(p * 1.014, at);
+      o.frequency.exponentialRampToValueAtTime(p, at + 0.06);
       o2.frequency.setValueAtTime(p * 2, at);
-      const g2 = c.createGain();
-      g2.gain.value = 0.12;
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.1;
       g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(vol, at + 0.008);
+      g.gain.linearRampToValueAtTime(vol, at + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, at + len);
       o.connect(g);
       o2.connect(g2).connect(g);
@@ -78,38 +93,197 @@ function useAmbient() {
       o.stop(at + len + 0.05);
       o2.stop(at + len + 0.05);
     };
-    // 한 마디 8박 (박당 0.5초) 가락 4마디를 돌림. 0 = 쉼
-    const D = 62, E = 64, Fs = 66, A = 69, B = 71, D2 = 74, E2 = 76;
-    const phrases = [
-      [A, 0, B, A, Fs, 0, E, 0],
-      [D, 0, E, Fs, A, 0, 0, 0],
-      [B, 0, D2, B, A, 0, Fs, A],
-      [E, 0, Fs, E, D, 0, 0, 0],
-      [A, 0, B, D2, E2, 0, D2, 0],
-      [B, A, Fs, 0, E, 0, D, 0],
-    ];
-    const bass = [D - 24, D - 24, B - 36, A - 36, D - 24, D - 24];
+
+    // 낮은 베이스 (통통 울림)
+    const bass = (m: number, at: number, vol = 0.15, len = 0.5) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(hz(m), at);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(vol, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, at + len);
+      o.connect(g).connect(master);
+      o.start(at);
+      o.stop(at + len + 0.03);
+    };
+
+    // 대북(큰 북) — 낮게 울리는 타격
+    const drum = (at: number, vol = 0.5, pitch = 92, len = 0.4) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(pitch * 1.9, at);
+      o.frequency.exponentialRampToValueAtTime(pitch, at + 0.09);
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + len);
+      o.connect(g).connect(master);
+      o.start(at);
+      o.stop(at + len + 0.02);
+      const n = ctx.createBufferSource();
+      n.buffer = noiseBuf;
+      const nf = ctx.createBiquadFilter();
+      nf.type = 'lowpass';
+      nf.frequency.value = 380;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(vol * 0.5, at);
+      ng.gain.exponentialRampToValueAtTime(0.001, at + 0.06);
+      n.connect(nf).connect(ng).connect(master);
+      n.start(at);
+      n.stop(at + 0.08);
+    };
+
+    // 목탁 — 짧고 또렷한 '딱'
+    const wood = (at: number, vol = 0.05, freq = 2000) => {
+      const n = ctx.createBufferSource();
+      n.buffer = noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = freq;
+      f.Q.value = 8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.045);
+      n.connect(f).connect(g).connect(master);
+      n.start(at);
+      n.stop(at + 0.06);
+    };
+
+    // 셰이커 — 고주파로 사르르
+    const shaker = (at: number, vol = 0.03) => {
+      const n = ctx.createBufferSource();
+      n.buffer = noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.value = 6500;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.035);
+      n.connect(f).connect(g).connect(master);
+      n.start(at);
+      n.stop(at + 0.05);
+    };
+
+    // 심벌(찰랑) — 마디 시작 강조
+    const splash = (at: number, vol = 0.045) => {
+      const n = ctx.createBufferSource();
+      n.buffer = noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.value = 5200;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.85);
+      n.connect(f).connect(g).connect(master);
+      n.start(at);
+      n.stop(at + 1.0);
+    };
+
+    // 빌드업 — 끝에서 사르르 올라가 다음 마디를 기대하게
+    const riser = (at: number, dur = 0.45, vol = 0.035) => {
+      const n = ctx.createBufferSource();
+      n.buffer = noiseBuf;
+      n.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.setValueAtTime(1600, at);
+      f.frequency.exponentialRampToValueAtTime(7000, at + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol, at + dur);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.05);
+      n.connect(f).connect(g).connect(master);
+      n.start(at);
+      n.stop(at + dur + 0.1);
+    };
+
+    // ── 곡 구성: 120 BPM, 4/4, 8마디 = 16초 루프 ──
     const BEAT = 0.5;
-    const LEN = BEAT * 8;
-    let i = 0;
-    const play = () => {
+    const BAR = BEAT * 4;
+    const BARS = 8;
+    const LOOP = BAR * BARS;
+    // D 궁조 5음 (D E F# A B)
+    const D4 = 62, E4 = 64, Fs4 = 66, A4 = 69, B4 = 71;
+    const D5 = 74, E5 = 76, Fs5 = 78, A5 = 81;
+    const scale = [62, 64, 66, 69, 71, 74, 76, 78, 81];
+    const up = (m: number) => scale.find((s) => s > m) ?? m + 2;
+    // 마디별 베이스 근음: D-D-B-B-D-D-B-A  (A로 끝나 다음 D로 기대감)
+    const roots = [50, 50, 47, 47, 50, 50, 47, 45];
+    // 근음별 아르페지오 (8분음표 8개)
+    const arpByRoot: Record<number, number[]> = {
+      50: [62, 66, 69, 74, 69, 66, 69, 74],
+      47: [59, 62, 66, 71, 66, 62, 66, 71],
+      45: [57, 64, 69, 76, 69, 64, 69, 76],
+    };
+    // 멜로디: [박, 음, 길이(박)]
+    const melody: [number, number, number][][] = [
+      [[0, A4, 0.5], [0.5, B4, 0.5], [1, D5, 1], [2, B4, 0.5], [2.5, A4, 0.5], [3, Fs4, 1]],
+      [[0, E4, 0.5], [0.5, Fs4, 0.5], [1, A4, 1], [2, B4, 0.5], [2.5, D5, 0.5], [3, E5, 1]],
+      [[0, Fs5, 0.5], [0.5, E5, 0.5], [1, D5, 0.5], [1.5, B4, 0.5], [2, A4, 0.5], [2.5, B4, 0.5], [3, D5, 1]],
+      [[0, E5, 0.5], [0.5, D5, 0.5], [1, B4, 0.5], [1.5, A4, 0.5], [2, Fs4, 1], [3, E4, 1]],
+      [[0, A4, 0.5], [0.5, B4, 0.5], [1, D5, 0.5], [1.5, E5, 0.5], [2, Fs5, 1], [3, E5, 0.5], [3.5, D5, 0.5]],
+      [[0, B4, 0.5], [0.5, D5, 0.5], [1, E5, 1], [2, D5, 0.5], [2.5, B4, 0.5], [3, A4, 1]],
+      [[0, D5, 0.5], [0.5, E5, 0.5], [1, Fs5, 0.5], [1.5, A5, 0.5], [2, Fs5, 0.5], [2.5, E5, 0.5], [3, D5, 1]],
+      [[0, B4, 0.5], [0.5, A4, 0.5], [1, Fs4, 1], [2, E4, 1], [3, D4, 1]],
+    ];
+
+    const scheduleLoop = (t0: number) => {
+      for (let bar = 0; bar < BARS; bar++) {
+        const tb = t0 + bar * BAR;
+        const root = roots[bar];
+        const arp = arpByRoot[root];
+
+        // 베이스: 박마다 통통 (1·3박 강하게)
+        for (let b = 0; b < 4; b++) {
+          bass(root, tb + b * BEAT, b % 2 === 0 ? 0.16 : 0.11, b % 2 === 0 ? 0.5 : 0.38);
+        }
+        // 아르페지오: 8분음표로 흐르는 고쟁
+        for (let k = 0; k < 8; k++) {
+          pluck(arp[k], tb + k * 0.25, 0.032 + (k % 2 === 0 ? 0.008 : 0), 0.6);
+        }
+        // 멜로디 (+ 첫 박에 살짝 꾸밈음)
+        for (const [beat, m, dur] of melody[bar]) {
+          const at = tb + beat * BEAT;
+          pluck(m, at, 0.085, 0.5 + dur * 0.8);
+          if (beat === 0) pluck(up(m), at - 0.08, 0.028, 0.4);
+        }
+        // 대북: 기본 그루브 (1·3박 강, 사이에 약하게)
+        drum(tb, 0.5, 88, 0.42);
+        drum(tb + 1.5 * BEAT, 0.16, 96, 0.28);
+        drum(tb + 2 * BEAT, 0.34, 88, 0.4);
+        drum(tb + 3.5 * BEAT, 0.16, 96, 0.28);
+        // 대북 롤: 4·8마디 끝에서 다음을 기대하게 (작게→크게)
+        if (bar === 3 || bar === 7) {
+          drum(tb + 3 * BEAT, 0.28, 92, 0.3);
+          drum(tb + 3.25 * BEAT, 0.34, 92, 0.3);
+          drum(tb + 3.5 * BEAT, 0.42, 96, 0.32);
+          drum(tb + 3.75 * BEAT, 0.5, 100, 0.34);
+        }
+        // 목탁: 오프비트 '딱'
+        for (let k = 0; k < 4; k++) wood(tb + k * BEAT + BEAT * 0.5, 0.042, k % 2 === 0 ? 2100 : 1800);
+        // 셰이커: 8분음표로 사르르
+        for (let k = 0; k < 8; k++) shaker(tb + k * 0.25, k % 2 === 0 ? 0.026 : 0.034);
+        // 심벌: 1·5마디 시작 강조
+        if (bar === 0 || bar === 4) splash(tb, 0.045);
+        // 빌드업: 8마디 끝 → 루프 시작, 4마디 끝 → 후반부
+        if (bar === 7) riser(tb + 3.25 * BEAT, 0.75, 0.045);
+        else if (bar === 3) riser(tb + 3.4 * BEAT, 0.6, 0.03);
+      }
+    };
+
+    // 미리 조금씩 예약해 박자를 정확하게 (루프 단위)
+    let nextStart = ctx.currentTime + 0.12;
+    const tick = () => {
       const c = ctxRef.current;
       if (!c) return;
-      const t = c.currentTime + 0.2;
-      const k = i++ % phrases.length;
-      // 낮은 음 (마디 처음에 한 번, 길게)
-      pluck(c, bass[k], t, 0.06, 3.8);
-      pluck(c, bass[k] + 7, t + 0.02, 0.03, 3.5);
-      phrases[k].forEach((m, n) => {
-        if (!m) return;
-        const at = t + n * BEAT;
-        pluck(c, m, at, 0.065);
-        // 가끔 꾸밈음 (바로 위 음을 살짝)
-        if (n === 0 && k % 2 === 0) pluck(c, m + 2, at - 0.09, 0.025, 0.4);
-      });
+      if (nextStart < c.currentTime - 0.5) nextStart = c.currentTime + 0.1;
+      while (nextStart < c.currentTime + 0.8) {
+        scheduleLoop(nextStart);
+        nextStart += LOOP;
+      }
     };
-    play();
-    timer.current = window.setInterval(play, LEN * 1000);
+    tick();
+    timer.current = window.setInterval(tick, 250);
     setOn(true);
   };
 
