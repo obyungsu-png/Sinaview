@@ -3,7 +3,7 @@
 // - 상세: 홈·목록에서 누른 바로 그 글, "목록" 누르면 같은 분류 목록으로
 // - 홈 섹션(BoardSection)도 같은 데이터·같은 줄 모양을 써서 목록과 상세가 어긋나지 않음
 import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from 'react';
-import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket, Camera } from 'lucide-react';
+import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket, Camera, FileText, Download, ExternalLink } from 'lucide-react';
 import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
 import { KeyPointsBox, SourceBox } from '../ArticleParts';
@@ -123,6 +123,59 @@ function StepShot({ img, title }: { img: string; title: string }) {
 }
 
 const STEP_ICONS: Record<NonNullable<GuideStep['icon']>, typeof MapPin> = { map: MapPin, talk: MessagesSquare, pump: Fuel, pay: Wallet, done: CheckCircle2, search: Search, ticket: Ticket };
+
+// 단계 안 "관련 서류" 칸: 양식 내려받기 + 작성 예시 사진 + 작성 방법 (자료가 없으면 준비 중 자리)
+function StepDocBox({ doc }: { doc: NonNullable<GuideStep['doc']> }) {
+  return (
+    <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50/70 p-3">
+      <div className="flex items-start gap-2">
+        <FileText className="shrink-0 w-4 h-4 mt-0.5 text-gray-500" />
+        <div className="min-w-0">
+          <div className="text-[12px] font-medium text-gray-500">관련 서류</div>
+          <div className="text-[14.5px] font-bold text-gray-900 leading-snug">
+            {doc.name}
+            {doc.zh && <span lang="zh-CN" className="ml-1.5 font-medium text-gray-500">{doc.zh}</span>}
+          </div>
+        </div>
+      </div>
+      <div className="mt-2.5 flex flex-col sm:flex-row gap-3">
+        {doc.img ? (
+          <a href={doc.img} target="_blank" rel="noopener noreferrer" className="shrink-0 sm:w-52">
+            <img src={doc.img} alt={`${doc.name} 작성 예시`} loading="lazy" className="w-full rounded-md border border-gray-200 bg-white" />
+            <span className="mt-1 block text-[12px] text-gray-500">작성 예시 · 누르면 크게</span>
+          </a>
+        ) : (
+          <span className="shrink-0 sm:w-52 h-28 rounded-md border-2 border-dashed border-gray-200 bg-white flex flex-col items-center justify-center gap-1 text-gray-400">
+            <Camera className="w-5 h-5" />
+            <span className="text-[12px]">작성 예시 사진 준비 중</span>
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          {doc.how && (
+            <ul className="space-y-1 text-[13.5px] text-gray-700 leading-snug">
+              {doc.how.map((h) => (
+                <li key={h} className="flex gap-1.5">
+                  <span className="text-gray-400">·</span>
+                  <span><Marked text={h} /></span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {doc.file ? (
+            <a href={doc.file} target="_blank" rel="noopener noreferrer" download className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-gray-300 text-[13px] font-semibold text-gray-800 hover:bg-gray-100">
+              <Download className="w-3.5 h-3.5" /> 양식 내려받기
+            </a>
+          ) : (
+            <span className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-dashed border-gray-300 text-[13px] text-gray-400">
+              <Download className="w-3.5 h-3.5" /> 양식 준비 중
+            </span>
+          )}
+          {doc.file && doc.fileNote && <p className="mt-1 text-[12px] text-gray-500">{doc.fileNote}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // 본문 큰 그림 (작성 예시 등): 누르면 새 창에서 크게
 function FigureImg({ src, cap }: { src: string; cap?: string }) {
@@ -269,14 +322,16 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                       {s.keys && (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {s.keys.map(([zh, ko]) => (
-                            <span key={zh} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-900 text-white text-[13px]">
-                              {zh} <span className="text-gray-300 text-[12px]">{ko}</span>
+                            <span key={zh} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-gray-200 bg-gray-50 text-[13px]">
+                              <span lang="zh-CN" className="font-semibold text-gray-900">{zh}</span>
+                              <span className="text-gray-500 text-[12px]">{ko}</span>
                             </span>
                           ))}
                         </div>
                       )}
                       {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed whitespace-pre-line"><Marked text={s.desc} /></p>}
                       {s.cap && <p className="mt-1.5 text-[13px] text-gray-500 leading-snug">📷 {s.cap}</p>}
+                      {s.doc && <StepDocBox doc={s.doc} />}
                     </div>
                   </li>
                 );
@@ -314,6 +369,12 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                 ))}
               </div>
             </details>
+          );
+        if (/^https?:/.test(b.link.page))
+          return (
+            <a key={i} href={b.link.page} target="_blank" rel="noopener noreferrer" className="self-start flex items-center gap-1 px-3.5 py-2 rounded-full border border-gray-300 text-gray-800 text-[15px] font-medium hover:bg-gray-50">
+              {b.link.label} <ExternalLink className="w-4 h-4 text-gray-400" />
+            </a>
           );
         return (
           <button key={i} onClick={() => onLink(b.link.page)} className="self-start flex items-center gap-1 px-3.5 py-2 rounded-full border border-[#03a94d] text-[#03a94d] text-[15px] font-medium hover:bg-[#eefaf3]">

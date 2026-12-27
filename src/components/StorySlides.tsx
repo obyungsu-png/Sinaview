@@ -1,7 +1,7 @@
 // 안내 글 맨 위 "설명 영상"처럼 천천히 넘어가는 사진 슬라이드
 // - 사진은 아주 천천히 확대되며(켄 번스) 6초마다 부드럽게 바뀜, 위에 진행 막대
 // - 누르면 멈춤/재생, 좌우 화살표로 넘김
-// - 배경 음악: 파일 없이 브라우저에서 만드는 잔잔한 소리 (처음엔 꺼짐, 버튼으로 켬)
+// - 배경 음악: 파일 없이 브라우저에서 만드는 중국풍 고쟁 가락 (5음 음계, 처음엔 꺼짐, 버튼으로 켬)
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Music, Pause, Play } from 'lucide-react';
 
@@ -14,7 +14,7 @@ export interface StorySlide {
 
 const DURATION = 6000;
 
-/** 잔잔한 배경음 (Web Audio): 화음 4개를 천천히 돌림 */
+/** 중국풍 배경음 (Web Audio): 고쟁처럼 뜯는 5음 음계 가락 */
 function useAmbient() {
   const ctxRef = useRef<AudioContext | null>(null);
   const timer = useRef<number>();
@@ -41,45 +41,69 @@ function useAmbient() {
     master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 1.5);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 1400;
+    lp.frequency.value = 4500;
     master.connect(lp).connect(ctx.destination);
     (ctx as AudioContext & { master?: GainNode }).master = master;
     ctxRef.current = ctx;
 
-    // C maj7 → A m7 → F maj7 → G6 (MIDI 음 번호)
-    const chords = [[48, 55, 64, 71], [45, 52, 60, 67], [41, 53, 57, 64], [43, 50, 59, 64]];
+    // 중국풍: 5음 음계(D 궁조: D E F# A B) 가야금·고쟁 같은 뜯는 소리 + 낮은 지속음
     const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
-    const LEN = 4;
+    // 고쟁처럼 뜯는 소리: 빠르게 커졌다 천천히 사라짐, 처음에 살짝 위에서 내려오는 음
+    const pluck = (c: AudioContext, m: number, at: number, vol = 0.07, len = 2.2) => {
+      const o = c.createOscillator();
+      const o2 = c.createOscillator();
+      const g = c.createGain();
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(3200, at);
+      f.frequency.exponentialRampToValueAtTime(700, at + 0.8);
+      o.type = 'triangle';
+      o2.type = 'sawtooth';
+      const p = hz(m);
+      o.frequency.setValueAtTime(p * 1.012, at);
+      o.frequency.exponentialRampToValueAtTime(p, at + 0.08);
+      o2.frequency.setValueAtTime(p * 2, at);
+      const g2 = c.createGain();
+      g2.gain.value = 0.12;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(vol, at + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g);
+      o2.connect(g2).connect(g);
+      g.connect(f).connect(master);
+      o.start(at);
+      o2.start(at);
+      o.stop(at + len + 0.05);
+      o2.stop(at + len + 0.05);
+    };
+    // 한 마디 8박 (박당 0.5초) 가락 4마디를 돌림. 0 = 쉼
+    const D = 62, E = 64, Fs = 66, A = 69, B = 71, D2 = 74, E2 = 76;
+    const phrases = [
+      [A, 0, B, A, Fs, 0, E, 0],
+      [D, 0, E, Fs, A, 0, 0, 0],
+      [B, 0, D2, B, A, 0, Fs, A],
+      [E, 0, Fs, E, D, 0, 0, 0],
+      [A, 0, B, D2, E2, 0, D2, 0],
+      [B, A, Fs, 0, E, 0, D, 0],
+    ];
+    const bass = [D - 24, D - 24, B - 36, A - 36, D - 24, D - 24];
+    const BEAT = 0.5;
+    const LEN = BEAT * 8;
     let i = 0;
     const play = () => {
       const c = ctxRef.current;
       if (!c) return;
-      const t = c.currentTime + 0.05;
-      const chord = chords[i++ % chords.length];
-      chord.forEach((m, k) => {
-        const o = c.createOscillator();
-        const g = c.createGain();
-        o.type = k === 0 ? 'sine' : 'triangle';
-        o.frequency.value = hz(m);
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(k === 0 ? 0.05 : 0.028, t + 1.4);
-        g.gain.linearRampToValueAtTime(0, t + LEN + 1.2);
-        o.connect(g).connect(master);
-        o.start(t);
-        o.stop(t + LEN + 1.3);
-      });
-      // 위에서 톡톡 떨어지는 작은 음 (화음 안의 음)
-      [0, 1.5, 2.5].forEach((d, k) => {
-        const o = c.createOscillator();
-        const g = c.createGain();
-        o.type = 'sine';
-        o.frequency.value = hz(chord[(k + 1) % 4] + 12);
-        g.gain.setValueAtTime(0, t + d);
-        g.gain.linearRampToValueAtTime(0.02, t + d + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 1.6);
-        o.connect(g).connect(master);
-        o.start(t + d);
-        o.stop(t + d + 1.7);
+      const t = c.currentTime + 0.2;
+      const k = i++ % phrases.length;
+      // 낮은 음 (마디 처음에 한 번, 길게)
+      pluck(c, bass[k], t, 0.06, 3.8);
+      pluck(c, bass[k] + 7, t + 0.02, 0.03, 3.5);
+      phrases[k].forEach((m, n) => {
+        if (!m) return;
+        const at = t + n * BEAT;
+        pluck(c, m, at, 0.065);
+        // 가끔 꾸밈음 (바로 위 음을 살짝)
+        if (n === 0 && k % 2 === 0) pluck(c, m + 2, at - 0.09, 0.025, 0.4);
       });
     };
     play();
