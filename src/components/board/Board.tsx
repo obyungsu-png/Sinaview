@@ -3,7 +3,7 @@
 // - 상세: 홈·목록에서 누른 바로 그 글, "목록" 누르면 같은 분류 목록으로
 // - 홈 섹션(BoardSection)도 같은 데이터·같은 줄 모양을 써서 목록과 상세가 어긋나지 않음
 import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from 'react';
-import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket, Camera, FileText, Download, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket, Camera, FileText, Download, ExternalLink, Globe } from 'lucide-react';
 import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
 import { KeyPointsBox, SourceBox } from '../ArticleParts';
@@ -177,6 +177,47 @@ function StepDocBox({ doc }: { doc: NonNullable<GuideStep['doc']> }) {
   );
 }
 
+// 단계 안 "온라인 신청하는 방법": 누르면 펼쳐지는 단계별 설명 (사진 있으면 사진)
+function OnlineMethodBox({ online }: { online: NonNullable<GuideStep['online']> }) {
+  return (
+    <details className="mt-3 group rounded-xl border border-[#03a94d]/30 bg-[#eefaf3]/60 overflow-hidden">
+      <summary className="flex items-center justify-between px-3.5 py-2.5 cursor-pointer list-none text-[14px] font-semibold text-[#03a94d]">
+        <span className="flex items-center gap-1.5">
+          <Globe className="w-4 h-4" />
+          {online.label || '온라인 신청하는 방법'}
+        </span>
+        <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
+      </summary>
+      <div className="px-3.5 pb-3.5 pt-1 border-t border-[#03a94d]/15 flex flex-col gap-3">
+        {online.steps.map((os, i) => (
+          <div key={i} className="flex gap-2.5">
+            {os.img ? (
+              <StepShot img={os.img} title={os.title} />
+            ) : (
+              <span className="shrink-0 w-6 h-6 rounded-full bg-[#03a94d] text-white text-[13px] font-bold flex items-center justify-center mt-0.5">{i + 1}</span>
+            )}
+            <div className="min-w-0">
+              <div className="text-[14.5px] font-bold text-gray-900 leading-snug">{os.title}</div>
+              {os.keys && (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {os.keys.map(([zh, ko]) => (
+                    <span key={zh} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-gray-200 bg-white text-[13px]">
+                      <span lang="zh-CN" className="font-semibold text-gray-900">{zh}</span>
+                      <span className="text-gray-500 text-[12px]">{ko}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {os.desc && <p className="mt-1 text-[13.5px] text-gray-700 leading-relaxed whitespace-pre-line"><Marked text={os.desc} /></p>}
+              {os.cap && <p className="mt-1 text-[12.5px] text-gray-500 leading-snug">📷 {os.cap}</p>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 // 본문 큰 그림 (작성 예시 등): 누르면 새 창에서 크게
 function FigureImg({ src, cap }: { src: string; cap?: string }) {
   return (
@@ -332,6 +373,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                       {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed whitespace-pre-line"><Marked text={s.desc} /></p>}
                       {s.cap && <p className="mt-1.5 text-[13px] text-gray-500 leading-snug">📷 {s.cap}</p>}
                       {s.doc && <StepDocBox doc={s.doc} />}
+                      {s.online && <OnlineMethodBox online={s.online} />}
                     </div>
                   </li>
                 );
