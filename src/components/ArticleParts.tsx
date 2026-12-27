@@ -26,15 +26,9 @@ function brief(text: string) {
     .trim();
 }
 
-// 숫자(단위 포함)만 살짝 강조
-const NUM = /(\d[\d,.]*\s*(?:만|억|천)?\s*(?:여\s*)?(?:개|명|위안|元|원|달러|%|곳|건|배|톤|가구|차례|학급|년|월|일)|\d{2,}[\d,.]*)/g;
-function WithNumbers({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(NUM).map((part, i) => (i % 2 ? <b key={i} className="font-bold text-[#1d5fd1]">{part}</b> : part))}
-    </>
-  );
-}
+// 칸마다 가장 앞의 숫자(단위 포함)를 크게 보여 줌
+const NUM = /\d[\d,.]*\s*(?:만|억|천)?\s*(?:여\s*)?(?:개|명|위안|元|원|달러|%|곳|건|배|톤|가구|차례|학급|년|월|일)|\d{2,}[\d,.]*/;
+const headline = (text: string) => text.match(NUM)?.[0].replace(/\s+/g, ' ').trim();
 
 // 기사 사진이 없을 때 분류에 맞는 사진
 const UNS = (id: string) => `https://images.unsplash.com/${id}?w=800&h=450&fit=crop`;
@@ -65,18 +59,21 @@ export function KeyPointsBox({ keyPoints, summary, image, tag }: { keyPoints?: K
           </div>
         </div>
       </div>
-      <ol className="grid sm:grid-cols-2 gap-px bg-slate-100">
-        {points.map((p, i) => (
-          <li key={i} className={`flex gap-3 bg-white px-4 py-3.5 ${points.length % 2 && i === points.length - 1 ? 'sm:col-span-2' : ''}`}>
-            <span className="mt-0.5 shrink-0 text-[13px] font-bold tabular-nums text-[#1d5fd1]">{String(i + 1).padStart(2, '0')}</span>
-            <div className="min-w-0">
-              {p.label && <div className="text-[13px] font-bold text-slate-500">{p.label}</div>}
-              <p className="text-[15px] text-slate-900 leading-snug">
-                <WithNumbers text={brief(p.text)} />
-              </p>
-            </div>
-          </li>
-        ))}
+      {/* 휴대폰: 줄마다 왼쪽 큰 숫자 + 오른쪽 설명 / 컴퓨터: 3칸 카드 */}
+      <ol className="grid sm:grid-cols-3 gap-2 p-3">
+        {points.map((p, i) => {
+          const big = headline(p.text);
+          const label = p.label || `포인트 ${i + 1}`;
+          return (
+            <li key={i} className="flex items-start gap-3 sm:block rounded-xl bg-slate-50 px-3.5 py-3">
+              <div className="w-[104px] shrink-0 sm:w-auto">
+                <div className="text-[12px] font-medium text-slate-500">{label}</div>
+                {big && <div className="mt-0.5 text-[20px] sm:text-[23px] font-extrabold tracking-tight text-slate-900 leading-tight">{big}</div>}
+              </div>
+              <p className={`text-[14px] sm:text-[13.5px] text-slate-700 leading-snug sm:mt-1 ${big ? '' : 'font-medium text-slate-900'}`}>{brief(p.text)}</p>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
