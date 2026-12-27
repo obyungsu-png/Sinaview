@@ -1,6 +1,7 @@
 // 게시글 위쪽 영상·그림 칸, 아래쪽 출처 링크.
 // video(빌리빌리 BV 번호)가 있으면 영상, 없으면 images를 한 장씩 넘겨 보는 그림으로 보여 줌.
-import { useEffect, useState } from 'react';
+// 넘기기는 사진 안에서: 양옆 둥근 화살표(컴퓨터는 마우스 올리면), 아래 점, 오른쪽 위 1/5, 휴대폰은 손가락으로 밀기
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import type { Post } from '../data/chinaLifePosts';
 
@@ -11,7 +12,9 @@ const AUTO_MS = 4500; // 그림 자동 넘김 간격
 
 export function PostMedia({ post }: { post: Post }) {
   const [i, setI] = useState(0);
-  const [hold, setHold] = useState(false); // 마우스를 올려 두면 멈춤
+  const [hold, setHold] = useState(false); // 마우스를 올려 두거나 손가락으로 끄는 동안 멈춤
+  const [dx, setDx] = useState(0); // 밀고 있는 거리
+  const drag = useRef<{ x: number; y: number; dx: number; on: boolean } | null>(null);
   const count = post.video ? 0 : post.images?.length ?? 0;
   useEffect(() => {
     if (count < 2 || hold) return;
@@ -37,26 +40,71 @@ export function PostMedia({ post }: { post: Post }) {
   const imgs = post.images ?? [];
   if (!imgs.length) return null;
   const go = (d: number) => setI((n) => (n + d + imgs.length) % imgs.length);
+  const many = imgs.length > 1;
+  // 손가락으로 옆으로 밀어 넘기기 (끌리는 만큼 따라 움직임)
+  const onDown = (e: React.PointerEvent) => {
+    if (!many || e.pointerType === 'mouse') return;
+    drag.current = { x: e.clientX, y: e.clientY, dx: 0, on: true };
+    setHold(true);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d?.on) return;
+    const dx = e.clientX - d.x;
+    if (Math.abs(dx) > Math.abs(e.clientY - d.y)) {
+      d.dx = dx;
+      setDx(dx);
+    }
+  };
+  const onUp = () => {
+    const d = drag.current;
+    if (!d?.on) return;
+    d.on = false;
+    if (Math.abs(d.dx) > 50) go(d.dx < 0 ? 1 : -1);
+    setDx(0);
+    setHold(false);
+  };
+  const arrow =
+    'absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 backdrop-blur shadow-md hidden sm:flex items-center justify-center text-gray-800 transition opacity-0 group-hover:opacity-100 hover:bg-white'; // 휴대폰은 손가락으로 밀기
   return (
-    <div className="mt-4" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
-      <div className="aspect-video w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-        <img src={imgs[i]} alt={`${post.title} ${i + 1}/${imgs.length}`} className="h-full w-full object-cover" />
+    <div className="group relative mt-4 select-none" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+      <div
+        className="relative aspect-video w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50 touch-pan-y"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        <div
+          className={`flex h-full ${dx ? '' : 'transition-transform duration-500 ease-out'}`}
+          style={{ transform: `translateX(calc(${-i * 100}% + ${dx}px))` }}
+        >
+          {imgs.map((src, n) => (
+            <img key={src} src={src} alt={`${post.title} ${n + 1}/${imgs.length}`} draggable={false} loading={n ? 'lazy' : 'eager'} className="h-full w-full shrink-0 object-cover" />
+          ))}
+        </div>
+        {many && (
+          <>
+            <span className="absolute right-3 bottom-3 rounded-full bg-black/45 px-2.5 py-0.5 text-[12px] font-medium tabular-nums text-white backdrop-blur">
+              {i + 1} / {imgs.length}
+            </span>
+            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/30 px-2.5 py-1.5 backdrop-blur">
+              {imgs.map((_, n) => (
+                <button key={n} onClick={() => setI(n)} aria-label={`${n + 1}번째`} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`} />
+              ))}
+            </div>
+          </>
+        )}
       </div>
-      {imgs.length > 1 && (
-        <div className="mt-2 flex items-center justify-center gap-3">
-          <button onClick={() => go(-1)} aria-label="이전" className="rounded-full p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
+      {many && (
+        <>
+          <button onClick={() => go(-1)} aria-label="이전" className={`${arrow} left-2.5`}>
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <div className="flex gap-1.5">
-            {imgs.map((_, n) => (
-              <button key={n} onClick={() => setI(n)} aria-label={`${n + 1}번째`} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-5 bg-gray-800' : 'w-1.5 bg-gray-300'}`} />
-            ))}
-          </div>
-          <span className="w-9 text-center text-[13px] tabular-nums text-gray-500">{i + 1}/{imgs.length}</span>
-          <button onClick={() => go(1)} aria-label="다음" className="rounded-full p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
+          <button onClick={() => go(1)} aria-label="다음" className={`${arrow} right-2.5`}>
             <ChevronRight className="h-5 w-5" />
           </button>
-        </div>
+        </>
       )}
     </div>
   );
