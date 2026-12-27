@@ -468,9 +468,9 @@ function BoardDetail({
             </div>
             <h1 className="mt-2 text-[20px] sm:text-[23px] font-bold text-gray-900 leading-snug">{item.title}</h1>
             <AuthorLine item={item} stats={stats} />
-            <KeyPointsBox keyPoints={item.keyPoints} summary={item.summary} />
+            <KeyPointsBox keyPoints={item.keyPoints} summary={item.summary} image={big(item.thumb)} tag={item.sub} />
             <div className="mt-5 text-[16.5px] text-gray-900 leading-[1.75] whitespace-pre-line">{item.content || item.summary}</div>
-            {item.thumb && <img src={big(item.thumb)} alt="" className="mt-5 w-full aspect-[16/9] object-cover rounded-xl bg-gray-100" />}
+            {item.thumb && !(item.keyPoints?.length || item.summary) && <img src={big(item.thumb)} alt="" className="mt-5 w-full aspect-[16/9] object-cover rounded-xl bg-gray-100" />}
             {item.tags && item.tags.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-1.5">
                 {item.tags.map((t) => (

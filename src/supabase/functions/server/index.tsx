@@ -913,7 +913,7 @@ async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) 
     `relevant 기준: ${topic.relevance}\n` +
     `형식: {"relevant":true,"category":"${topic.categories.join("|")} 중 하나","title":"한국어 제목(40자 이내)",` +
     `"summary":"한국어 2문장 요약",` +
-    `"keyPoints":[{"label":"항목 이름 2~6자(예: 시행일·대상·금액·이유·영향)","text":"원문에 있는 핵심 사실 한 문장"}] (3~5개, 날짜·숫자·대상이 있으면 꼭 넣기),` +
+    `"keyPoints":[{"label":"항목 이름 2~6자(예: 시행일·대상·금액·이유·영향)","text":"원문에 있는 핵심 사실을 30자 안팎 개조식으로 짧게(예: 250개 기업·7000명 채용)"}] (3~5개, 날짜·숫자·대상이 있으면 꼭 넣기),` +
     `"content":"한국어 본문 4~6문단(문단 사이는 빈 줄), 600~1000자",` +
     `"source":"언론사·기관 이름 한글 표기"}\n\n` +
     `출처: ${raw.source}\n제목: ${raw.title}\n본문:\n${body}`;

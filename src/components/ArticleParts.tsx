@@ -17,21 +17,67 @@ function pointsOf(keyPoints: KeyPoint[] | undefined, summary: string | undefined
     .map((text) => ({ label: '', text }));
 }
 
-export function KeyPointsBox({ keyPoints, summary }: { keyPoints?: KeyPoint[]; summary?: string }) {
-  const points = pointsOf(keyPoints, summary);
-  if (!points.length) return null;
+// 문장 끝 "~했다/한다" 를 떼어 개조식으로 짧게 (예: "…수요를 제시했다." → "…수요를 제시")
+function brief(text: string) {
+  return text
+    .trim()
+    .replace(/\.$/, '')
+    .replace(/(하기로 했다|했습니다|합니다|했다|한다|된다|됐다|됩니다)$/, '')
+    .trim();
+}
+
+// 숫자(단위 포함)만 살짝 강조
+const NUM = /(\d[\d,.]*\s*(?:만|억|천)?\s*(?:여\s*)?(?:개|명|위안|元|원|달러|%|곳|건|배|톤|가구|차례|학급|년|월|일)|\d{2,}[\d,.]*)/g;
+function WithNumbers({ text }: { text: string }) {
   return (
-    <section className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/60 px-5 py-4">
-      <h2 className="text-[16px] font-bold text-slate-800">핵심 요약</h2>
-      <ul className="mt-2.5 list-disc pl-5 space-y-1.5 text-[15px] text-slate-800 leading-relaxed marker:text-slate-500">
+    <>
+      {text.split(NUM).map((part, i) => (i % 2 ? <b key={i} className="font-bold text-[#1d5fd1]">{part}</b> : part))}
+    </>
+  );
+}
+
+// 기사 사진이 없을 때 분류에 맞는 사진
+const UNS = (id: string) => `https://images.unsplash.com/${id}?w=800&h=450&fit=crop`;
+const FALLBACK: [RegExp, string][] = [
+  [/교육|학교|입시|유학/, 'photo-1524178232363-1fb2b075b655'],
+  [/교통|자동차|운전/, 'photo-1494976388531-d1058494cdd8'],
+  [/금융|결제|증권|은행|물가/, 'photo-1601597111158-2fceff292cdc'],
+];
+const fallbackImage = (tag?: string) => UNS(FALLBACK.find(([re]) => re.test(tag || ''))?.[1] || 'photo-1460317442991-0ec209397118');
+
+/** 핵심 요약: 슬라이드처럼 (위 사진 + 번호 붙은 칸) */
+export function KeyPointsBox({ keyPoints, summary, image, tag }: { keyPoints?: KeyPoint[]; summary?: string; image?: string; tag?: string }) {
+  const points = pointsOf(keyPoints, summary).slice(0, 5);
+  if (!points.length) return null;
+  const img = image || fallbackImage(tag);
+  return (
+    <section className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_8px_rgba(15,23,42,0.06)]">
+      <div className="relative h-40 sm:h-52 bg-gradient-to-br from-[#0f1b33] to-[#1d3a6b]">
+        <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+        <div className="absolute left-4 right-4 bottom-3 sm:left-5 sm:bottom-4 text-white">
+          <div className="text-[11.5px] font-medium tracking-wide text-white/75">
+            sinaview 뉴스{tag ? ` · ${tag}` : ''}
+          </div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <h2 className="text-[19px] sm:text-[21px] font-extrabold">핵심 요약</h2>
+            <span className="text-[13px] text-white/80">{points.length}가지</span>
+          </div>
+        </div>
+      </div>
+      <ol className="grid sm:grid-cols-2 gap-px bg-slate-100">
         {points.map((p, i) => (
-          <li key={i}>
-            {p.label && <b className="font-bold">{p.label}</b>}
-            {p.label && ': '}
-            {p.text}
+          <li key={i} className={`flex gap-3 bg-white px-4 py-3.5 ${points.length % 2 && i === points.length - 1 ? 'sm:col-span-2' : ''}`}>
+            <span className="mt-0.5 shrink-0 text-[13px] font-bold tabular-nums text-[#1d5fd1]">{String(i + 1).padStart(2, '0')}</span>
+            <div className="min-w-0">
+              {p.label && <div className="text-[13px] font-bold text-slate-500">{p.label}</div>}
+              <p className="text-[15px] text-slate-900 leading-snug">
+                <WithNumbers text={brief(p.text)} />
+              </p>
+            </div>
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   );
 }
