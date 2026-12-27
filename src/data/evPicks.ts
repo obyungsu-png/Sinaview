@@ -72,6 +72,8 @@ export const PHOTO_CREDITS: Record<string, { author: string; license: string; ur
   xingyuan: { author: 'Kevauto', license: 'CC BY-SA 4.0', url: C('2025_Geely_Xingyuan,_front_7.28.25.jpg') },
   seagull: { author: 'User3204', license: 'CC BY-SA 4.0', url: C('2023_ВYD_Seagull_(front).jpg') },
   dolphin: { author: 'User3204', license: 'CC BY-SA 4.0', url: C('2021_BYD_Dolphin_EV_(front).jpg') },
+  ev5: { author: 'Ethan Llamas', license: 'CC BY-SA 4.0', url: C('Kia_EV5_OV_Light_Frost_Blue_01.jpg') },
+  firefly: { author: 'Navigator84', license: 'CC BY-SA 4.0', url: C('Firefly_EV_01_China_2025-04-19.jpg') },
 };
 
 // 맨 위 추천 배너에 돌아가며 보여 줄 차 (넓은 사진 public/ev/wide-<id>.jpg 가 있는 차). 광고 차가 있으면 광고가 먼저
