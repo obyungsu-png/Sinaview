@@ -18,6 +18,7 @@ import { RETENTION_DAYS, startDriverLicenseSync, useDriverLicenseRecords } from 
 import { EXAM_GUIDE } from '../data/driverLicenseGuide';
 import { FullScorePage, preloadFullScore } from '../components/DriverLicenseFullScore';
 import { XuefaPage, preloadXuefa } from '../components/DriverLicenseXuefa';
+import { LicenseVideoPage } from '../components/DriverLicenseVideos';
 import { App12123Guide } from '../components/DriverLicense12123Guide';
 
 interface DriverLicensePageProps {
@@ -1042,154 +1043,8 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
         // 학법 감점: 교통법규 학습 감점 (20문제·20분·18문제 합격) - 설명·핵심 카드·법규학습은행·실전 고사
         <XuefaPage onBack={() => setCurrentView('home')} />
       ) : (
-        // 동영상 강의 페이지
-        <div className="max-w-[1200px] mx-auto px-4 py-8">
-          <div className="py-4 text-sm text-gray-500 border-b mb-6">
-            현재 위치: 홈 &gt; 동영상 강의
-          </div>
-          
-          <div className="mb-8">
-            <h2 className="text-3xl mb-2">동영상 강의</h2>
-            <p className="text-gray-600">전문가가 알려주는 운전면허 합격 비법을 영상으로 확인하세요.</p>
-          </div>
-
-          {/* 강의 카테고리 */}
-          <div className="flex gap-3 mb-8 overflow-x-auto pb-2">
-            {['전체', '과목1 이론', '교통 표지판', '운전 기술', '시험 팁'].map((category) => (
-              <button 
-                key={category}
-                className="px-6 py-2 bg-white border border-gray-300 rounded-full hover:bg-blue-50 hover:border-blue-400 transition-colors whitespace-nowrap"
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-
-          {/* 동영상 그리드 */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              {
-                title: '과목1 완벽 정복 - 100점 받는 비법',
-                duration: '45:32',
-                views: '12,453',
-                thumbnail: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=400&h=225&fit=crop',
-                category: '과목1 이론',
-                instructor: '김지훈 강사'
-              },
-              {
-                title: '교통 표지판 완전 정리 (2025 최신)',
-                duration: '32:15',
-                views: '8,921',
-                thumbnail: 'https://images.unsplash.com/photo-1502764613149-7f1d229e2300?w=400&h=225&fit=crop',
-                category: '교통 표지판',
-                instructor: '이미영 강사'
-              },
-              {
-                title: '자주 틀리는 문제 TOP 20',
-                duration: '28:47',
-                views: '15,782',
-                thumbnail: 'https://images.unsplash.com/photo-1485463611174-f302f6a5c1c9?w=400&h=225&fit=crop',
-                category: '시험 팁',
-                instructor: '박민수 강사'
-              },
-              {
-                title: '운전 기초 - 안전 운전의 모든 것',
-                duration: '52:18',
-                views: '9,234',
-                thumbnail: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=400&h=225&fit=crop',
-                category: '운전 기술',
-                instructor: '최수정 강사'
-              },
-              {
-                title: '시험장에서 당황하지 않는 법',
-                duration: '19:25',
-                views: '6,745',
-                thumbnail: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=400&h=225&fit=crop',
-                category: '시험 팁',
-                instructor: '정혁진 강사'
-              },
-              {
-                title: '야간 운전 및 악천후 주행 요령',
-                duration: '38:52',
-                views: '7,891',
-                thumbnail: 'https://images.unsplash.com/photo-1511919884226-fd3cad34687c?w=400&h=225&fit=crop',
-                category: '운전 기술',
-                instructor: '강민호 강사'
-              }
-            ].map((video, index) => (
-              <div key={index} className="bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group">
-                {/* 썸네일 */}
-                <div className="relative aspect-video bg-gray-200">
-                  <img 
-                    src={video.thumbnail} 
-                    alt={video.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-opacity flex items-center justify-center">
-                    <div className="w-16 h-16 bg-white bg-opacity-90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <i className="fa-solid fa-play text-2xl ml-1" style={{ color: '#37a7f0' }}></i>
-                    </div>
-                  </div>
-                  <div className="absolute bottom-2 right-2 bg-black bg-opacity-75 text-white text-xs px-2 py-1 rounded">
-                    {video.duration}
-                  </div>
-                </div>
-
-                {/* 콘텐츠 */}
-                <div className="p-4">
-                  <span className="inline-block text-xs px-2 py-1 rounded mb-2" style={{ backgroundColor: '#e3f2fd', color: '#37a7f0' }}>
-                    {video.category}
-                  </span>
-                  <h3 className="font-medium text-gray-800 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-                    {video.title}
-                  </h3>
-                  <div className="flex items-center justify-between text-sm text-gray-500">
-                    <span className="flex items-center gap-1">
-                      <i className="fa-solid fa-user-tie"></i>
-                      {video.instructor}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <i className="fa-solid fa-eye"></i>
-                      {video.views}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* 더보기 버튼 */}
-          <div className="mt-12 text-center">
-            <button className="px-8 py-3 bg-white border-2 border-gray-300 rounded-lg hover:border-blue-400 hover:text-blue-600 transition-colors">
-              강의 더보기 <i className="fa-solid fa-chevron-down ml-2"></i>
-            </button>
-          </div>
-
-          {/* 학습 가이드 */}
-          <div className="mt-12 grid md:grid-cols-3 gap-6">
-            <div className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200">
-              <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: '#37a7f0' }}>
-                <i className="fa-solid fa-lightbulb text-white text-xl"></i>
-              </div>
-              <h4 className="font-medium mb-2">학습 팁</h4>
-              <p className="text-sm text-gray-600">동영상 강의와 문제 풀이를 병행하면 학습 효과가 2배!</p>
-            </div>
-            <div className="p-6 bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200">
-              <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: '#27ae60' }}>
-                <i className="fa-solid fa-bookmark text-white text-xl"></i>
-              </div>
-              <h4 className="font-medium mb-2">북마크 기능</h4>
-              <p className="text-sm text-gray-600">중요한 강의는 즐겨찾기에 저장하여 나중에 다시 볼 수 있어요.</p>
-            </div>
-            <div className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg border border-purple-200">
-              <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: '#9b59b6' }}>
-                <i className="fa-solid fa-clock text-white text-xl"></i>
-              </div>
-              <h4 className="font-medium mb-2">언제 어디서나</h4>
-              <p className="text-sm text-gray-600">모바일로도 시청 가능! 이동 중에도 편하게 학습하세요.</p>
-            </div>
-          </div>
-        </div>
+        // 동영상 강의 페이지 (강의 4개, Bilibili 영상)
+        <LicenseVideoPage />
       )}
 
       {/* Font Awesome & Google Fonts 로드 */}

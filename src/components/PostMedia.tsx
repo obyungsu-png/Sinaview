@@ -1,14 +1,24 @@
 // 게시글 위쪽 영상·그림 칸, 아래쪽 출처 링크.
 // video(빌리빌리 BV 번호)가 있으면 영상, 없으면 images를 한 장씩 넘겨 보는 그림으로 보여 줌.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import type { Post } from '../data/chinaLifePosts';
 
 const biliEmbed = (bv: string) =>
   `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(bv)}&autoplay=0&high_quality=1&danmaku=0`;
 
+const AUTO_MS = 4500; // 그림 자동 넘김 간격
+
 export function PostMedia({ post }: { post: Post }) {
   const [i, setI] = useState(0);
+  const [hold, setHold] = useState(false); // 마우스를 올려 두면 멈춤
+  const count = post.video ? 0 : post.images?.length ?? 0;
+  useEffect(() => {
+    if (count < 2 || hold) return;
+    // 손으로 넘기면 i 가 바뀌어 타이머가 처음부터 다시 시작됨
+    const id = window.setTimeout(() => setI((n) => (n + 1) % count), AUTO_MS);
+    return () => window.clearTimeout(id);
+  }, [i, count, hold]);
   if (post.video) {
     return (
       <div className="mt-4 aspect-video w-full overflow-hidden rounded-xl bg-black">
@@ -28,7 +38,7 @@ export function PostMedia({ post }: { post: Post }) {
   if (!imgs.length) return null;
   const go = (d: number) => setI((n) => (n + d + imgs.length) % imgs.length);
   return (
-    <div className="mt-4">
+    <div className="mt-4" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
       <div className="aspect-video w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
         <img src={imgs[i]} alt={`${post.title} ${i + 1}/${imgs.length}`} className="h-full w-full object-cover" />
       </div>
@@ -71,7 +81,7 @@ export function PostLinks({ post }: { post: Post }) {
 }
 
 /** 강조 표시: **굵게**, ==형광펜(굵게 + 노란 배경)== */
-function Marked({ text }: { text: string }) {
+export function Marked({ text }: { text: string }) {
   return (
     <>
       {text.split(/(\*\*[^*]+\*\*|==[\s\S]+?==)/).map((s, i) =>

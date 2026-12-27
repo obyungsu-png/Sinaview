@@ -17,6 +17,7 @@ import {
 } from '../utils/driverLicenseRecords';
 import { askAi, setAiContext } from '../utils/aiAssistant';
 import { ReviewHub } from './DriverLicenseReview';
+import { QuestionVideoButton } from './DriverLicenseVideos';
 
 // 과목1 문제 데이터 (원본: 2026年科目一新规2309题, 한국어 번역본)
 // 과목1 공식 문제 유형은 판단형(判断题)과 단일 선택형(单选题) 두 가지뿐
@@ -1746,6 +1747,7 @@ export function ExplanationBox({
         >
           <span aria-hidden>🤖</span> AI에게 더 자세히 묻기
         </button>
+        {!isXuefaQuestion(q.id) && !q.ko && <QuestionVideoButton q={q} />}
       </div>
     </div>
   );

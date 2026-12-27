@@ -7,6 +7,7 @@ import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle,
 import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
 import { KeyPointsBox, SourceBox } from '../ArticleParts';
+import { Marked } from '../PostMedia';
 import { BOARD_META, boardDate, useBoardItems, type BoardItem, type BoardKey } from '../../utils/portalBoards';
 import type { GuideBlock, GuideStep } from '../../data/portalGuides';
 
@@ -127,14 +128,14 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
     <div className="flex flex-col gap-4">
       {blocks.map((b, i) => {
         if ('h' in b) return <h2 key={i} className="mt-4 text-[18px] font-bold text-gray-900">{b.h}</h2>;
-        if ('p' in b) return <p key={i} className="text-[17px] text-gray-900 leading-[1.65]">{b.p}</p>;
+        if ('p' in b) return <p key={i} className="text-[17px] text-gray-900 leading-[1.65]"><Marked text={b.p} /></p>;
         if ('ul' in b)
           return (
             <ul key={i} className="flex flex-col gap-1.5 pl-1">
               {b.ul.map((t) => (
                 <li key={t} className="flex gap-2 text-[17px] text-gray-900 leading-[1.65]">
                   <span className="mt-[11px] shrink-0 w-1.5 h-1.5 rounded-full bg-gray-400"></span>
-                  <span>{t}</span>
+                  <span><Marked text={t} /></span>
                 </li>
               ))}
             </ul>
@@ -145,7 +146,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
               {b.ol.map((t, n) => (
                 <li key={t} className="flex gap-2.5 text-[17px] text-gray-900 leading-[1.65]">
                   <span className="mt-[3px] shrink-0 w-6 h-6 rounded-full bg-[#03a94d] text-white text-[13px] font-bold flex items-center justify-center">{n + 1}</span>
-                  <span>{t}</span>
+                  <span><Marked text={t} /></span>
                 </li>
               ))}
             </ol>
@@ -154,14 +155,14 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
           return (
             <div key={i} className="flex gap-2 p-3.5 rounded-lg bg-[#eefaf3] text-[15px] text-gray-800 leading-relaxed">
               <Lightbulb className="shrink-0 w-4.5 h-4.5 mt-0.5 text-[#03a94d]" />
-              <span>{b.tip}</span>
+              <span><Marked text={b.tip} /></span>
             </div>
           );
         if ('warn' in b)
           return (
             <div key={i} className="flex gap-2 p-3.5 rounded-lg bg-[#fff6e5] text-[15px] text-gray-800 leading-relaxed">
               <AlertTriangle className="shrink-0 w-4.5 h-4.5 mt-0.5 text-[#e8a300]" />
-              <span>{b.warn}</span>
+              <span><Marked text={b.warn} /></span>
             </div>
           );
         if ('apps' in b)
@@ -181,6 +182,35 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
               ))}
             </div>
           );
+        if ('calc' in b)
+          return (
+            <div key={i} className="mt-2">
+              <h2 className="text-[18px] font-bold text-gray-900">{b.calc.title}</h2>
+              <p className="mt-1.5 text-[16px] text-gray-700">{b.calc.formula}</p>
+              <table className="mt-3 w-full border-collapse text-[15px]">
+                <thead>
+                  <tr className="border-b border-gray-900 text-left text-[13px] text-gray-500">
+                    <th className="py-2 font-medium">앱</th>
+                    <th className="py-2 font-medium">할인 (가정)</th>
+                    <th className="py-2 font-medium text-right">아끼는 돈</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.calc.rows.map((r) => (
+                    <tr key={r.name} className="border-b border-gray-100 align-top">
+                      <td className="py-2.5 pr-2 font-semibold text-gray-900 whitespace-nowrap">{r.name}</td>
+                      <td className="py-2.5 pr-2 text-gray-600 leading-snug">{r.how}</td>
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        <span className="font-bold text-gray-900 tabular-nums">약 {r.save}</span>
+                        {r.note && <span className="block text-[12px] text-gray-500">{r.note}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {b.calc.best && <p className="mt-3 text-[16px] text-gray-900 leading-[1.65]"><Marked text={b.calc.best} /></p>}
+            </div>
+          );
         if ('table' in b)
           return (
             <div key={i} className="-mx-4 px-4 overflow-x-auto">
@@ -196,7 +226,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                   {b.table.rows.map((r, n) => (
                     <tr key={n} className="border-b border-gray-100 align-top">
                       {r.map((c, m) => (
-                        <td key={m} className={`p-2.5 ${m === 0 ? 'font-semibold text-gray-500 whitespace-nowrap' : 'text-gray-800'}`}>{c}</td>
+                        <td key={m} className={`p-2.5 ${m === 0 ? 'font-semibold text-gray-500 whitespace-nowrap' : 'text-gray-800'}`}><Marked text={c} /></td>
                       ))}
                     </tr>
                   ))}
@@ -230,7 +260,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                           ))}
                         </div>
                       )}
-                      {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed">{s.desc}</p>}
+                      {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed"><Marked text={s.desc} /></p>}
                     </div>
                   </li>
                 );
@@ -247,7 +277,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                     <span className="flex-1 text-[16px] font-semibold text-gray-900">{f.q}</span>
                     <ChevronRight className="shrink-0 w-4 h-4 text-gray-400 transition-transform group-open:rotate-90" />
                   </summary>
-                  <p className="pb-4 pl-6 text-[15px] text-gray-700 leading-relaxed">{f.a}</p>
+                  <p className="pb-4 pl-6 text-[15px] text-gray-700 leading-relaxed"><Marked text={f.a} /></p>
                 </details>
               ))}
             </div>
