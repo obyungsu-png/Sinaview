@@ -3,7 +3,7 @@
 // - 상세: 홈·목록에서 누른 바로 그 글, "목록" 누르면 같은 분류 목록으로
 // - 홈 섹션(BoardSection)도 같은 데이터·같은 줄 모양을 써서 목록과 상세가 어긋나지 않음
 import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from 'react';
-import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket } from 'lucide-react';
+import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket, Camera } from 'lucide-react';
 import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
 import { KeyPointsBox, SourceBox } from '../ArticleParts';
@@ -89,6 +89,37 @@ function SubTabs({ subs, active, onPick, hot }: { subs: string[]; active: string
 }
 
 // ───────── 상세 본문 블록 ─────────
+// 따라 하기 단계의 화면 사진. 이름만 쓰면 public/fuel/<이름>.webp, 파일이 없으면 '사진 준비 중' 자리를 보여 줌
+// 누르면 크게 보기
+function StepShot({ img, title }: { img: string; title: string }) {
+  const src = /^(https?:|\/)/.test(img) ? img : `${import.meta.env.BASE_URL}fuel/${img}.webp`;
+  const [ok, setOk] = useState(true);
+  const [big, setBig] = useState(false);
+  useEffect(() => setOk(true), [src]);
+  if (!ok)
+    return (
+      <span className="shrink-0 w-24 h-44 rounded-lg border-2 border-dashed border-gray-200 bg-gray-50 flex flex-col items-center justify-center gap-1 text-gray-400">
+        <Camera className="w-5 h-5" />
+        <span className="text-[11px] leading-tight text-center">화면 사진
+          <br />
+          준비 중
+        </span>
+      </span>
+    );
+  return (
+    <>
+      <button onClick={() => setBig(true)} className="shrink-0" aria-label={`${title} 사진 크게 보기`}>
+        <img src={src} alt={title} onError={() => setOk(false)} loading="lazy" className="w-24 h-44 object-cover object-top rounded-lg border border-gray-200 bg-gray-50" />
+      </button>
+      {big && (
+        <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4" onClick={() => setBig(false)}>
+          <img src={src} alt={title} className="max-h-full max-w-full rounded-lg" />
+        </div>
+      )}
+    </>
+  );
+}
+
 const STEP_ICONS: Record<NonNullable<GuideStep['icon']>, typeof MapPin> = { map: MapPin, talk: MessagesSquare, pump: Fuel, pay: Wallet, done: CheckCircle2, search: Search, ticket: Ticket };
 
 function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHandler }) {
@@ -181,7 +212,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                 return (
                   <li key={n} className="flex gap-3 p-3 rounded-xl border border-gray-200">
                     {s.img ? (
-                      <img src={s.img} alt="" className="shrink-0 w-24 h-44 object-cover object-top rounded-lg border border-gray-200 bg-gray-50" />
+                      <StepShot img={s.img} title={s.title} />
                     ) : (
                       <span className="shrink-0 w-12 h-12 rounded-full bg-[#eefaf3] text-[#03a94d] flex items-center justify-center">
                         <Icon className="w-6 h-6" />
