@@ -1,4 +1,4 @@
-// 전기차 한 대 줄 (懂车帝 판매 순위처럼: 사진 · 이름 · 빨간 가격 · 지도가 · 태그 · 판매량) + 빌리빌리 영상 창
+// 전기차 한 대 줄 (懂车帝 판매 순위처럼: 사진 · 이름 · 가격 · 지도가 · 태그 · 판매량) + 빌리빌리 영상 창
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Play, X } from 'lucide-react';
 import { brandById } from '../data/autoAds';
@@ -20,7 +20,7 @@ export function PickPhoto({ p, className = '' }: { p: EvPick; className?: string
 
 export function RankBadge({ rank }: { rank: number }) {
   return (
-    <span className={`inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded-md text-[12px] font-black ${rank <= 3 ? 'bg-gray-900 text-white' : 'bg-white/90 text-gray-700'}`}>
+    <span className={`inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded-md text-[12px] font-black bg-white/90 text-gray-800`}>
       {rank}
     </span>
   );
@@ -72,7 +72,7 @@ export function EvPickRow({ p, rank, compact = false, onPlay }: { p: EvPick; ran
         <div lang="zh-CN" className={`text-gray-500 truncate ${compact ? 'text-[12px]' : 'text-[12.5px]'}`}>{p.zh}</div>
         <div className={`flex items-baseline gap-2 flex-wrap ${compact ? 'mt-0.5' : 'mt-1'}`}>
           {p.price ? (
-            <span className={`font-bold text-[#e5322d] tracking-[-0.02em] ${compact ? 'text-[15px]' : 'text-[16px]'}`}>{priceText(p.price)}</span>
+            <span className={`font-bold text-gray-900 tracking-[-0.02em] ${compact ? 'text-[15px]' : 'text-[16px]'}`}>{priceText(p.price)}</span>
           ) : p.guide ? (
             <span className={`font-bold text-gray-900 ${compact ? 'text-[14px]' : 'text-[15px]'}`}>지도가 {priceText(p.guide)}</span>
           ) : p.guideFrom ? (
@@ -84,9 +84,7 @@ export function EvPickRow({ p, rank, compact = false, onPlay }: { p: EvPick; ran
         </div>
         {!compact && <p className="mt-1 text-[13px] text-gray-600 leading-snug line-clamp-2">{p.point}</p>}
         <div className={`flex items-center gap-1.5 flex-wrap ${compact ? 'mt-1' : 'mt-1.5'}`}>
-          <span className="px-1.5 py-0.5 rounded bg-[#e8f8ef] text-[11.5px] font-medium text-[#0f8a4b]">{p.power}</span>
-          <span className="px-1.5 py-0.5 rounded bg-gray-100 text-[11.5px] text-gray-600">{p.type}</span>
-          {p.korean && <span className="px-1.5 py-0.5 rounded bg-[#eef4ff] text-[11.5px] font-medium text-[#2a5bd7]">한국 브랜드</span>}
+          <span className="text-[12px] text-gray-500">{[p.power, p.type, p.korean && '한국 브랜드'].filter(Boolean).join(' · ')}</span>
           {p.sales && <span className="ml-auto text-[12px] text-gray-500"><b className="font-bold text-gray-900">{p.sales.toLocaleString()}</b>대/월</span>}
         </div>
         {!compact && (
@@ -97,7 +95,7 @@ export function EvPickRow({ p, rank, compact = false, onPlay }: { p: EvPick; ran
                 영상
               </button>
             )}
-            <a href={pickSearchUrl(p)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-0.5 px-2.5 py-1 rounded-md border border-[#7fd8c6] bg-[#effcf8] text-[#0b7a66] text-[12.5px] font-medium">
+            <a href={pickSearchUrl(p)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-0.5 px-2.5 py-1 rounded-md border border-gray-200 bg-white text-gray-700 text-[12.5px] font-medium">
               가격표
               <ArrowUpRight className="w-3.5 h-3.5" />
             </a>

@@ -5,9 +5,9 @@ export function DriverLicenseBanner({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl bg-[#eefaf3] text-left active:bg-[#e2f5ea] hover:bg-[#e2f5ea] transition-colors"
+      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl bg-gray-50 text-left active:bg-gray-100 hover:bg-gray-100 transition-colors"
     >
-      <span className="shrink-0 w-10 h-10 rounded-full bg-[#03c75a] text-white flex items-center justify-center">
+      <span className="shrink-0 w-10 h-10 rounded-full bg-white text-gray-800 border border-gray-200 flex items-center justify-center">
         <Car className="w-5 h-5" strokeWidth={2} />
       </span>
       <span className="flex-1 min-w-0">

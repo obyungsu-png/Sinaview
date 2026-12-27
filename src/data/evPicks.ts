@@ -14,7 +14,7 @@ export interface EvPick {
   name: string; // 한국에서 부르는 이름
   zh: string; // 중국 이름 (매장에서 이렇게 말하면 됨)
   type: CarType;
-  power: '순전기' | '순전기·PHEV';
+  power: '전기차' | '전기차·PHEV';
   price?: [number, number]; // 매장 견적 (만 위안)
   guide?: [number, number]; // 제조사 지도가 (만 위안)
   guideFrom?: number; // 지도가 시작 가격만 알 때
@@ -28,21 +28,21 @@ export interface EvPick {
 }
 
 export const EV_PICKS: EvPick[] = [
-  { id: 'model-y', brand: 'tesla', name: '테슬라 Model Y', zh: '特斯拉 Model Y', type: 'SUV', power: '순전기', price: [26.35, 36.9], guide: [26.35, 36.9], sales: 35339, rank: 3, point: '상하이에서 만드는 인기 SUV. 서비스센터와 충전소가 많아요' },
-  { id: 'yu7', brand: 'xiaomi', name: '샤오미 YU7', zh: '小米 YU7', type: 'SUV', power: '순전기', guideFrom: 23.35, point: '요즘 가장 화제인 SUV. 샤오미 휴대폰과 잘 연결돼요' },
-  { id: 'su7', brand: 'xiaomi', name: '샤오미 SU7', zh: '小米 SU7', type: '세단', power: '순전기', guide: [21.99, 30.39], point: '샤오미의 첫 전기차. 스포츠 세단 느낌' },
-  { id: 'model-3', brand: 'tesla', name: '테슬라 Model 3', zh: '特斯拉 Model 3', type: '세단', power: '순전기', price: [23.55, 33.95], guide: [23.55, 33.95], sales: 19252, rank: 11, point: '깔끔한 실내의 테슬라 세단' },
-  { id: 'elexio', brand: 'hyundai', name: '현대 ELEXIO', zh: '北京现代 ELEXIO', type: 'SUV', power: '순전기', korean: true, point: '현대가 중국에서 만든 전기 SUV. 한국어 상담이 쉬워요' },
-  { id: 'ev5', brand: 'kia', name: '기아 EV5', zh: '起亚 EV5', type: 'SUV', power: '순전기', korean: true, point: '옌청(盐城) 공장에서 만든 기아 SUV. 한국어 상담이 쉬워요' },
-  { id: 'i6', brand: 'liauto', name: '리오토 i6', zh: '理想 i6', type: 'SUV', power: '순전기', price: [24.98, 26.98], guide: [24.98, 26.98], sales: 21854, rank: 7, point: '아이 있는 집에 맞는 넓은 순전기 SUV' },
-  { id: 'sealion06', brand: 'byd', name: 'BYD 씨라이언 06', zh: '比亚迪 海狮06', type: 'SUV', power: '순전기·PHEV', price: [12.99, 19.98], guide: [12.99, 19.98], sales: 19329, rank: 10, point: '가족용 중형 SUV를 합리적인 값에' },
-  { id: 'xingyuan', brand: 'geely', name: '지리 싱위안', zh: '吉利 星愿', type: '소형', power: '순전기', price: [6.18, 9.48], guide: [6.48, 9.48], sales: 58527, rank: 1, point: '중국 전기차 판매 1위. 작고 값싼 두 번째 차' },
-  { id: 'yuan-up', brand: 'byd', name: 'BYD 위안 UP', zh: '比亚迪 元UP', type: 'SUV', power: '순전기', price: [6.68, 11.98], guide: [7.48, 11.98], sales: 35836, rank: 2, point: '작은 SUV를 싸게. 판매 2위' },
-  { id: 'a10', brand: 'leapmotor', name: '립모터 A10', zh: '零跑 A10', type: 'SUV', power: '순전기', price: [6.58, 9.28], guide: [6.58, 9.28], sales: 24036, rank: 6, point: '값에 비해 옵션이 많은 작은 SUV' },
-  { id: 'seal06', brand: 'byd', name: 'BYD 씰 06', zh: '比亚迪 海豹06', type: '세단', power: '순전기·PHEV', price: [8.98, 15.59], guide: [9.68, 15.59], sales: 11276, point: '10만 위안 안팎의 넓은 세단' },
-  { id: 'dolphin', brand: 'byd', name: 'BYD 돌핀', zh: '比亚迪 海豚', type: '소형', power: '순전기', price: [8.38, 12.98], guide: [9.98, 12.98], sales: 17902, point: '작지만 실내가 넓은 해치백' },
-  { id: 'firefly', brand: 'nio', name: '니오 파이어플라이', zh: '萤火虫 firefly', type: '소형', power: '순전기', price: [11.98, 18.18], guide: [11.98, 18.18], sales: 10367, point: '니오의 작은 차. 배터리 교환도 돼요' },
-  { id: 'seagull', brand: 'byd', name: 'BYD 시걸', zh: '比亚迪 海鸥', type: '소형', power: '순전기', price: [6.59, 9.99], guide: [6.59, 9.99], sales: 11695, point: '시내 출퇴근·장보기용 작은 차' },
+  { id: 'model-y', brand: 'tesla', name: '테슬라 Model Y', zh: '特斯拉 Model Y', type: 'SUV', power: '전기차', price: [26.35, 36.9], guide: [26.35, 36.9], sales: 35339, rank: 3, point: '상하이에서 만드는 인기 SUV. 서비스센터와 충전소가 많아요' },
+  { id: 'yu7', brand: 'xiaomi', name: '샤오미 YU7', zh: '小米 YU7', type: 'SUV', power: '전기차', guideFrom: 23.35, point: '요즘 가장 화제인 SUV. 샤오미 휴대폰과 잘 연결돼요' },
+  { id: 'su7', brand: 'xiaomi', name: '샤오미 SU7', zh: '小米 SU7', type: '세단', power: '전기차', guide: [21.99, 30.39], point: '샤오미의 첫 전기차. 스포츠 세단 느낌' },
+  { id: 'model-3', brand: 'tesla', name: '테슬라 Model 3', zh: '特斯拉 Model 3', type: '세단', power: '전기차', price: [23.55, 33.95], guide: [23.55, 33.95], sales: 19252, rank: 11, point: '깔끔한 실내의 테슬라 세단' },
+  { id: 'elexio', brand: 'hyundai', name: '현대 ELEXIO', zh: '北京现代 ELEXIO', type: 'SUV', power: '전기차', korean: true, point: '현대가 중국에서 만든 전기 SUV. 한국어 상담이 쉬워요' },
+  { id: 'ev5', brand: 'kia', name: '기아 EV5', zh: '起亚 EV5', type: 'SUV', power: '전기차', korean: true, point: '옌청(盐城) 공장에서 만든 기아 SUV. 한국어 상담이 쉬워요' },
+  { id: 'i6', brand: 'liauto', name: '리오토 i6', zh: '理想 i6', type: 'SUV', power: '전기차', price: [24.98, 26.98], guide: [24.98, 26.98], sales: 21854, rank: 7, point: '아이 있는 집에 맞는 넓은 전기 SUV' },
+  { id: 'sealion06', brand: 'byd', name: 'BYD 씨라이언 06', zh: '比亚迪 海狮06', type: 'SUV', power: '전기차·PHEV', price: [12.99, 19.98], guide: [12.99, 19.98], sales: 19329, rank: 10, point: '가족용 중형 SUV를 합리적인 값에' },
+  { id: 'xingyuan', brand: 'geely', name: '지리 싱위안', zh: '吉利 星愿', type: '소형', power: '전기차', price: [6.18, 9.48], guide: [6.48, 9.48], sales: 58527, rank: 1, point: '중국 전기차 판매 1위. 작고 값싼 두 번째 차' },
+  { id: 'yuan-up', brand: 'byd', name: 'BYD 위안 UP', zh: '比亚迪 元UP', type: 'SUV', power: '전기차', price: [6.68, 11.98], guide: [7.48, 11.98], sales: 35836, rank: 2, point: '작은 SUV를 싸게. 판매 2위' },
+  { id: 'a10', brand: 'leapmotor', name: '립모터 A10', zh: '零跑 A10', type: 'SUV', power: '전기차', price: [6.58, 9.28], guide: [6.58, 9.28], sales: 24036, rank: 6, point: '값에 비해 옵션이 많은 작은 SUV' },
+  { id: 'seal06', brand: 'byd', name: 'BYD 씰 06', zh: '比亚迪 海豹06', type: '세단', power: '전기차·PHEV', price: [8.98, 15.59], guide: [9.68, 15.59], sales: 11276, point: '10만 위안 안팎의 넓은 세단' },
+  { id: 'dolphin', brand: 'byd', name: 'BYD 돌핀', zh: '比亚迪 海豚', type: '소형', power: '전기차', price: [8.38, 12.98], guide: [9.98, 12.98], sales: 17902, point: '작지만 실내가 넓은 해치백' },
+  { id: 'firefly', brand: 'nio', name: '니오 파이어플라이', zh: '萤火虫 firefly', type: '소형', power: '전기차', price: [11.98, 18.18], guide: [11.98, 18.18], sales: 10367, point: '니오의 작은 차. 배터리 교환도 돼요' },
+  { id: 'seagull', brand: 'byd', name: 'BYD 시걸', zh: '比亚迪 海鸥', type: '소형', power: '전기차', price: [6.59, 9.99], guide: [6.59, 9.99], sales: 11695, point: '시내 출퇴근·장보기용 작은 차' },
 ];
 
 export const pickById = (id?: string | null) => EV_PICKS.find((p) => p.id === id);

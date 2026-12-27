@@ -95,7 +95,7 @@ export function SalesTop3({ onAll }: { onAll: () => void }) {
               <PickPhoto p={p} className="shrink-0 w-[84px] h-[56px] rounded-lg" />
               <span className="min-w-0">
                 <span className="block text-[15px] font-bold text-gray-900 truncate">{p.name}</span>
-                <span className="block text-[13.5px] font-semibold text-[#e5322d]">{p.price && priceText(p.price)}</span>
+                <span className="block text-[13.5px] font-semibold text-gray-900">{p.price && priceText(p.price)}</span>
                 <span className="block text-[11.5px] text-gray-400">월 {p.sales?.toLocaleString()}대</span>
               </span>
             </button>

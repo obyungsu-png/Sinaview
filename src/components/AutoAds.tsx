@@ -39,7 +39,7 @@ export function AutoBrandStrip() {
             <PickPhoto p={p} className="w-full h-[88px]" />
             <div className="px-2.5 pt-1.5 pb-2">
               <div className="text-[13.5px] font-bold text-gray-900 tracking-[-0.02em] truncate">{p.name}</div>
-              <div className="text-[12.5px] font-semibold text-[#e5322d] truncate">
+              <div className="text-[12.5px] font-semibold text-gray-700 truncate">
                 {p.price ? priceText(p.price) : p.guide ? priceText(p.guide) : p.guideFrom ? `${p.guideFrom}만부터` : '매장 상담'}
               </div>
             </div>
@@ -70,8 +70,8 @@ export function PopularEvList({ bare = false }: { bare?: boolean }) {
           <EvPickRow key={p.id} p={p} rank={p.rank} compact />
         ))}
       </div>
-      <button onClick={() => goEv()} className="w-full mt-1 py-2 rounded-xl bg-gray-900 text-white text-[13.5px] font-semibold">
-        전기차 {EV_PICKS.length}대 가격·판매량 보기
+      <button onClick={() => goEv()} className="w-full mt-2 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-[13.5px] font-semibold flex items-center justify-center gap-0.5">
+        전기차 {EV_PICKS.length}대 가격·판매량 보기 <ChevronRight className="w-4 h-4 text-gray-400" />
       </button>
     </div>
   );
