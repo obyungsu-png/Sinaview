@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { MarketNewsItem, timeAgo } from '../utils/market';
+import { KeyPointsBox, SourceBox } from './ArticleParts';
 
 /** AI가 한국어로 다시 쓴 증권 기사 - 사이트 안에서 바로 읽기 */
 export function MarketArticleModal({ article, onClose }: { article: MarketNewsItem; onClose: () => void }) {
@@ -37,17 +38,24 @@ export function MarketArticleModal({ article, onClose }: { article: MarketNewsIt
               </>
             )}
           </div>
-          {article.summary && (
-            <p className="mt-4 p-3 bg-gray-50 rounded-lg text-[14px] text-gray-700 leading-relaxed">{article.summary}</p>
-          )}
-          <div className="mt-4 text-[15px] text-gray-800 leading-[1.8] whitespace-pre-line">
+          <KeyPointsBox keyPoints={article.keyPoints} summary={article.summary} />
+          <div className="mt-5 text-[15px] text-gray-800 leading-[1.8] whitespace-pre-line">
             {article.content || article.summary}
           </div>
-          <p className="mt-6 pt-4 border-t border-gray-100 text-xs text-gray-400 leading-relaxed">
-            {article.isSample
-              ? '화면 구성을 보여 주기 위한 예시 기사입니다. AI 기사가 준비되면 실제 뉴스로 자동으로 바뀝니다.'
-              : `이 글은 AI(GLM)가 ${article.source} 보도를 바탕으로 한국어로 요약·재구성한 기사입니다. 투자 권유가 아닙니다.`}
-          </p>
+          {article.isSample ? (
+            <p className="mt-6 pt-4 border-t border-gray-100 text-xs text-gray-400 leading-relaxed">
+              화면 구성을 보여 주기 위한 예시 기사입니다. AI 기사가 준비되면 실제 뉴스로 자동으로 바뀝니다.
+            </p>
+          ) : (
+            <SourceBox
+              source={article.source}
+              sourceOriginal={article.sourceOriginal}
+              originalTitle={article.originalTitle}
+              url={article.url}
+              date={article.publishedAt}
+              note="AI가 위 원문을 바탕으로 한국어로 요약·재구성한 기사입니다. 투자 권유가 아닙니다."
+            />
+          )}
         </div>
       </article>
     </div>

@@ -24,6 +24,8 @@ export interface MarketNewsItem {
   publishedAt: string;
   city?: string;      // 지역 언론 기사면 도시 이름 (예: '옌타이')
   pickKind?: string;  // 주간 이슈: 중요 · 필수 · 화제
+  keyPoints?: { label: string; text: string }[]; // 핵심 요약 (새 기사부터)
+  sourceOriginal?: string; // 원문 언론사 이름 (중국어)
 }
 
 /** 서버에 저장된 지수·주가 (실패하면 null → 화면은 예시 데이터 사용) */

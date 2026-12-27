@@ -891,6 +891,16 @@ const MARKET_TOPIC: ArticleTopic = {
   extraRule: "매수·매도 권유나 가격 예측을 하지 마세요.",
 };
 
+// 핵심 요약 항목 정리: [{label, text}] 최대 5개, 한자·외국 글자가 섞인 항목은 버림
+function cleanKeyPoints(v: any) {
+  if (!Array.isArray(v)) return undefined;
+  const list = v
+    .map((p: any) => ({ label: stripHanzi(String(p?.label || "")).trim().slice(0, 12), text: stripHanzi(String(p?.text || "")).trim().slice(0, 200) }))
+    .filter((p: any) => p.text.length >= 5 && !hasForeignScript(p.label + p.text))
+    .slice(0, 5);
+  return list.length >= 2 ? list : undefined;
+}
+
 // 기사 1건 → AI 한국어 기사 (주제와 관련 없으면 null)
 async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) {
   const body = raw.body || (await fetchArticleText(raw.url)) || raw.intro;
@@ -902,7 +912,9 @@ async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) 
   const user =
     `relevant 기준: ${topic.relevance}\n` +
     `형식: {"relevant":true,"category":"${topic.categories.join("|")} 중 하나","title":"한국어 제목(40자 이내)",` +
-    `"summary":"한국어 2문장 요약","content":"한국어 본문 4~6문단(문단 사이는 빈 줄), 600~1000자",` +
+    `"summary":"한국어 2문장 요약",` +
+    `"keyPoints":[{"label":"항목 이름 2~6자(예: 시행일·대상·금액·이유·영향)","text":"원문에 있는 핵심 사실 한 문장"}] (3~5개, 날짜·숫자·대상이 있으면 꼭 넣기),` +
+    `"content":"한국어 본문 4~6문단(문단 사이는 빈 줄), 600~1000자",` +
     `"source":"언론사·기관 이름 한글 표기"}\n\n` +
     `출처: ${raw.source}\n제목: ${raw.title}\n본문:\n${body}`;
 
@@ -937,10 +949,12 @@ async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) 
     id: newsId(raw.url),
     title: stripHanzi(String(result.title)),
     summary: stripHanzi(String(result.summary || "")),
+    keyPoints: cleanKeyPoints(result.keyPoints),
     content: stripHanzi(String(result.content)),
     category: topic.categories.includes(result.category) ? result.category : topic.categories[0],
     originalTitle: raw.title,
     source: result.source && !hasForeignScript(String(result.source)) ? String(result.source) : "중국 현지 언론",
+    sourceOriginal: String(raw.source || ""), // 원문 언론사 이름 (중국어 그대로, 출처 표시용)
     url: raw.url,
     publishedAt: raw.publishedAt,
     ...(raw.city ? { city: raw.city } : {}),

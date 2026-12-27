@@ -3,11 +3,12 @@
 // - 상세: 홈·목록에서 누른 바로 그 글, "목록" 누르면 같은 분류 목록으로
 // - 홈 섹션(BoardSection)도 같은 데이터·같은 줄 모양을 써서 목록과 상세가 어긋나지 않음
 import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from 'react';
-import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye } from 'lucide-react';
+import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket } from 'lucide-react';
 import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
+import { KeyPointsBox, SourceBox } from '../ArticleParts';
 import { BOARD_META, boardDate, useBoardItems, type BoardItem, type BoardKey } from '../../utils/portalBoards';
-import type { GuideBlock } from '../../data/portalGuides';
+import type { GuideBlock, GuideStep } from '../../data/portalGuides';
 
 /** 사이트 안 링크: 'visa:글id' 처럼 다른 게시판 글, 또는 'driverlicense' 같은 페이지 */
 export type BoardLinkHandler = (target: string) => void;
@@ -88,6 +89,8 @@ function SubTabs({ subs, active, onPick, hot }: { subs: string[]; active: string
 }
 
 // ───────── 상세 본문 블록 ─────────
+const STEP_ICONS: Record<NonNullable<GuideStep['icon']>, typeof MapPin> = { map: MapPin, talk: MessagesSquare, pump: Fuel, pay: Wallet, done: CheckCircle2, search: Search, ticket: Ticket };
+
 function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHandler }) {
   return (
     <div className="flex flex-col gap-4">
@@ -129,6 +132,111 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
               <AlertTriangle className="shrink-0 w-4.5 h-4.5 mt-0.5 text-[#e8a300]" />
               <span>{b.warn}</span>
             </div>
+          );
+        if ('apps' in b)
+          return (
+            <div key={i} className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {b.apps.map((a) => (
+                <div key={a.zh} className="flex items-center gap-2.5 p-2.5 rounded-xl border border-gray-200">
+                  <span className="shrink-0 w-10 h-10 rounded-[11px] flex items-center justify-center text-[19px] font-bold" style={{ background: a.color, color: a.text || '#fff' }}>
+                    {a.mark}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[14.5px] font-semibold text-gray-900 leading-tight">{a.name}</span>
+                    <span className="block text-[12px] text-gray-500 leading-tight">{a.zh}</span>
+                    {a.note && <span className="block mt-0.5 text-[11.5px] text-gray-400 leading-tight truncate">{a.note}</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          );
+        if ('table' in b)
+          return (
+            <div key={i} className="-mx-4 px-4 overflow-x-auto">
+              <table className="min-w-[640px] w-full border-collapse text-[14px] leading-snug">
+                <thead>
+                  <tr>
+                    {b.table.head.map((h, n) => (
+                      <th key={n} className={`p-2.5 text-left font-bold text-gray-900 border-b-2 border-gray-900 ${n === 0 ? 'w-[88px]' : ''}`}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.table.rows.map((r, n) => (
+                    <tr key={n} className="border-b border-gray-100 align-top">
+                      {r.map((c, m) => (
+                        <td key={m} className={`p-2.5 ${m === 0 ? 'font-semibold text-gray-500 whitespace-nowrap' : 'text-gray-800'}`}>{c}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        if ('steps' in b)
+          return (
+            <ol key={i} className="flex flex-col gap-3">
+              {b.steps.map((s, n) => {
+                const Icon = STEP_ICONS[s.icon || 'done'];
+                return (
+                  <li key={n} className="flex gap-3 p-3 rounded-xl border border-gray-200">
+                    {s.img ? (
+                      <img src={s.img} alt="" className="shrink-0 w-24 h-44 object-cover object-top rounded-lg border border-gray-200 bg-gray-50" />
+                    ) : (
+                      <span className="shrink-0 w-12 h-12 rounded-full bg-[#eefaf3] text-[#03a94d] flex items-center justify-center">
+                        <Icon className="w-6 h-6" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-bold text-[#03a94d]">{n + 1}단계</div>
+                      <div className="text-[16px] font-bold text-gray-900">{s.title}</div>
+                      {s.keys && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {s.keys.map(([zh, ko]) => (
+                            <span key={zh} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-900 text-white text-[13px]">
+                              {zh} <span className="text-gray-300 text-[12px]">{ko}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed">{s.desc}</p>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          );
+        if ('faq' in b)
+          return (
+            <div key={i} className="border-t border-gray-200">
+              {b.faq.map((f) => (
+                <details key={f.q} className="group border-b border-gray-200">
+                  <summary className="flex items-center gap-2 py-3.5 cursor-pointer list-none">
+                    <span className="shrink-0 text-[16px] font-bold text-[#03a94d]">Q</span>
+                    <span className="flex-1 text-[16px] font-semibold text-gray-900">{f.q}</span>
+                    <ChevronRight className="shrink-0 w-4 h-4 text-gray-400 transition-transform group-open:rotate-90" />
+                  </summary>
+                  <p className="pb-4 pl-6 text-[15px] text-gray-700 leading-relaxed">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          );
+        if ('more' in b)
+          return (
+            <details key={i} className="group rounded-xl border border-gray-200">
+              <summary className="flex items-center justify-between px-4 py-3 cursor-pointer list-none text-[15.5px] font-semibold text-gray-900">
+                {b.more.title}
+                <ChevronRight className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-90" />
+              </summary>
+              <div className="px-4 pb-4 flex flex-col gap-3">
+                {b.more.items.map((m) => (
+                  <div key={m.title}>
+                    <div className="text-[15px] font-bold text-gray-900">{m.title}</div>
+                    <p className="mt-0.5 text-[14.5px] text-gray-700 leading-relaxed">{m.text}</p>
+                  </div>
+                ))}
+              </div>
+            </details>
           );
         return (
           <button key={i} onClick={() => onLink(b.link.page)} className="self-start flex items-center gap-1 px-3.5 py-2 rounded-full border border-[#03a94d] text-[#03a94d] text-[15px] font-medium hover:bg-[#eefaf3]">
@@ -298,8 +406,8 @@ function BoardDetail({
             </div>
             <h1 className="mt-2 text-[20px] sm:text-[23px] font-bold text-gray-900 leading-snug">{item.title}</h1>
             <AuthorLine item={item} stats={stats} />
-            <div className="mt-4 border-t border-gray-100"></div>
-            <div className="mt-4 text-[16.5px] text-gray-900 leading-[1.75] whitespace-pre-line">{item.content || item.summary}</div>
+            <KeyPointsBox keyPoints={item.keyPoints} summary={item.summary} />
+            <div className="mt-5 text-[16.5px] text-gray-900 leading-[1.75] whitespace-pre-line">{item.content || item.summary}</div>
             {item.thumb && <img src={big(item.thumb)} alt="" className="mt-5 w-full aspect-[16/9] object-cover rounded-xl bg-gray-100" />}
             {item.tags && item.tags.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-1.5">
@@ -310,9 +418,14 @@ function BoardDetail({
                 ))}
               </div>
             )}
-            <p className="mt-5 text-[12.5px] text-gray-400 leading-relaxed">
-              출처 {item.source} · AI가 공식 자료를 바탕으로 한국어로 정리한 글이에요. 틀린 내용은 댓글로 알려 주세요.
-            </p>
+            <SourceBox
+              source={item.source}
+              sourceOriginal={item.sourceOriginal}
+              originalTitle={item.originalTitle}
+              url={item.url}
+              date={item.date}
+              note="AI가 위 원문을 바탕으로 한국어로 요약·재구성한 글이에요. 틀린 내용은 댓글로 알려 주세요."
+            />
           </>
         ) : (
           <>
