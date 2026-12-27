@@ -70,13 +70,30 @@ export function PostLinks({ post }: { post: Post }) {
   );
 }
 
+/** 강조 표시: **굵게**, ==형광펜(굵게 + 노란 배경)== */
+function Marked({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*]+\*\*|==[\s\S]+?==)/).map((s, i) =>
+        s.startsWith('**') && s.endsWith('**') ? (
+          <strong key={i} style={{ fontWeight: 700, color: '#111' }}>{s.slice(2, -2)}</strong>
+        ) : s.startsWith('==') && s.endsWith('==') ? (
+          <mark key={i} style={{ background: '#fff3b0', color: '#111', fontWeight: 700, padding: '0 2px', borderRadius: 3 }}>{s.slice(2, -2)}</mark>
+        ) : (
+          s
+        ),
+      )}
+    </>
+  );
+}
+
 /** 글 본문: 줄바꿈 그대로, 본문 안의 [표1]·[표2] 줄은 post.tables 의 표로 바꿔 보여 줌 */
 export function PostBody({ post }: { post: Post }) {
   const parts = (post.content || '').split(/^\[표(\d+)\]$/m);
   return (
     <>
       {parts.map((part, i) => {
-        if (i % 2 === 0) return part.trim() ? <div key={i} style={{ whiteSpace: 'pre-line' }}>{part.replace(/^\n+|\n+$/g, '')}</div> : null;
+        if (i % 2 === 0) return part.trim() ? <div key={i} style={{ whiteSpace: 'pre-line' }}><Marked text={part.replace(/^\n+|\n+$/g, '')} /></div> : null;
         const table = post.tables?.[Number(part) - 1];
         if (!table) return null;
         return (
@@ -94,7 +111,7 @@ export function PostBody({ post }: { post: Post }) {
                   {table.rows.map((r, n) => (
                     <tr key={n}>
                       {r.map((c, m) => (
-                        <td key={m} style={{ padding: '8px 10px', borderBottom: '1px solid #e5e7eb', verticalAlign: 'top', fontWeight: m === 0 ? 600 : 400, whiteSpace: /\d{3,4}-\d{4}/.test(c) ? 'pre' : m === 0 && (table.head.length <= 3 || c.length <= 4) ? 'nowrap' : undefined }}>{c}</td>
+                        <td key={m} style={{ padding: '8px 10px', borderBottom: '1px solid #e5e7eb', verticalAlign: 'top', fontWeight: m === 0 ? 600 : 400, whiteSpace: /\d{3,4}-\d{4}/.test(c) ? 'pre' : m === 0 && c.length <= 6 ? 'nowrap' : undefined }}><Marked text={c} /></td>
                       ))}
                     </tr>
                   ))}
