@@ -18,6 +18,7 @@ export interface BoardItem {
   source: string;
   date: string; // ISO 또는 YYYY-MM-DD
   thumb?: string;
+  story?: Guide['story']; // 안내 글 맨 위 사진 설명
   tags?: string[];
   body?: GuideBlock[]; // 안내 글
   content?: string; // AI 기사 본문

@@ -9,6 +9,7 @@ import { CommentSection } from '../CommentSection';
 import { KeyPointsBox, SourceBox } from '../ArticleParts';
 import { Marked } from '../PostMedia';
 import { BOARD_META, boardDate, useBoardItems, type BoardItem, type BoardKey } from '../../utils/portalBoards';
+import { StorySlides } from '../StorySlides';
 import type { GuideBlock, GuideStep } from '../../data/portalGuides';
 
 /** 사이트 안 링크: 'visa:글id' 처럼 다른 게시판 글, 또는 'driverlicense' 같은 페이지 */
@@ -123,6 +124,18 @@ function StepShot({ img, title }: { img: string; title: string }) {
 
 const STEP_ICONS: Record<NonNullable<GuideStep['icon']>, typeof MapPin> = { map: MapPin, talk: MessagesSquare, pump: Fuel, pay: Wallet, done: CheckCircle2, search: Search, ticket: Ticket };
 
+// 본문 큰 그림 (작성 예시 등): 누르면 새 창에서 크게
+function FigureImg({ src, cap }: { src: string; cap?: string }) {
+  return (
+    <figure>
+      <a href={src} target="_blank" rel="noopener noreferrer">
+        <img src={src} alt={cap || ''} loading="lazy" className="w-full rounded-xl border border-gray-200 bg-gray-50" />
+      </a>
+      {cap && <figcaption className="mt-1.5 text-[13px] text-gray-500">📷 {cap} · 누르면 크게 보여요</figcaption>}
+    </figure>
+  );
+}
+
 function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHandler }) {
   return (
     <div className="flex flex-col gap-4">
@@ -151,6 +164,8 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
               ))}
             </ol>
           );
+        if ('img' in b)
+          return <FigureImg key={i} src={b.img} cap={b.cap} />;
         if ('tip' in b)
           return (
             <div key={i} className="flex gap-2 p-3.5 rounded-lg bg-[#eefaf3] text-[15px] text-gray-800 leading-relaxed">
@@ -260,7 +275,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
                           ))}
                         </div>
                       )}
-                      {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed"><Marked text={s.desc} /></p>}
+                      {s.desc && <p className="mt-1.5 text-[14.5px] text-gray-700 leading-relaxed whitespace-pre-line"><Marked text={s.desc} /></p>}
                       {s.cap && <p className="mt-1.5 text-[13px] text-gray-500 leading-snug">📷 {s.cap}</p>}
                     </div>
                   </li>
@@ -444,6 +459,10 @@ function BoardDetail({
     const others = items.filter((i) => i.id !== item.id);
     return [...others.filter((i) => i.sub === item.sub), ...others.filter((i) => i.sub !== item.sub)].slice(0, 5);
   }, [items, item]);
+  const latest = useMemo(
+    () => (item.body ? items.filter((i) => i.ai && !i.isSample).sort((a, b) => (b.date > a.date ? 1 : -1)).slice(0, 3) : []),
+    [items, item],
+  );
   const [stats, setStats] = useBoardStats(item);
   const commentsRef = useRef<HTMLDivElement>(null);
   const toComments = () => commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -495,7 +514,7 @@ function BoardDetail({
             <h1 className="mt-1 text-[22px] sm:text-[26px] font-bold text-gray-900 leading-snug">{item.title}</h1>
             <AuthorLine item={item} stats={stats} />
             <div className="mt-4 border-t border-gray-100"></div>
-            {item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
+            {item.story?.length ? <StorySlides slides={item.story} /> : item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
             {item.summary && <p className="mt-4 p-4 rounded-lg bg-gray-50 text-[16px] font-medium text-gray-800 leading-relaxed">{item.summary}</p>}
             <div className="mt-4">
               <Blocks blocks={item.body!} onLink={onLink} />
@@ -516,6 +535,19 @@ function BoardDetail({
         )}
         <ReactionBar item={item} stats={stats} setStats={setStats} currentUser={currentUser} onComments={toComments} />
       </article>
+      {latest.length > 0 && (
+        <section className="max-w-5xl mx-auto px-4 mt-8">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[16px] font-bold text-gray-900">{meta.aiSub?.startsWith('최신') ? meta.aiSub : `최신 ${meta.aiSub || '소식'}`}</h2>
+            <span className="text-[12.5px] text-gray-400">바뀐 내용은 여기서 먼저 확인하세요</span>
+          </div>
+          <div className="mt-1 rounded-xl border border-gray-200 px-3">
+            {latest.map((r) => (
+              <BoardRow key={r.id} item={r} onOpen={onOpen} />
+            ))}
+          </div>
+        </section>
+      )}
       <div ref={commentsRef} className="max-w-5xl mx-auto px-4 mt-6 scroll-mt-14">
         <CommentSection pageType={`board-${item.board}`} itemId={item.id} currentUser={currentUser} isAdmin={isAdmin} />
       </div>
