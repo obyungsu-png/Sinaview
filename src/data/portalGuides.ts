@@ -203,7 +203,6 @@ export const VISA_GUIDES: Guide[] = [
               zh: '外国人签证证件申请表',
               file: 'https://zwdt.sh.gov.cn/group1/M00/E0/ED/rBJ9JmmPQ8aAWUwyAAC6AKr_La4133.doc',
               fileNote: '상하이 출입국 공식 빈 양식 (Word) · 지역마다 조금 다를 수 있어요',
-              img: '/visa/residence-form-sample.webp',
               how: ['검정·파란 펜, 영문 이름은 여권과 똑같이 대문자로', '주소는 숙소 등록표와 같게, 회사 이름은 营业执照와 같게', '칸별 설명은 아래 「신청표 작성 방법」을 보세요'],
             } },
           { icon: 'pay', title: '약 7근무일 뒤 수수료 내고 받기', desc: '거류증 수수료 (2026년 1월 동관 공안 공고 기준)\n• 1년 미만 **400위안**\n• 1년 이상~3년 미만 **800위안**\n• 3년 이상~5년 **1000위안**\n처리 기간은 상하이·동관 모두 **7근무일**로 안내해요. 택배로 받을 수 있는 지역도 있어요.' },

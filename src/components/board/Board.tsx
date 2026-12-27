@@ -139,16 +139,11 @@ function StepDocBox({ doc }: { doc: NonNullable<GuideStep['doc']> }) {
         </div>
       </div>
       <div className="mt-2.5 flex flex-col sm:flex-row gap-3">
-        {doc.img ? (
+        {doc.img && (
           <a href={doc.img} target="_blank" rel="noopener noreferrer" className="shrink-0 sm:w-52">
             <img src={doc.img} alt={`${doc.name} 작성 예시`} loading="lazy" className="w-full rounded-md border border-gray-200 bg-white" />
             <span className="mt-1 block text-[12px] text-gray-500">작성 예시 · 누르면 크게</span>
           </a>
-        ) : (
-          <span className="shrink-0 sm:w-52 h-28 rounded-md border-2 border-dashed border-gray-200 bg-white flex flex-col items-center justify-center gap-1 text-gray-400">
-            <Camera className="w-5 h-5" />
-            <span className="text-[12px]">작성 예시 사진 준비 중</span>
-          </span>
         )}
         <div className="min-w-0 flex-1">
           {doc.how && (
