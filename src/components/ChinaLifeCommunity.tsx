@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { ArrowLeft, PenLine, Search, X } from 'lucide-react';
 import { CITY_ROOMS, NAVER_CAFE_URL } from '../config/communityLinks';
 import { Post, BOARD_CATEGORIES, CATEGORY_PAGES } from '../data/chinaLifePosts';
-import { PostMedia, PostLinks } from './PostMedia';
+import { PostMedia, PostLinks, PostBody } from './PostMedia';
 import { useCommunityPosts, deletePost, recordView, fetchPostDetail, toggleLike, addComment, deleteComment, PostComment } from '../utils/community';
 import { WritePostForm } from './WritePostForm';
 import { CityRoomCard, ShareButtons } from './CommunityConnect';
@@ -1318,7 +1318,7 @@ export function ChinaLifeCommunity({ currentUser, isAdmin, onBack, initialPostId
 
               <PostMedia post={selectedPost} />
               <div className="post-content">
-                {selectedPost.content}
+                <PostBody post={selectedPost} />
               </div>
               <PostLinks post={selectedPost} />
 

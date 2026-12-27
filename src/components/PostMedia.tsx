@@ -69,3 +69,42 @@ export function PostLinks({ post }: { post: Post }) {
     </div>
   );
 }
+
+/** 글 본문: 줄바꿈 그대로, 본문 안의 [표1]·[표2] 줄은 post.tables 의 표로 바꿔 보여 줌 */
+export function PostBody({ post }: { post: Post }) {
+  const parts = (post.content || '').split(/^\[표(\d+)\]$/m);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return part.trim() ? <div key={i} style={{ whiteSpace: 'pre-line' }}>{part.replace(/^\n+|\n+$/g, '')}</div> : null;
+        const table = post.tables?.[Number(part) - 1];
+        if (!table) return null;
+        return (
+          <div key={i} style={{ margin: '10px 0 14px' }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', minWidth: table.head.length > 3 ? 560 : undefined, borderCollapse: 'collapse', fontSize: 14, lineHeight: 1.45 }}>
+                <thead>
+                  <tr>
+                    {table.head.map((h, n) => (
+                      <th key={n} style={{ textAlign: 'left', padding: '8px 10px', background: '#f3f6fa', borderBottom: '2px solid #1f2937', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.rows.map((r, n) => (
+                    <tr key={n}>
+                      {r.map((c, m) => (
+                        <td key={m} style={{ padding: '8px 10px', borderBottom: '1px solid #e5e7eb', verticalAlign: 'top', fontWeight: m === 0 ? 600 : 400, whiteSpace: m === 0 && table.head.length <= 3 ? 'nowrap' : undefined }}>{c}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {table.note && <div style={{ marginTop: 4, fontSize: 12, color: '#9ca3af' }}>{table.note}</div>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
