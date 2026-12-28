@@ -23,6 +23,7 @@ import { PopularPosts } from './PopularPosts';
 import { MorningBriefingCard } from './MorningBriefingCard';
 import { signIn } from '../utils/auth';
 import { loadDashboardTabs } from '../utils/dashboardTabs';
+import { MobileStudyAd } from './CenterAdBanner';
 const RegionalNewsWidget    = lazy(() => import('./RegionalNewsWidget').then(m=>({default:m.RegionalNewsWidget})));
 
 const Spinner = () => (
@@ -258,6 +259,9 @@ export function MobileHome({
 
           {/* ─ 서비스 아이콘 8개 ─ */}
           <ServiceIconGrid onSelect={goContent}/>
+
+          {/* ─ 학습센터 광고 (SAT·TOEFL·HSK·입시상담, 누르면 sinaview 안에서 열림) ─ */}
+          <MobileStudyAd onNavigate={onNavigate}/>
 
           {/* ─ 광고 (SHOW_ADS 로 켜고 끔) ─ */}
           {SHOW_ADS && (
