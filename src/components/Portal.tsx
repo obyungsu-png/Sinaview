@@ -55,9 +55,12 @@ const EvPage = lazy(() => import('../pages/EvPage').then(m => ({ default: m.EvPa
 const AutoBrandStrip = lazy(() => import('./AutoAds').then(m => ({ default: m.AutoBrandStrip })));
 const AutoNativeAd = lazy(() => import('./AutoAds').then(m => ({ default: m.AutoNativeAd })));
 const HSKPage = lazy(() => import('../pages/HSKPage').then(m => ({ default: m.HSKPage })));
+const SchoolsPage = lazy(() => import('../pages/SchoolsPage').then(m => ({ default: m.SchoolsPage })));
 
 // 휴대폰 글자 크게(sv-read)에서 빼는 화면: 운전면허(시험지 크기로 따로 맞춤)·학습 도구
-const NO_READ_SCALE = new Set(['driverlicense', 'csm', 'lsm', 'hsk']);
+const NO_READ_SCALE = new Set(['driverlicense', 'csm', 'lsm', 'hsk', 'schools']);
+// 화면 전체를 쓰는 곳: 아래 탭·AI 버튼을 숨김 (운전면허, 한국학교/국제학교 자료)
+const FULL_SCREEN = new Set(['driverlicense', 'schools']);
 
 // 페이지별 하위 URL 매핑 (해시 라우팅: 예) https://사이트/#/driver-license)
 // 정적 호스팅에서도 서버 재작성 없이 동작하도록 해시(#) 기반으로 유지합니다.
@@ -80,6 +83,7 @@ const PAGE_PATH: Record<string, string> = {
   realestate: '/real-estate',
   hsk: '/hsk',
   chinalife: '/community',
+  schools: '/schools',
 };
 const PATH_PAGE: Record<string, string> = Object.fromEntries(
   Object.entries(PAGE_PATH).map(([page, path]) => [path, page])
@@ -358,6 +362,7 @@ export function Portal() {
     wechatlogin: <WeChatLoginPage onBack={handleBackToHome} />,
     realestate: <RealEstatePage onBack={handleBackToHome} />,
     hsk: <HSKPage onBack={handleBackToHome} />,
+    schools: <SchoolsPage onBack={handleBackToHome} />,
     chinalife: <ChinaLifeCommunity currentUser={currentUser} isAdmin={isAdmin} onBack={handleBackToHome} initialPostId={communityPostId} initialCategory={communityCategory} onNavigate={handleNavigate} />,
   };
 
@@ -367,9 +372,9 @@ export function Portal() {
     return (
       <Suspense fallback={<LoadingSpinner />}>
         <div className={readable ? 'sv-read contents' : 'contents'}>{pageMap[currentPage]}</div>
-        <AiAssistantWidget hideFab={currentPage === 'driverlicense'} page={currentPage} />
-        {/* 운전면허는 따로 들어온 사람도 쓰게: 사이트 아래 탭을 숨기고, 운전면허 위의 'sinaview' 버튼으로만 사이트로 나감 */}
-        {currentPage !== 'driverlicense' && <div className="sv-read contents">{bottomNav}</div>}
+        {currentPage !== 'schools' && <AiAssistantWidget hideFab={currentPage === 'driverlicense'} page={currentPage} />}
+        {/* 운전면허·학교 자료는 화면 전체를 씀: 사이트 아래 탭을 숨기고, 위의 'sinaview' 버튼으로만 사이트로 나감 */}
+        {!FULL_SCREEN.has(currentPage) && <div className="sv-read contents">{bottomNav}</div>}
         {authModals}
       </Suspense>
     );

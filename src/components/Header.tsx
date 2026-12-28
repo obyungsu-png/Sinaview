@@ -489,9 +489,9 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   </div>
                 </DropdownMenuItem>
 
-                {/* 한국학교/국제학교 자료 - 사이트 안 교육 › 국제학교 */}
+                {/* 한국학교/국제학교 자료 - sinaview 안에서 학교 자료 사이트(gounive)를 그대로 보여 줌 */}
                 <DropdownMenuItem 
-                  onClick={() => (onOpenBoard ? onOpenBoard('education', undefined, '국제학교') : onNavigate?.('education'))}
+                  onClick={() => onNavigate?.('schools')}
                   className="cursor-pointer hover:bg-green-50 py-3 px-4"
                 >
                   <div className="flex items-center justify-between w-full">

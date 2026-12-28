@@ -92,8 +92,8 @@ const STUDY_LINKS = [
   {label:'HSK',             sub:'중국어 능력 시험',      url:() => localStorage.getItem('hskLinkUrl') || 'https://www.hsk.org.cn', emoji:'🇨🇳'},
   {label:'SAT/TOEFL',       sub:'SAT · TOEFL 시험 준비', url:() => 'https://your-sat-site.com',  emoji:'📝'},
   {label:'AP/IB/A-Level',   sub:'국제 교육 과정',        url:() => 'https://your-apib-site.com', emoji:'🎓'},
-  // 사이트 안: 교육 › 국제학교 안내 글
-  {label:'한국학교/국제학교 자료', sub:'학교 고르기 · 입학 안내', board:'education', boardSub:'국제학교', emoji:'🏫'},
+  // 사이트 안: 학교 자료 사이트(gounive)를 sinaview 화면 안에서 그대로 보여 줌
+  {label:'한국학교/국제학교 자료', sub:'학교 고르기 · 입학 안내', page:'schools', emoji:'🏫'},
 ];
 
 const CONTENT_LABELS = {
@@ -429,7 +429,7 @@ export function MobileHome({
                   <p className="text-[13px] font-semibold text-gray-700">🎓 학습센터</p>
                 </div>
                 {STUDY_LINKS.map((link,i)=>(
-                  <button key={i} onClick={()=>link.board ? onBoardOpen?.(link.board,undefined,link.boardSub) : window.open(link.url(),'_blank')}
+                  <button key={i} onClick={()=>link.page ? onNavigate?.(link.page) : link.board ? onBoardOpen?.(link.board,undefined,link.boardSub) : window.open(link.url(),'_blank')}
                     className="w-full flex items-center justify-between px-4 py-3 border-b border-gray-50 last:border-0">
                     <div className="flex items-center gap-3">
                       <span className="text-lg">{link.emoji}</span>
@@ -479,7 +479,7 @@ export function MobileHome({
                   <p className="text-[13px] font-semibold text-gray-700">🎓 학습센터</p>
                 </div>
                 {STUDY_LINKS.map((link,i)=>(
-                  <button key={i} onClick={()=>link.board ? onBoardOpen?.(link.board,undefined,link.boardSub) : window.open(link.url(),'_blank')}
+                  <button key={i} onClick={()=>link.page ? onNavigate?.(link.page) : link.board ? onBoardOpen?.(link.board,undefined,link.boardSub) : window.open(link.url(),'_blank')}
                     className="w-full flex items-center justify-between px-4 py-3 border-b border-gray-50 last:border-0">
                     <div className="flex items-center gap-3">
                       <span className="text-lg">{link.emoji}</span>
