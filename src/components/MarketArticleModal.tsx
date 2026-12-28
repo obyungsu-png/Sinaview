@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { MarketNewsItem, timeAgo } from '../utils/market';
-import { KeyPointsBox, SourceBox } from './ArticleParts';
+import { KeyPointsBox, HighlightedText, SourceBox } from './ArticleParts';
 
 /** AI가 한국어로 다시 쓴 증권 기사 - 사이트 안에서 바로 읽기 */
 export function MarketArticleModal({ article, onClose }: { article: MarketNewsItem; onClose: () => void }) {
@@ -39,9 +39,7 @@ export function MarketArticleModal({ article, onClose }: { article: MarketNewsIt
             )}
           </div>
           <KeyPointsBox keyPoints={article.keyPoints} summary={article.summary} />
-          <div className="mt-5 text-[15px] text-gray-800 leading-[1.8] whitespace-pre-line">
-            {article.content || article.summary}
-          </div>
+          <HighlightedText className="mt-5 text-[15px] text-gray-800 leading-[1.8]" text={article.content || article.summary} keyPoints={article.keyPoints} />
           {article.isSample ? (
             <p className="mt-6 pt-4 border-t border-gray-100 text-xs text-gray-400 leading-relaxed">
               화면 구성을 보여 주기 위한 예시 기사입니다. AI 기사가 준비되면 실제 뉴스로 자동으로 바뀝니다.

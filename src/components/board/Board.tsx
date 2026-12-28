@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from '
 import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket, Camera, FileText, Download, ExternalLink, Globe } from 'lucide-react';
 import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
-import { KeyPointsBox, SourceBox } from '../ArticleParts';
+import { KeyPointsBox, HighlightedText, SourceBox } from '../ArticleParts';
 import { Marked } from '../PostMedia';
 import { BOARD_META, boardDate, useBoardItems, type BoardItem, type BoardKey } from '../../utils/portalBoards';
 import { StorySlides } from '../StorySlides';
@@ -667,8 +667,8 @@ function BoardDetail({
             </div>
             <h1 className="mt-2 text-[20px] sm:text-[23px] font-bold text-gray-900 leading-snug">{item.title}</h1>
             <AuthorLine item={item} stats={stats} />
-            <KeyPointsBox keyPoints={item.keyPoints} summary={item.summary} image={big(item.thumb)} tag={item.sub} />
-            <div className="mt-5 text-[16.5px] text-gray-900 leading-[1.75] whitespace-pre-line">{item.content || item.summary}</div>
+            <KeyPointsBox keyPoints={item.keyPoints} summary={item.summary} image={big(item.thumb)} tag={item.city || item.sub} />
+            <HighlightedText className="mt-5 text-[16.5px] text-gray-900 leading-[1.75]" text={item.content || item.summary} keyPoints={item.keyPoints} />
             {item.thumb && !(item.keyPoints?.length || item.summary) && <img src={big(item.thumb)} alt="" className="mt-5 w-full aspect-[16/9] object-cover rounded-xl bg-gray-100" />}
             {item.tags && item.tags.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-1.5">
