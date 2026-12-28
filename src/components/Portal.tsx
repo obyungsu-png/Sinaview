@@ -55,12 +55,17 @@ const EvPage = lazy(() => import('../pages/EvPage').then(m => ({ default: m.EvPa
 const AutoBrandStrip = lazy(() => import('./AutoAds').then(m => ({ default: m.AutoBrandStrip })));
 const AutoNativeAd = lazy(() => import('./AutoAds').then(m => ({ default: m.AutoNativeAd })));
 const HSKPage = lazy(() => import('../pages/HSKPage').then(m => ({ default: m.HSKPage })));
-const SchoolsPage = lazy(() => import('../pages/SchoolsPage').then(m => ({ default: m.SchoolsPage })));
+const EmbedSitePage = lazy(() => import('../pages/EmbedSitePage').then(m => ({ default: m.EmbedSitePage })));
 
 // 휴대폰 글자 크게(sv-read)에서 빼는 화면: 운전면허(시험지 크기로 따로 맞춤)·학습 도구
-const NO_READ_SCALE = new Set(['driverlicense', 'csm', 'lsm', 'hsk', 'schools']);
-// 화면 전체를 쓰는 곳: 아래 탭·AI 버튼을 숨김 (운전면허, 한국학교/국제학교 자료)
-const FULL_SCREEN = new Set(['driverlicense', 'schools']);
+// sinaview 안에서 화면 전체로 보여 주는 다른 사이트 (주소창에는 sinaview 주소만 보임)
+const EMBED_SITES: Record<string, { url: string; title: string }> = {
+  schools: { url: 'https://gounive.vercel.app/#/universities', title: '한국학교/국제학교 자료' },
+  hskstudy: { url: 'https://hsk.allmyexam.com/', title: 'HSK' },
+};
+const NO_READ_SCALE = new Set(['driverlicense', 'csm', 'lsm', 'hsk', ...Object.keys(EMBED_SITES)]);
+// 화면 전체를 쓰는 곳: 아래 탭을 숨김 (운전면허, 위의 다른 사이트)
+const FULL_SCREEN = new Set(['driverlicense', ...Object.keys(EMBED_SITES)]);
 
 // 페이지별 하위 URL 매핑 (해시 라우팅: 예) https://사이트/#/driver-license)
 // 정적 호스팅에서도 서버 재작성 없이 동작하도록 해시(#) 기반으로 유지합니다.
@@ -84,6 +89,7 @@ const PAGE_PATH: Record<string, string> = {
   hsk: '/hsk',
   chinalife: '/community',
   schools: '/schools',
+  hskstudy: '/hsk-study',
 };
 const PATH_PAGE: Record<string, string> = Object.fromEntries(
   Object.entries(PAGE_PATH).map(([page, path]) => [path, page])
@@ -362,7 +368,9 @@ export function Portal() {
     wechatlogin: <WeChatLoginPage onBack={handleBackToHome} />,
     realestate: <RealEstatePage onBack={handleBackToHome} />,
     hsk: <HSKPage onBack={handleBackToHome} />,
-    schools: <SchoolsPage onBack={handleBackToHome} />,
+    ...Object.fromEntries(Object.entries(EMBED_SITES).map(([page, site]) => [
+      page, <EmbedSitePage key={page} url={site.url} title={site.title} onBack={handleBackToHome} />,
+    ])),
     chinalife: <ChinaLifeCommunity currentUser={currentUser} isAdmin={isAdmin} onBack={handleBackToHome} initialPostId={communityPostId} initialCategory={communityCategory} onNavigate={handleNavigate} />,
   };
 
@@ -372,7 +380,7 @@ export function Portal() {
     return (
       <Suspense fallback={<LoadingSpinner />}>
         <div className={readable ? 'sv-read contents' : 'contents'}>{pageMap[currentPage]}</div>
-        {currentPage !== 'schools' && <AiAssistantWidget hideFab={currentPage === 'driverlicense'} page={currentPage} />}
+        {!EMBED_SITES[currentPage] && <AiAssistantWidget hideFab={currentPage === 'driverlicense'} page={currentPage} />}
         {/* 운전면허·학교 자료는 화면 전체를 씀: 사이트 아래 탭을 숨기고, 위의 'sinaview' 버튼으로만 사이트로 나감 */}
         {!FULL_SCREEN.has(currentPage) && <div className="sv-read contents">{bottomNav}</div>}
         {authModals}

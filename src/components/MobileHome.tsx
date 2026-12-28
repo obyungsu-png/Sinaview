@@ -89,7 +89,8 @@ const SHORTCUT_ITEMS = [
 
 /* 학습센터 */
 const STUDY_LINKS = [
-  {label:'HSK',             sub:'중국어 능력 시험',      url:() => localStorage.getItem('hskLinkUrl') || 'https://www.hsk.org.cn', emoji:'🇨🇳'},
+  // 사이트 안: HSK 사이트(hsk.allmyexam.com)를 sinaview 화면 안에서 그대로 보여 줌
+  {label:'HSK',             sub:'중국어 능력 시험',      page:'hskstudy', emoji:'🇨🇳'},
   {label:'SAT/TOEFL',       sub:'SAT · TOEFL 시험 준비', url:() => 'https://your-sat-site.com',  emoji:'📝'},
   {label:'AP/IB/A-Level',   sub:'국제 교육 과정',        url:() => 'https://your-apib-site.com', emoji:'🎓'},
   // 사이트 안: 학교 자료 사이트(gounive)를 sinaview 화면 안에서 그대로 보여 줌

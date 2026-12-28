@@ -444,12 +444,9 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56 bg-white shadow-xl">
-                {/* HSK - 외부 링크 */}
+                {/* HSK - sinaview 안에서 HSK 사이트(hsk.allmyexam.com)를 그대로 보여 줌 */}
                 <DropdownMenuItem 
-                  onClick={() => {
-                    const hskUrl = localStorage.getItem('hskLinkUrl') || 'https://www.hsk.org.cn';
-                    window.open(hskUrl, '_blank');
-                  }}
+                  onClick={() => onNavigate?.('hskstudy')}
                   className="cursor-pointer hover:bg-yellow-50 py-3 px-4"
                 >
                   <div className="flex items-center justify-between w-full">
@@ -457,7 +454,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                       <div className="font-semibold text-gray-800">HSK</div>
                       <div className="text-xs text-gray-500">중국어 능력 시험</div>
                     </div>
-                    <span className="text-gray-400 text-xs">🔗</span>
+                    <span className="text-gray-400 text-xs">›</span>
                   </div>
                 </DropdownMenuItem>
                 

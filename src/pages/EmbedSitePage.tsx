@@ -1,11 +1,9 @@
-// 한국학교/국제학교 자료 — 재외국민 특례 사이트(gounive)를 sinaview 안에서 그대로 보여 줌.
+// 다른 사이트(학교 자료·HSK 등)를 sinaview 안에서 화면 전체로 그대로 보여 줌 (복사가 아니라 창으로 연결: 내용은 그 사이트 서버에서 옴).
 // 주소창에는 sinaview 주소만 보이고, 위의 'sinaview' 버튼으로 메인 화면으로 돌아감.
 import { useState } from 'react';
 import { Home } from 'lucide-react';
 
-const SCHOOLS_URL = 'https://gounive.vercel.app/#/universities';
-
-export function SchoolsPage({ onBack }: { onBack: () => void }) {
+export function EmbedSitePage({ url, title, onBack }: { url: string; title: string; onBack: () => void }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-white">
@@ -26,8 +24,8 @@ export function SchoolsPage({ onBack }: { onBack: () => void }) {
           </div>
         )}
         <iframe
-          src={SCHOOLS_URL}
-          title="한국학교/국제학교 자료"
+          src={url}
+          title={title}
           onLoad={() => setLoaded(true)}
           className="absolute inset-0 h-full w-full border-0"
           allow="clipboard-write; fullscreen"
