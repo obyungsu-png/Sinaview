@@ -17,13 +17,16 @@ export type BoardLinkHandler = (target: string) => void;
 
 const big = (url?: string) => url?.replace('w=400&h=250', 'w=800&h=450');
 
+// 목록·검색에는 굵은 글씨(**)·형광펜(==) 기호를 빼고 보여 줌
+const plain = (t?: string) => (t || '').replace(/\*\*|==/g, '');
+
 // ───────── 목록 한 줄 ─────────
 export function BoardRow({ item, onOpen, showSub = true }: { item: BoardItem; onOpen: (item: BoardItem) => void; showSub?: boolean }) {
   return (
     <button onClick={() => onOpen(item)} className="w-full text-left flex gap-3 py-3.5 border-b border-gray-100 last:border-b-0 active:bg-gray-50">
       <div className="flex-1 min-w-0">
         <h3 className="text-[15px] sm:text-[16px] font-medium text-gray-900 leading-snug line-clamp-2">{item.title}</h3>
-        {item.summary && <p className={`mt-1 text-[13.5px] text-gray-600 leading-snug ${item.thumb ? 'line-clamp-1' : 'line-clamp-2'}`}>{item.summary}</p>}
+        {item.summary && <p className={`mt-1 text-[13.5px] text-gray-600 leading-snug ${item.thumb ? 'line-clamp-1' : 'line-clamp-2'}`}>{plain(item.summary)}</p>}
         <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-gray-500 min-w-0">
           {showSub && <span className="shrink-0 text-[#03a94d] font-medium">{item.sub}</span>}
           {showSub && <span className="shrink-0 text-gray-300">·</span>}
@@ -45,7 +48,7 @@ function Headline({ item, onOpen }: { item: BoardItem; onOpen: (item: BoardItem)
       <img src={big(item.thumb)} alt="" className="w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />
       <div className="mt-2.5 text-[12.5px] text-[#03a94d] font-medium">{item.sub}</div>
       <h3 className="mt-0.5 text-[18px] sm:text-[19px] font-bold text-gray-900 leading-snug line-clamp-2 tracking-[-0.03em]">{item.title}</h3>
-      {item.summary && <p className="mt-1 text-[13.5px] text-gray-600 leading-snug line-clamp-2">{item.summary}</p>}
+      {item.summary && <p className="mt-1 text-[13.5px] text-gray-600 leading-snug line-clamp-2">{plain(item.summary)}</p>}
     </button>
   );
 }
@@ -284,11 +287,20 @@ function FigureImg({ src, cap }: { src: string; cap?: string }) {
   );
 }
 
+const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
+
 function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHandler }) {
+  // 소제목이 2개 이상이면 ① ② ③ 번호를 붙여 순서가 보이게 (이미 번호가 있으면 그대로)
+  const heads = blocks.filter((b) => 'h' in b).length;
+  let hn = 0;
   return (
     <div className="flex flex-col gap-4">
       {blocks.map((b, i) => {
-        if ('h' in b) return <h2 key={i} className="mt-4 text-[18px] font-bold text-gray-900">{b.h}</h2>;
+        if ('h' in b) {
+          const num = heads >= 2 && !/^[①-⑳]/.test(b.h) ? CIRCLED[hn] : '';
+          hn++;
+          return <h2 key={i} className="mt-4 text-[18px] font-bold text-gray-900">{num && <span className="mr-1">{num}</span>}{b.h}</h2>;
+        }
         if ('p' in b) return <p key={i} className="text-[17px] text-gray-900 leading-[1.65]"><Marked text={b.p} /></p>;
         if ('ul' in b)
           return (
@@ -695,7 +707,13 @@ function BoardDetail({
             <AuthorLine item={item} stats={stats} />
             <div className="mt-4 border-t border-gray-100"></div>
             {item.story?.length ? <StorySlides key={item.id} slides={item.story} music={item.music} /> : item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
-            {item.summary && <p className="mt-4 p-4 rounded-lg bg-gray-50 text-[16px] font-medium text-gray-800 leading-relaxed">{item.summary}</p>}
+            {/* 한 줄 요약: 굵은 글씨(**)와 노란 형광펜(==)으로 핵심만 눈에 띄게 */}
+            {item.summary && (
+              <section className="mt-5">
+                <h2 className="text-[17px] font-extrabold text-gray-900">한 줄 요약</h2>
+                <p className="mt-1.5 text-[17px] text-gray-800 leading-[1.75]"><Marked text={item.summary} /></p>
+              </section>
+            )}
             <div className="mt-4">
               <Blocks blocks={item.body!} onLink={onLink} />
             </div>
@@ -849,7 +867,7 @@ export function BoardPage({
 
   const term = q.trim().toLowerCase();
   const shown = items.filter(
-    (i) => (sub === '전체' || i.sub === sub) && (!term || [i.title, i.summary, ...(i.tags ?? [])].some((t) => t?.toLowerCase().includes(term))),
+    (i) => (sub === '전체' || i.sub === sub) && (!term || [i.title, plain(i.summary), ...(i.tags ?? [])].some((t) => t?.toLowerCase().includes(term))),
   );
   const head = !term && shown[0]?.thumb ? shown[0] : null;
   const rest = head ? shown.slice(1) : shown;

@@ -2,8 +2,8 @@
 // video(빌리빌리 BV 번호)가 있으면 영상, 없으면 images를 한 장씩 넘겨 보는 그림으로 보여 줌.
 // 넘기기는 사진 안에서: 양옆 둥근 화살표(컴퓨터는 마우스 올리면), 위쪽 진행 막대, 휴대폰은 손가락으로 밀기
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink, Music } from 'lucide-react';
-import { StorySlides, useBgm } from './StorySlides';
+import { ChevronLeft, ChevronRight, ExternalLink, Music, Pause, Play } from 'lucide-react';
+import { BGM, StorySlides, useBgm } from './StorySlides';
 import type { Post } from '../data/chinaLifePosts';
 
 const biliEmbed = (bv: string) =>
@@ -13,15 +13,19 @@ const AUTO_MS = 4500; // 그림 자동 넘김 간격
 
 export function PostMedia({ post }: { post: Post }) {
   const [i, setI] = useState(0);
-  const [hold, setHold] = useState(false); // 마우스를 올려 두거나 손가락으로 끄는 동안 멈춤
+  const [hover, setHold] = useState(false); // 마우스를 올려 두거나 손가락으로 끄는 동안 멈춤
+  const [paused, setPaused] = useState(false); // 왼쪽 아래 멈춤 버튼
+  const hold = hover || paused;
   const [dx, setDx] = useState(0); // 밀고 있는 거리
   const drag = useRef<{ x: number; y: number; dx: number; on: boolean } | null>(null);
   const [run, setRun] = useState(0); // 멈췄다 다시 갈 때 막대도 처음부터 (타이머와 맞춤)
   useEffect(() => {
     if (!hold) setRun((r) => r + 1);
   }, [hold]);
-  const music = useBgm(post.music ?? '');
   const count = post.video ? 0 : post.images?.length ?? 0;
+  // 사진이 여러 장이면 음악을 따로 안 정해도 기본 음악 (사진 한 장은 음악 없이 그대로)
+  const musicSrc = post.music ?? (count > 1 ? BGM : '');
+  const music = useBgm(musicSrc);
   useEffect(() => {
     if (count < 2 || hold) return;
     // 손으로 넘기면 i 가 바뀌어 타이머가 처음부터 다시 시작됨
@@ -120,7 +124,20 @@ export function PostMedia({ post }: { post: Post }) {
           </button>
         </>
       )}
-      {post.music && (
+      {many && (
+        // 왼쪽 아래: 멈춤/재생 + 몇 번째 사진 (비자 슬라이드와 같은 모양)
+        <div className="absolute left-3 bottom-3 z-10 flex items-center gap-2">
+          <button
+            onClick={() => setPaused((v) => !v)}
+            aria-label={paused ? '다시 넘기기' : '멈추기'}
+            className="w-8 h-8 rounded-full bg-black/45 text-white flex items-center justify-center"
+          >
+            {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+          </button>
+          <span className="rounded-full bg-black/35 px-2 py-0.5 text-[12px] text-white">{i + 1}/{imgs.length}</span>
+        </div>
+      )}
+      {musicSrc && (
         // 비자 슬라이드와 같은 모양·같은 자리 (오른쪽 아래)
         <button
           onClick={music.toggle}
