@@ -66,7 +66,7 @@ const EMBED_SITES: Record<string, { url: string; title: string }> = {
   hskstudy: { url: 'https://hsk.sinaview.com/', title: 'HSK' },
   sat: { url: 'https://sat.sinaview.com/', title: 'SAT' },
   toefl: { url: 'https://toefl.sinaview.com/', title: 'TOEFL' },
-  schoolgrades: { url: 'https://allmyexam.com/', title: '한국학교/국제학교 내신' },
+  schoolgrades: { url: 'https://exam.sinaview.com/', title: '한국학교/국제학교 내신' },
 };
 const NO_READ_SCALE = new Set(['driverlicense', 'csm', 'lsm', 'hsk', ...Object.keys(EMBED_SITES)]);
 // 화면 전체를 쓰는 곳: 아래 탭을 숨김 (운전면허, 위의 다른 사이트)
