@@ -61,8 +61,9 @@ const EmbedSitePage = lazy(() => import('../pages/EmbedSitePage').then(m => ({ d
 // sinaview 안에서 화면 전체로 보여 주는 다른 사이트 (주소창에는 sinaview 주소만 보임)
 // 각 사이트의 sinaview 하위 주소를 씀 — 원래 주소(hsk.allmyexam.com 등)와 같은 사이트지만,
 // 같은 sinaview 주소라 브라우저가 로그인 쿠키·저장을 막지 않음 (아이폰·위챗 포함)
-const EMBED_SITES: Record<string, { url: string; title: string }> = {
-  schools: { url: 'https://school.sinaview.com/#/universities', title: '특례/해외고/조기귀국' },
+// deep: 하위 화면 주소 (예: #/schools/stay → 학교 사이트의 #/stay 체류기간 계산기)
+const EMBED_SITES: Record<string, { url: string; title: string; deep?: (sub: string) => string }> = {
+  schools: { url: 'https://school.sinaview.com/#/universities', title: '특례/해외고/조기귀국', deep: (sub) => `https://school.sinaview.com/#/${sub}` },
   hskstudy: { url: 'https://hsk.sinaview.com/', title: 'HSK' },
   sat: { url: 'https://sat.sinaview.com/', title: 'SAT' },
   toefl: { url: 'https://toefl.sinaview.com/', title: 'TOEFL' },
@@ -110,6 +111,14 @@ const readHashPage = (): string => {
   const sub = Object.keys(PATH_PAGE).find(p => p !== '/' && path.startsWith(p + '/'));
   return sub ? PATH_PAGE[sub] : 'main';
 };
+// 다른 사이트 화면의 주소: 지금 sinaview 주소가 #/schools/stay 처럼 하위 화면이면 그 화면으로
+const embedUrl = (page: string) => {
+  const site = EMBED_SITES[page];
+  const base = PAGE_PATH[page] + '/';
+  const path = typeof window === 'undefined' ? '' : window.location.hash.replace(/^#/, '');
+  const sub = path.startsWith(base) ? path.slice(base.length) : '';
+  return sub && site.deep ? site.deep(sub) : site.url;
+};
 const writeHash = (page: string) => {
   if (typeof window === 'undefined') return;
   const path = PAGE_PATH[page] ?? '/';
@@ -148,6 +157,7 @@ export function Portal() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [showCalendar, setShowCalendar] = useState(true);
   const [currentPage, setCurrentPage] = useState<string>(() => readHashPage());
+  const [, setHashTick] = useState(0); // 같은 화면 안에서 하위 주소만 바뀔 때도 다시 그림 (#/schools/stay → #/schools/return)
   const [isNStudyHubOpen, setIsNStudyHubOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
@@ -164,7 +174,7 @@ export function Portal() {
   }, [currentPage]);
 
   useEffect(() => {
-    const onHashChange = () => setCurrentPage(readHashPage());
+    const onHashChange = () => { setCurrentPage(readHashPage()); setHashTick((t) => t + 1); };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -284,8 +294,13 @@ export function Portal() {
   // 글 안의 링크: 'visa:글id' → 그 게시판 글, 'driverlicense' 같은 이름 → 그 화면
   const handleBoardLink = (to: string) => {
     const [b, id] = to.split(':');
+    const embed = to.split('/')[0];
     if (id && b in BOARD_PAGE) openBoard(b as BoardKey, id);
-    else handleNavigate(to);
+    else if (to.includes('/') && EMBED_SITES[embed]) {
+      // 글 속 링크 'schools/stay' → sinaview 안의 학교 자료 화면, 그중 체류기간 계산기
+      window.location.hash = PAGE_PATH[embed] + to.slice(embed.length);
+      handleNavigate(embed);
+    } else handleNavigate(to);
   };
   const handleVisaArticleClick = (article: { id: string }) => openBoard('visa', article.id);
   const handleEducationArticleClick = (article: { id: string }) => openBoard('education', article.id);
@@ -377,7 +392,7 @@ export function Portal() {
     realestate: <RealEstatePage onBack={handleBackToHome} />,
     hsk: <HSKPage onBack={handleBackToHome} />,
     ...Object.fromEntries(Object.entries(EMBED_SITES).map(([page, site]) => [
-      page, <EmbedSitePage key={page} url={site.url} title={site.title} onBack={handleBackToHome} />,
+      page, <EmbedSitePage key={page + embedUrl(page)} url={embedUrl(page)} title={site.title} onBack={handleBackToHome} />,
     ])),
     chinalife: <ChinaLifeCommunity currentUser={currentUser} isAdmin={isAdmin} onBack={handleBackToHome} initialPostId={communityPostId} initialCategory={communityCategory} onNavigate={handleNavigate} />,
   };
