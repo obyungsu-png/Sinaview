@@ -79,7 +79,7 @@ export function EvPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="min-h-screen bg-white pb-16">
       <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-100">
-        <div className="max-w-3xl mx-auto h-14 px-3 flex items-center gap-2">
+        <div className="max-w-5xl mx-auto h-14 px-3 flex items-center gap-2">
           <button onClick={brand ? () => goEv() : onBack} aria-label="뒤로" className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100">
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -87,7 +87,7 @@ export function EvPage({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-4">
+      <div className="max-w-5xl mx-auto px-4">
         {brand ? (
           <section className="mt-4 rounded-2xl bg-[#f6f7f9] overflow-hidden sm:flex">
             <div className="p-5 sm:flex-1">
