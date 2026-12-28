@@ -11,7 +11,6 @@ import { CommunityNavContext } from './MemberStories';
 import { syncCurrentUser, signOut } from '../utils/auth';
 
 // Lazy load LoginModal (only shown on user click)
-import { StudyCenterBanner } from './StudyCenterBanner';
 const LoginModal = lazy(() => import('./LoginModal').then(m => ({ default: m.LoginModal })));
 
 // Lazy load ALL section components
@@ -436,10 +435,6 @@ export function Portal() {
       
       {/* 휴대폰: 양옆 여백은 카드(mx-3)만 — 화면을 넓게 씀 */}
       <main className="max-w-7xl mx-auto px-0.5 py-3 lg:px-4 lg:py-6">
-        {/* 학습센터: 홈 맨 위 가로 배너 (휴대폰은 MobileHome 안에서) */}
-        <div className="hidden lg:block mb-6">
-          <StudyCenterBanner onNavigate={handleNavigate} />
-        </div>
         {/* Desktop Layout */}
         <div className="hidden lg:block space-y-6">
           <div className="grid grid-cols-10 gap-6">
