@@ -8,6 +8,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from './ui/dropdown-menu';
 
 interface HeaderProps {
@@ -458,19 +461,31 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   </div>
                 </DropdownMenuItem>
                 
-                {/* SAT/TOEFL - 외부 링크 */}
-                <DropdownMenuItem 
-                  onClick={() => window.open('https://your-sat-site.com', '_blank')}
-                  className="cursor-pointer hover:bg-blue-50 py-3 px-4"
-                >
-                  <div className="flex items-center justify-between w-full">
+                {/* SAT/TOEFL - 하위 메뉴: SAT · TOEFL 사이트를 sinaview 안에서 그대로 보여 줌 */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="cursor-pointer hover:bg-blue-50 focus:bg-blue-50 data-[state=open]:bg-blue-50 py-3 px-4 [&>svg]:size-3.5 [&>svg]:text-gray-400">
                     <div>
                       <div className="font-semibold text-gray-800">SAT/TOEFL</div>
                       <div className="text-xs text-gray-500">SAT · TOEFL 시험 준비</div>
                     </div>
-                    <span className="text-gray-400 text-xs">🔗</span>
-                  </div>
-                </DropdownMenuItem>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-52 bg-white shadow-xl">
+                    {([
+                      ['sat', 'SAT', '실전 문제 · 한국어 해설'],
+                      ['toefl', 'TOEFL', 'TPO · 스피킹 자료'],
+                    ] as const).map(([page, label, sub]) => (
+                      <DropdownMenuItem key={page} onClick={() => onNavigate?.(page)} className="cursor-pointer hover:bg-blue-50 py-3 px-4">
+                        <div className="flex items-center justify-between w-full">
+                          <div>
+                            <div className="font-semibold text-gray-800">{label}</div>
+                            <div className="text-xs text-gray-500">{sub}</div>
+                          </div>
+                          <span className="text-gray-400 text-xs">›</span>
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
                 
                 {/* AP/IB/A-Level - 외부 링크 */}
                 <DropdownMenuItem 
@@ -494,7 +509,21 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   <div className="flex items-center justify-between w-full">
                     <div>
                       <div className="font-semibold text-gray-800">한국학교/국제학교 자료</div>
-                      <div className="text-xs text-gray-500">학교 고르기 · 입학 안내</div>
+                      <div className="text-xs text-gray-500">입시상담</div>
+                    </div>
+                    <span className="text-gray-400 text-xs">›</span>
+                  </div>
+                </DropdownMenuItem>
+
+                {/* 한국학교/국제학교 내신 - sinaview 안에서 allmyexam.com을 그대로 보여 줌 */}
+                <DropdownMenuItem 
+                  onClick={() => onNavigate?.('schoolgrades')}
+                  className="cursor-pointer hover:bg-green-50 py-3 px-4"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div>
+                      <div className="font-semibold text-gray-800">한국학교/국제학교 내신</div>
+                      <div className="text-xs text-gray-500">내신 · AP · IB 준비</div>
                     </div>
                     <span className="text-gray-400 text-xs">›</span>
                   </div>

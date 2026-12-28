@@ -62,6 +62,9 @@ const EmbedSitePage = lazy(() => import('../pages/EmbedSitePage').then(m => ({ d
 const EMBED_SITES: Record<string, { url: string; title: string }> = {
   schools: { url: 'https://gounive.vercel.app/#/universities', title: '한국학교/국제학교 자료' },
   hskstudy: { url: 'https://hsk.allmyexam.com/', title: 'HSK' },
+  sat: { url: 'https://sat.allmyexam.com/', title: 'SAT' },
+  toefl: { url: 'https://toefl.allmyexam.com/', title: 'TOEFL' },
+  schoolgrades: { url: 'https://allmyexam.com/', title: '한국학교/국제학교 내신' },
 };
 const NO_READ_SCALE = new Set(['driverlicense', 'csm', 'lsm', 'hsk', ...Object.keys(EMBED_SITES)]);
 // 화면 전체를 쓰는 곳: 아래 탭을 숨김 (운전면허, 위의 다른 사이트)
@@ -90,6 +93,9 @@ const PAGE_PATH: Record<string, string> = {
   chinalife: '/community',
   schools: '/schools',
   hskstudy: '/hsk-study',
+  sat: '/sat',
+  toefl: '/toefl',
+  schoolgrades: '/school-grades',
 };
 const PATH_PAGE: Record<string, string> = Object.fromEntries(
   Object.entries(PAGE_PATH).map(([page, path]) => [path, page])

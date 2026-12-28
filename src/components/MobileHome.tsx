@@ -91,11 +91,51 @@ const SHORTCUT_ITEMS = [
 const STUDY_LINKS = [
   // 사이트 안: HSK 사이트(hsk.allmyexam.com)를 sinaview 화면 안에서 그대로 보여 줌
   {label:'HSK',             sub:'중국어 능력 시험',      page:'hskstudy', emoji:'🇨🇳'},
-  {label:'SAT/TOEFL',       sub:'SAT · TOEFL 시험 준비', url:() => 'https://your-sat-site.com',  emoji:'📝'},
+  // 누르면 펼쳐서 SAT · TOEFL 중 하나를 고름 (둘 다 sinaview 화면 안에서 그대로 보여 줌)
+  {label:'SAT/TOEFL',       sub:'SAT · TOEFL 시험 준비', emoji:'📝', children:[
+    {label:'SAT',   sub:'실전 문제 · 한국어 해설', page:'sat'},
+    {label:'TOEFL', sub:'TPO · 스피킹 자료',     page:'toefl'},
+  ]},
   {label:'AP/IB/A-Level',   sub:'국제 교육 과정',        url:() => 'https://your-apib-site.com', emoji:'🎓'},
   // 사이트 안: 학교 자료 사이트(gounive)를 sinaview 화면 안에서 그대로 보여 줌
-  {label:'한국학교/국제학교 자료', sub:'학교 고르기 · 입학 안내', page:'schools', emoji:'🏫'},
+  {label:'한국학교/국제학교 자료', sub:'입시상담', page:'schools', emoji:'🏫'},
+  {label:'한국학교/국제학교 내신', sub:'내신 · AP · IB 준비', page:'schoolgrades', emoji:'📚'},
 ];
+
+/* 학습센터 목록 (휴대폰 내정보 화면) — 하위 항목(children)이 있으면 눌러서 펼침 */
+function StudyLinkList({ onNavigate, onBoardOpen }) {
+  const [open, setOpen] = useState(null);
+  const go = (link) => link.children ? setOpen(o => (o === link.label ? null : link.label))
+    : link.page ? onNavigate?.(link.page)
+    : link.board ? onBoardOpen?.(link.board, undefined, link.boardSub)
+    : window.open(link.url(), '_blank');
+  return STUDY_LINKS.map((link, i) => (
+    <div key={i} className="border-b border-gray-50 last:border-0">
+      <button onClick={() => go(link)} className="w-full flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-3">
+          <span className="text-lg">{link.emoji}</span>
+          <div className="text-left">
+            <p className="text-[13px] text-gray-800 font-medium">{link.label}</p>
+            <p className="text-[10px] text-gray-400">{link.sub}</p>
+          </div>
+        </div>
+        {link.children ? <ChevronRight className={`w-4 h-4 text-gray-300 transition-transform ${open === link.label ? 'rotate-90' : ''}`}/>
+          : link.board || link.page ? <ChevronRight className="w-4 h-4 text-gray-300"/>
+          : <ExternalLink className="w-3.5 h-3.5 text-gray-300"/>}
+      </button>
+      {link.children && open === link.label && (
+        <div className="flex gap-2 pl-12 pr-4 pb-3">
+          {link.children.map(c => (
+            <button key={c.page} onClick={() => onNavigate?.(c.page)} className="flex-1 rounded-xl bg-gray-50 active:bg-gray-100 px-3 py-2.5 text-left">
+              <p className="text-[13px] font-semibold text-gray-800">{c.label}</p>
+              <p className="text-[10px] text-gray-400">{c.sub}</p>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  ));
+}
 
 const CONTENT_LABELS = {
   news:'중국소식', visa:'비자/서류', education:'교육', yellow:'엘로우 페이지',
@@ -429,19 +469,7 @@ export function MobileHome({
                 <div className="px-4 py-3 border-b border-gray-50">
                   <p className="text-[13px] font-semibold text-gray-700">🎓 학습센터</p>
                 </div>
-                {STUDY_LINKS.map((link,i)=>(
-                  <button key={i} onClick={()=>link.page ? onNavigate?.(link.page) : link.board ? onBoardOpen?.(link.board,undefined,link.boardSub) : window.open(link.url(),'_blank')}
-                    className="w-full flex items-center justify-between px-4 py-3 border-b border-gray-50 last:border-0">
-                    <div className="flex items-center gap-3">
-                      <span className="text-lg">{link.emoji}</span>
-                      <div className="text-left">
-                        <p className="text-[13px] text-gray-800 font-medium">{link.label}</p>
-                        <p className="text-[10px] text-gray-400">{link.sub}</p>
-                      </div>
-                    </div>
-                    {link.board ? <ChevronRight className="w-4 h-4 text-gray-300"/> : <ExternalLink className="w-3.5 h-3.5 text-gray-300"/>}
-                  </button>
-                ))}
+                <StudyLinkList onNavigate={onNavigate} onBoardOpen={onBoardOpen}/>
               </div>
 
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-50">
@@ -479,19 +507,7 @@ export function MobileHome({
                 <div className="px-4 py-3 border-b border-gray-50">
                   <p className="text-[13px] font-semibold text-gray-700">🎓 학습센터</p>
                 </div>
-                {STUDY_LINKS.map((link,i)=>(
-                  <button key={i} onClick={()=>link.page ? onNavigate?.(link.page) : link.board ? onBoardOpen?.(link.board,undefined,link.boardSub) : window.open(link.url(),'_blank')}
-                    className="w-full flex items-center justify-between px-4 py-3 border-b border-gray-50 last:border-0">
-                    <div className="flex items-center gap-3">
-                      <span className="text-lg">{link.emoji}</span>
-                      <div className="text-left">
-                        <p className="text-[13px] text-gray-800 font-medium">{link.label}</p>
-                        <p className="text-[10px] text-gray-400">{link.sub}</p>
-                      </div>
-                    </div>
-                    {link.board ? <ChevronRight className="w-4 h-4 text-gray-300"/> : <ExternalLink className="w-3.5 h-3.5 text-gray-300"/>}
-                  </button>
-                ))}
+                <StudyLinkList onNavigate={onNavigate} onBoardOpen={onBoardOpen}/>
               </div>
             </div>
           )}
