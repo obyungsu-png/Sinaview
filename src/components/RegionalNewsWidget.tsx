@@ -247,8 +247,8 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
   }
 
   return (
-    <Card className="p-4 gap-2 lg:gap-6">
-      <div className="lg:mb-4">
+    <Card className="p-4 gap-2 lg:gap-3">
+      <div>
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-2">
             <h2 className="text-[15px] lg:text-lg font-semibold text-gray-900">📰 지역 소식</h2>
@@ -257,7 +257,7 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
         </div>
         
         {/* 지역 선택 탭 */}
-        <div className="lg:mb-4">
+        <div>
           <div className="text-[11px] lg:text-xs text-gray-500 mb-2">지역 선택</div>
           <div className="flex flex-wrap gap-1.5">
             {sortedRegions.map((region) => (
@@ -277,42 +277,20 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
         </div>
       </div>
 
-      {/* 지역 소식 목록 */}
-      <div className="space-y-1 lg:space-y-3">
-        {currentNews.slice(0, 3).map((news) => (
-          <div key={news.id} className="group cursor-pointer hover:bg-gray-50 px-1 py-2 lg:p-2.5 rounded-lg transition-colors border-b border-gray-100 last:border-b-0">
-            <div className="flex items-start justify-between mb-1.5">
-              <div className="flex-1">
-                <div className="flex items-center space-x-2 mb-1">
-                  <span className={`px-1.5 lg:px-2 py-0.5 text-[10px] lg:text-xs rounded font-medium ${
-                    news.category === '행사' ? 'bg-orange-100 text-orange-700' :
-                    news.category === '생활' ? 'bg-blue-100 text-blue-700' :
-                    news.category === '교육' ? 'bg-blue-100 text-blue-700' :
-                    news.category === '문화' ? 'bg-orange-100 text-orange-700' :
-                    news.category === '스포츠' ? 'bg-orange-100 text-orange-700' :
-                    news.category === '경제' ? 'bg-gray-100 text-gray-700' :
-                    news.category === '모임' ? 'bg-gray-100 text-gray-700' :
-                    news.category === '서비스' ? 'bg-blue-100 text-blue-700' :
-                    'bg-gray-100 text-gray-700'
-                  }`}>
-                    {news.category}
-                  </span>
-                </div>
-                <h4 className="text-[13px] lg:text-sm text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1 font-medium mb-1.5">
-                  {news.title}
-                </h4>
-                <div className="flex items-center space-x-3 text-[11px] lg:text-xs text-gray-500">
-                  <span>{news.date}</span>
-                  {news.views != null && <span>👁️ {news.views.toLocaleString()}</span>}
-                </div>
-              </div>
-            </div>
-          </div>
+      {/* 지역 소식 목록: 번호 + 제목 한 줄씩 촘촘하게 (추천 뉴스와 같은 모양) */}
+      <ol className="-mt-1 divide-y divide-gray-100">
+        {currentNews.slice(0, 5).map((news, n) => (
+          <li key={news.id}>
+            <button onClick={onMoreClick} className="group w-full flex items-start gap-3 py-3 text-left">
+              <span className={`w-4 shrink-0 text-center text-[16px] font-bold leading-snug ${n < 3 ? 'text-teal-600' : 'text-gray-400'}`}>{n + 1}</span>
+              <span className="min-w-0 text-[14.5px] text-gray-800 leading-snug line-clamp-2 break-keep group-hover:text-teal-600 transition-colors">{news.title}</span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ol>
 
       {/* Footer */}
-      <div className="lg:mt-4 pt-3 border-t border-gray-200">
+      <div className="pt-3 border-t border-gray-200">
         <button 
           onClick={onMoreClick}
           className="w-full text-[13px] lg:text-sm text-gray-500 hover:text-gray-700 text-center transition-colors"
