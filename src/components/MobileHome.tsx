@@ -6,6 +6,7 @@ import {
   Eye, EyeOff, ArrowLeft, ExternalLink, Play, Briefcase, PenLine, CloudSun
 } from 'lucide-react';
 
+import { StudyCenterBanner } from './StudyCenterBanner';
 const VisaDocumentSection   = lazy(() => import('./VisaDocumentSection').then(m=>({default:m.VisaDocumentSection})));
 const EducationSection      = lazy(() => import('./EducationSection').then(m=>({default:m.EducationSection})));
 const YellowPagesSection    = lazy(() => import('./YellowPagesSection').then(m=>({default:m.YellowPagesSection})));
@@ -247,6 +248,9 @@ export function MobileHome({
       {/* ══ 홈 ══ */}
       {bottomTab==='home' && (
         <div>
+
+          {/* ─ 학습센터 (가로로 밀어서 보기) ─ */}
+          <div className="mx-3 mb-3"><StudyCenterBanner onNavigate={onNavigate}/></div>
 
           {/* ─ 아침 브리핑 (AI, 없으면 숨김) ─ */}
           <div className="mx-3 mb-3 empty:hidden"><MorningBriefingCard /></div>
