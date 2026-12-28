@@ -2,14 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { Card } from './ui/card';
 import { cityInText, cityOf, pickCityName, useUserRegion } from '../utils/region';
 import { useAiArticles } from '../utils/aiContent';
+import { useCommunityPosts } from '../utils/community';
+
+// 게시판 글 제목 앞 말머리: 이게 있고 지역을 고른 글만 '지역 소식'에 나옴 (예: "[행사] 한인회 송년회 12월 20일")
+const LOCAL_TAG = /^\s*\[(행사|소식|공지|모임|생활|교육|문화|경제|스포츠)\]\s*(.+)$/;
 
 interface RegionalNewsWidgetProps {
   onMoreClick?: () => void;
+  /** 중국소식 기사 열기 (id: 'ai-…') */
+  onOpenNews?: (id: string) => void;
+  /** 게시판 글 열기 */
+  onOpenPost?: (id: number) => void;
   /** 휴대폰 홈: 지역은 가로로 넘기는 한 줄 탭, 소식은 게시판 목록과 같은 줄 모양 */
   variant?: 'mobile';
 }
 
-export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetProps) {
+export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, variant }: RegionalNewsWidgetProps) {
   const [activeRegion, setActiveRegion] = useState('대련');
   const [userRegion, setUserRegion] = useState('');
 
@@ -191,14 +199,25 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
     ]
   };
 
-  // 서버 AI 기사 중 이 도시 소식(지역 언론)을 먼저, 그다음 지역 게시글
+  // 1) 직접 쓴 지역 소식: 게시판 글 중 '지역'을 고르고 제목 앞에 [행사]·[소식] 같은 말머리를 단 글
+  // 2) 서버 AI 기사 중 이 도시 소식(지역 언론)
+  // 3) 그래도 5개가 안 되면 예시 소식으로 채움 (누르면 지역 소식 목록으로)
   const aiNews = useAiArticles('/news/china');
+  const posts = useCommunityPosts();
   const city = cityOf(activeRegion)?.key;
+  const ownPosts = posts
+    .filter((p) => city && cityOf(p.city)?.key === city && LOCAL_TAG.test(p.title))
+    .map((p) => {
+      const [, tag, rest] = p.title.match(LOCAL_TAG)!;
+      return { id: 'post-' + p.id, postId: p.id, title: rest, category: tag, date: String(p.date).slice(5).replace('.', '-'), views: p.views as number | undefined };
+    });
   const localAi = aiNews
     .filter((a) => !a.isSample && city && (cityOf(a.city)?.key ?? cityInText(`${a.originalTitle} ${a.title}`)?.key) === city)
-    .slice(0, 2)
-    .map((a) => ({ id: 'ai-' + (a.id || a.url), title: a.title, category: '현지뉴스', date: a.publishedAt.slice(5, 10), views: undefined as number | undefined }));
-  const currentNews: any[] = [...localAi, ...(regionalNews[activeRegion] || regionalNews['대련'])];
+    .map((a) => ({ id: 'ai-' + (a.id || a.url), newsId: 'ai-' + (a.id || a.url), title: a.title, category: '현지뉴스', date: a.publishedAt.slice(5, 10), views: undefined as number | undefined }));
+  const currentNews: any[] = [...ownPosts, ...localAi, ...(regionalNews[activeRegion] || regionalNews['대련'])];
+  // 누르면: 직접 쓴 글 → 그 글, 기사 → 그 기사, 예시 → 지역 소식 목록
+  const openItem = (news: any) =>
+    news.postId != null && onOpenPost ? onOpenPost(news.postId) : news.newsId && onOpenNews ? onOpenNews(news.newsId) : onMoreClick?.();
 
   if (variant === 'mobile') {
     return (
@@ -225,7 +244,7 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
         </div>
         <div className="px-4">
           {currentNews.slice(0, 3).map((news) => (
-            <div key={news.id} className="py-3.5 border-b border-gray-100 last:border-b-0">
+            <button key={news.id} onClick={() => openItem(news)} className="block w-full text-left py-3.5 border-b border-gray-100 last:border-b-0">
               <h3 className="text-[16px] text-gray-900 leading-snug line-clamp-2 break-keep">{news.title}</h3>
               <div className="mt-1.5 flex items-center gap-1.5 text-[13.5px] text-gray-500">
                 <span className="text-[#03a94d] font-medium">{news.category}</span>
@@ -236,7 +255,7 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
                 {news.views != null && <span className="text-gray-300">·</span>}
                 {news.views != null && <span>조회 {news.views.toLocaleString()}</span>}
               </div>
-            </div>
+            </button>
           ))}
         </div>
         <button onClick={onMoreClick} className="w-full py-3.5 border-t border-gray-100 text-[15px] text-gray-600">
@@ -281,7 +300,7 @@ export function RegionalNewsWidget({ onMoreClick, variant }: RegionalNewsWidgetP
       <ol className="-mt-1 divide-y divide-gray-100">
         {currentNews.slice(0, 5).map((news, n) => (
           <li key={news.id}>
-            <button onClick={onMoreClick} className="group w-full flex items-start gap-3 py-3 text-left">
+            <button onClick={() => openItem(news)} className="group w-full flex items-start gap-3 py-3 text-left">
               <span className={`w-4 shrink-0 text-center text-[16px] font-bold leading-snug ${n < 3 ? 'text-teal-600' : 'text-gray-400'}`}>{n + 1}</span>
               <span className="min-w-0 text-[14.5px] text-gray-800 leading-snug line-clamp-2 break-keep group-hover:text-teal-600 transition-colors">{news.title}</span>
             </button>

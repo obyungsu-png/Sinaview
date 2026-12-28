@@ -546,7 +546,7 @@ export function Portal() {
               {visibleSections >= 3 && (
                 <>
                   <Suspense fallback={<LoadingSpinner />}>
-                    <RegionalNewsWidget />
+                    <RegionalNewsWidget onMoreClick={() => openBoard('news')} onOpenNews={(id) => openBoard('news', id)} onOpenPost={handleOpenCommunityPost} />
                   </Suspense>
                   <Suspense fallback={<LoadingSpinner />}>
                     <WeatherWidget />
