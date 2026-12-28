@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Card } from './ui/card';
 import { cityInText, cityOf, pickCityName, useUserRegion } from '../utils/region';
 import { useAiArticles } from '../utils/aiContent';
-import { useCommunityPosts } from '../utils/community';
+import { fetchBoardStats, useCommunityPosts } from '../utils/community';
+import { LOCAL_TAG } from '../utils/localNews';
 
-// 게시판 글 제목 앞 말머리: 이게 있고 지역을 고른 글만 '지역 소식'에 나옴 (예: "[행사] 한인회 송년회 12월 20일")
-const LOCAL_TAG = /^\s*\[(행사|소식|공지|모임|생활|교육|문화|경제|스포츠)\]\s*(.+)$/;
+// 기사 조회·추천 점수 (추천 뉴스 순서), 화면을 바꿔도 다시 안 가져오게 기억
+const STAT_CACHE: Record<string, number> = {};
 
 interface RegionalNewsWidgetProps {
   onMoreClick?: () => void;
@@ -23,24 +24,24 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
 
 
   const regions = [
-    { id: 'dalian', name: '대련', count: 450 },
-    { id: 'beijing', name: '북경', count: 850 },
-    { id: 'shanghai', name: '상해', count: 920 },
-    { id: 'suzhou', name: '소주', count: 580 },
-    { id: 'wuxi', name: '무석', count: 420 },
-    { id: 'nanjing', name: '난징', count: 560 },
-    { id: 'hangzhou', name: '항저우', count: 640 },
-    { id: 'tianjin', name: '천진', count: 780 },
-    { id: 'shenzhen', name: '심천', count: 720 },
-    { id: 'shenyang', name: '심양', count: 340 },
-    { id: 'yanji', name: '연길', count: 290 },
-    { id: 'xian', name: '시안', count: 280 },
-    { id: 'wuhan', name: '우한', count: 310 },
-    { id: 'chengdu', name: '청두', count: 380 },
-    { id: 'guangzhou', name: '광저우', count: 650 },
-    { id: 'yantai', name: '연태', count: 220 },
-    { id: 'weihai', name: '위해', count: 180 },
-    { id: 'qingdao', name: '청도', count: 520 }
+    { id: 'dalian', name: '대련' },
+    { id: 'beijing', name: '북경' },
+    { id: 'shanghai', name: '상해' },
+    { id: 'suzhou', name: '소주' },
+    { id: 'wuxi', name: '무석' },
+    { id: 'nanjing', name: '난징' },
+    { id: 'hangzhou', name: '항저우' },
+    { id: 'tianjin', name: '천진' },
+    { id: 'shenzhen', name: '심천' },
+    { id: 'shenyang', name: '심양' },
+    { id: 'yanji', name: '연길' },
+    { id: 'xian', name: '시안' },
+    { id: 'wuhan', name: '우한' },
+    { id: 'chengdu', name: '청두' },
+    { id: 'guangzhou', name: '광저우' },
+    { id: 'yantai', name: '연태' },
+    { id: 'weihai', name: '위해' },
+    { id: 'qingdao', name: '청도' }
   ];
 
   // 회원 지역(가입 이름 '옌타이')을 이 화면의 이름('연태')으로 맞춰 처음 고르고 맨 앞에 둠 — 로그인·로그아웃하면 바로 바뀜
@@ -62,146 +63,12 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
     return [userRegionObj, ...otherRegions];
   }, [userRegion]);
 
-  // 지역별 소식 데이터
-  const regionalNews: Record<string, any[]> = {
-    '대련': [
-      { id: 1, title: "대련시 한인회, 명절 맞이 전통시장 운영", date: "12-16", category: "행사", views: 1847 },
-      { id: 2, title: "개발구 한인마트 '코리아타운' 오늘 오픈", date: "12-15", category: "생활", views: 2341 },
-      { id: 3, title: "대련한국학교 2025학년도 신입생 모집", date: "12-15", category: "교육", views: 923 },
-      { id: 4, title: "한인 법률상담소 무료 상담 시작...비자·노무 중점", date: "12-14", category: "서비스", views: 1156 },
-      { id: 5, title: "대련 한국문화원 K-POP 댄스교실 인기", date: "12-13", category: "문화", views: 634 }
-    ],
-    '북경': [
-      { id: 1, title: "조양구 한국타운, 연말 특별 할인행사 진행", date: "12-16", category: "생활", views: 3127 },
-      { id: 2, title: "한인회 골프동호회 신규회원 30명 모집", date: "12-16", category: "모임", views: 891 },
-      { id: 3, title: "베이징한국국제학교 입학설명회 19일 개최", date: "12-14", category: "교육", views: 2456 },
-      { id: 4, title: "북경 한인사회 송년의 밤 행사 준비 한창", date: "12-13", category: "행사", views: 1789 },
-      { id: 5, title: "한국계 IT기업 채용박람회...20개사 참가", date: "12-12", category: "경제", views: 1523 }
-    ],
-    '상해': [
-      { id: 1, title: "푸동신구 한인타운 대형 리모델링 완료", date: "12-16", category: "생활", views: 2934 },
-      { id: 2, title: "상해한인회 '찾아가는 법률상담' 시작", date: "12-15", category: "서비스", views: 1267 },
-      { id: 3, title: "상해한국학교, 학부모 대상 오픈캠퍼스", date: "12-15", category: "교육", views: 1678 },
-      { id: 4, title: "한인 테니스클럽 주말리그 개막", date: "12-14", category: "모임", views: 743 },
-      { id: 5, title: "상해국제영화제 한국영화 특별전", date: "12-12", category: "문화", views: 2089 }
-    ],
-    '심양': [
-      { id: 1, title: "한인 FC심양 시민리그 3연패 달성", date: "12-16", category: "스포츠", views: 1423 },
-      { id: 2, title: "심양시, 한국기업 투자유치 설명회 개최", date: "12-15", category: "경제", views: 967 },
-      { id: 3, title: "심양한글학교 겨울특강 수강생 모집중", date: "12-14", category: "교육", views: 512 },
-      { id: 4, title: "한인회 연말 자선행사 모금액 10만위안 돌파", date: "12-13", category: "행사", views: 834 },
-      { id: 5, title: "코리안타운 먹자골목 새단장", date: "12-11", category: "생활", views: 1891 }
-    ],
-    '시안': [
-      { id: 1, title: "시안 한인회 송년회 23일 개최 예정", date: "12-15", category: "행사", views: 678 },
-      { id: 2, title: "한국음식점 거리 조성사업 본격화", date: "12-14", category: "생활", views: 1234 },
-      { id: 3, title: "한국어말하기대회 참가자 50명 돌파", date: "12-13", category: "교육", views: 445 },
-      { id: 4, title: "등산동호회 신년 산행 참가자 모집", date: "12-13", category: "모임", views: 289 },
-      { id: 5, title: "한국문화체험관 방문객 1만명 돌파", date: "12-10", category: "문화", views: 723 }
-    ],
-    '소주': [
-      { id: 1, title: "소주 한인회 신년 하례식 내달 6일 개최", date: "12-17", category: "행사", views: 1234 },
-      { id: 2, title: "소주공단 한국기업 채용박람회 성황", date: "12-16", category: "경제", views: 1567 },
-      { id: 3, title: "소주한국학교 2025학년도 신입생 모집", date: "12-15", category: "교육", views: 892 },
-      { id: 4, title: "한인 테니스동호회 월례전 개최", date: "12-14", category: "스포츠", views: 645 },
-      { id: 5, title: "한국문화원 K-드라마 페스티벌 개막", date: "12-13", category: "문화", views: 1123 }
-    ],
-    '무석': [
-      { id: 1, title: "무석 한인타운 먹자골목 리뉴얼 오픈", date: "12-17", category: "생활", views: 987 },
-      { id: 2, title: "한인회 송년의 밤 행사 참가 신청 시작", date: "12-16", category: "행사", views: 756 },
-      { id: 3, title: "무석한국어학원 신규 과정 개설 안내", date: "12-15", category: "교육", views: 534 },
-      { id: 4, title: "한국기업 투자설명회 현지 기업 관심", date: "12-14", category: "경제", views: 1089 },
-      { id: 5, title: "골프동호회 정기모임 회원 모집중", date: "12-13", category: "모임", views: 423 }
-    ],
-    '난징': [
-      { id: 1, title: "난징 한인회 송년회 준비위원회 구성", date: "12-17", category: "행사", views: 1345 },
-      { id: 2, title: "한국국제학교 입학설명회 참석자 150명", date: "12-16", category: "교육", views: 1678 },
-      { id: 3, title: "한인 바둑동호회 연말 토너먼트 개최", date: "12-15", category: "모임", views: 567 },
-      { id: 4, title: "한국음식점 특화거리 조성 본격 추진", date: "12-14", category: "생활", views: 1234 },
-      { id: 5, title: "IT한인회 테크 세미나 성황리 개최", date: "12-13", category: "경제", views: 892 }
-    ],
-    '항저우': [
-      { id: 1, title: "항저우 한인회 신년 하례식 내달 8일", date: "12-17", category: "행사", views: 1456 },
-      { id: 2, title: "한국IT기업 채용설명회 참가자 200명", date: "12-16", category: "경제", views: 1789 },
-      { id: 3, title: "항저우한국학교 오픈캠퍼스 성황", date: "12-15", category: "교육", views: 1123 },
-      { id: 4, title: "한인 마라톤동호회 신년 마라톤 준비", date: "12-14", category: "스포츠", views: 678 },
-      { id: 5, title: "한국영화제 개막...15편 상영 예정", date: "12-13", category: "문화", views: 1345 }
-    ],
-    '천진': [
-      { id: 1, title: "천진 한인회 송년회 다음주 개최", date: "12-17", category: "행사", views: 1567 },
-      { id: 2, title: "한국타운 특화거리 조성사업 완료", date: "12-16", category: "생활", views: 1892 },
-      { id: 3, title: "천진한국학교 2025 신입생 모집 시작", date: "12-15", category: "교육", views: 1234 },
-      { id: 4, title: "한국기업 채용박람회 25개사 참가", date: "12-14", category: "경제", views: 1456 },
-      { id: 5, title: "한인 골프대회 참가자 80명 돌파", date: "12-13", category: "스포츠", views: 789 }
-    ],
-    '연길': [
-      { id: 1, title: "연길 한인회 설맞이 준비 본격화", date: "12-17", category: "행사", views: 1123 },
-      { id: 2, title: "한국어교육원 겨울특강 수강생 모집", date: "12-16", category: "교육", views: 856 },
-      { id: 3, title: "한인 기업인협회 신년 간담회 개최", date: "12-15", category: "경제", views: 645 },
-      { id: 4, title: "연길 김치축제 방문객 2만명 돌파", date: "12-14", category: "문화", views: 1567 },
-      { id: 5, title: "한인 축구리그 챔피언 결정전 주말 개최", date: "12-13", category: "스포츠", views: 934 }
-    ],
-    '연변': [
-      { id: 1, title: "연변 김치명인 경연대회 성황리 마무리", date: "12-16", category: "문화", views: 2145 },
-      { id: 2, title: "한국어교육센터 야간반 신규 개설", date: "12-15", category: "교육", views: 856 },
-      { id: 3, title: "한인 기업인협회 정기총회 및 송년회", date: "12-14", category: "경제", views: 534 },
-      { id: 4, title: "연변 한인 축구대회 16개팀 참가", date: "12-13", category: "스포츠", views: 1067 },
-      { id: 5, title: "전통음식 페스티벌 방문객 3만명", date: "12-11", category: "행사", views: 1789 }
-    ],
-    '연태': [
-      { id: 1, title: "한인회 사랑의 바자회...수익금 전액 기부", date: "12-16", category: "행사", views: 623 },
-      { id: 2, title: "연태시 한국투자기업간담회 성료", date: "12-15", category: "경제", views: 891 },
-      { id: 3, title: "연태한국학교 전학생 수시모집", date: "12-14", category: "교육", views: 456 },
-      { id: 4, title: "한인 골프동호회 정기모임 회원 모집중", date: "12-13", category: "모임", views: 378 },
-      { id: 5, title: "한국문화원 겨울학기 수강 신청 시작", date: "12-12", category: "문화", views: 512 }
-    ],
-    '위해': [
-      { id: 1, title: "등산동호회 신년 해돋이 산행 계획", date: "12-15", category: "모임", views: 534 },
-      { id: 2, title: "한국문화체험관 리뉴얼...체험 프로그램 확대", date: "12-15", category: "문화", views: 789 },
-      { id: 3, title: "위해한국어학원 신입생 등록 마감 임박", date: "12-14", category: "교육", views: 423 },
-      { id: 4, title: "한인회 신년 하례식 내년 1월 5일 개최", date: "12-13", category: "행사", views: 667 },
-      { id: 5, title: "한국기업 채용설명회 참가자 200명 돌파", date: "12-11", category: "경제", views: 1045 }
-    ],
-    '광저우': [
-      { id: 1, title: "광저우 한인타운 K-뷰티 특화거리 조성", date: "12-17", category: "생활", views: 2134 },
-      { id: 2, title: "한인회 춘절맞이 대청소 봉사활동 참가자 모집", date: "12-16", category: "행사", views: 876 },
-      { id: 3, title: "광저우한국학교 2025 신입생 입학설명회", date: "12-15", category: "교육", views: 1245 },
-      { id: 4, title: "한국기업 채용박람회 3개 구역서 동시 개최", date: "12-14", category: "경제", views: 1678 },
-      { id: 5, title: "광저우 K-POP 댄스대회 참가팀 30팀 돌파", date: "12-13", category: "문화", views: 945 }
-    ],
-    '심천': [
-      { id: 1, title: "심천 IT한인회 스타트업 네트워킹 데이", date: "12-17", category: "경제", views: 1892 },
-      { id: 2, title: "한인 테크 커뮤니티 5G·AI 세미나 개최", date: "12-16", category: "교육", views: 1456 },
-      { id: 3, title: "심천한국국제학교 신규 교사 채용 공고", date: "12-15", category: "교육", views: 734 },
-      { id: 4, title: "한식당 '서울의 맛' 난산구 지점 오픈", date: "12-14", category: "생활", views: 1123 },
-      { id: 5, title: "한인회 송년회 겸 신년맞이 행사 안내", date: "12-13", category: "행사", views: 1089 }
-    ],
-    '우한': [
-      { id: 1, title: "우한 한인회 신년회 준비위원회 발족", date: "12-16", category: "행사", views: 923 },
-      { id: 2, title: "한국식당협회 창립...25개 업체 참여", date: "12-15", category: "생활", views: 1234 },
-      { id: 3, title: "한국교육원 무료 한국어강좌 수강생 모집", date: "12-14", category: "교육", views: 678 },
-      { id: 4, title: "테니스동호회 정기전 개최...10개팀 참가", date: "12-13", category: "모임", views: 445 },
-      { id: 5, title: "우한 한국문화제 방문객 5천명 돌파", date: "12-11", category: "문화", views: 1567 }
-    ],
-    '청도': [
-      { id: 1, title: "제3회 한인 골프대회 성황...70명 참가", date: "12-16", category: "스포츠", views: 1456 },
-      { id: 2, title: "청도시 '한국문화거리' 조성 본격 추진", date: "12-15", category: "문화", views: 1823 },
-      { id: 3, title: "청도한국학교 입학설명회 참석자 120명", date: "12-14", category: "교육", views: 934 },
-      { id: 4, title: "한인회 연말 송년회 다음주 개최", date: "12-13", category: "행사", views: 756 },
-      { id: 5, title: "한국 중소기업 투자설명회 관심 집중", date: "12-12", category: "경제", views: 1189 }
-    ],
-    '청두': [
-      { id: 1, title: "청두 한인회 신년 하례식 참가 신청 시작", date: "12-16", category: "행사", views: 867 },
-      { id: 2, title: "한국기업 채용박람회...20개사 100명 채용", date: "12-15", category: "경제", views: 1534 },
-      { id: 3, title: "청두한국어학원 신규 과정 개설 안내", date: "12-14", category: "교육", views: 623 },
-      { id: 4, title: "골프동호회 정기모임 참가자 모집", date: "12-13", category: "모임", views: 489 },
-      { id: 5, title: "한국영화제 개막...일주일간 10편 상영", date: "12-12", category: "문화", views: 1278 }
-    ]
-  };
-
+  // 소식 모으기
   // 1) 직접 쓴 지역 소식: 게시판 글 중 '지역'을 고르고 제목 앞에 [행사]·[소식] 같은 말머리를 단 글
   // 2) 서버 AI 기사 중 이 도시 소식(지역 언론)
-  // 3) 그래도 5개가 안 되면 예시 소식으로 채움 (누르면 지역 소식 목록으로)
+  // 3) 그래도 5개가 안 되면 최신 중국소식(실제 기사)으로 채움 — 지어낸 예시 소식은 쓰지 않음
+  // 탭: 최신 뉴스 = 새로 올라온 순서 / 추천 뉴스 = 직접 쓴 지역 소식 먼저, 그다음 조회·추천이 많은 기사
+  const [tab, setTab] = useState<'latest' | 'pick'>('latest');
   const aiNews = useAiArticles('/news/china');
   const posts = useCommunityPosts();
   const city = cityOf(activeRegion)?.key;
@@ -209,15 +76,45 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
     .filter((p) => city && cityOf(p.city)?.key === city && LOCAL_TAG.test(p.title))
     .map((p) => {
       const [, tag, rest] = p.title.match(LOCAL_TAG)!;
-      return { id: 'post-' + p.id, postId: p.id, title: rest, category: tag, date: String(p.date).slice(5).replace('.', '-'), views: p.views as number | undefined };
+      const d = String(p.date).replace(/\./g, '-');
+      return { id: 'post-' + p.id, postId: p.id, title: rest, category: tag, place: activeRegion, key: d, date: d.slice(5, 10), views: p.views as number | undefined, score: (p.likes || 0) * 3 + (p.views || 0) };
     });
-  const localAi = aiNews
-    .filter((a) => !a.isSample && city && (cityOf(a.city)?.key ?? cityInText(`${a.originalTitle} ${a.title}`)?.key) === city)
-    .map((a) => ({ id: 'ai-' + (a.id || a.url), newsId: 'ai-' + (a.id || a.url), title: a.title, category: '현지뉴스', date: a.publishedAt.slice(5, 10), views: undefined as number | undefined }));
-  const currentNews: any[] = [...ownPosts, ...localAi, ...(regionalNews[activeRegion] || regionalNews['대련'])];
-  // 누르면: 직접 쓴 글 → 그 글, 기사 → 그 기사, 예시 → 지역 소식 목록
+  const realNews = aiNews.filter((a) => !a.isSample);
+  const isLocal = (a: (typeof realNews)[number]) => !!city && (cityOf(a.city)?.key ?? cityInText(`${a.originalTitle} ${a.title}`)?.key) === city;
+  const toItem = (a: (typeof realNews)[number], category: string, place?: string) => ({
+    id: 'ai-' + (a.id || a.url), newsId: 'ai-' + (a.id || a.url), title: a.title, category, place, key: a.publishedAt, date: a.publishedAt.slice(5, 10), views: undefined as number | undefined,
+  });
+  const byNew = (a: { key: string }, b: { key: string }) => (b.key > a.key ? 1 : b.key < a.key ? -1 : 0);
+  const localAi = realNews.filter(isLocal).map((a) => toItem(a, '현지뉴스', activeRegion)).sort(byNew);
+  const chinaAi = realNews.filter((a) => !isLocal(a)).map((a) => toItem(a, '중국소식')).sort(byNew);
+
+  // 추천 뉴스: 기사 조회·추천 수는 '추천 뉴스' 탭을 열 때만 서버에서 가져옴 (한 번 가져온 건 기억)
+  const candidates = [...localAi, ...chinaAi].slice(0, 12);
+  const [scores, setScores] = useState<Record<string, number>>(() => ({ ...STAT_CACHE }));
+  const candKey = candidates.map((c) => c.newsId).join(',');
+  useEffect(() => {
+    if (tab !== 'pick') return;
+    const need = candidates.filter((c) => STAT_CACHE[c.newsId] == null);
+    if (!need.length) return;
+    let live = true;
+    Promise.all(need.map((c) => fetchBoardStats('news', c.newsId).then((st) => (STAT_CACHE[c.newsId] = st ? st.likes * 3 + st.views : 0)))).then(() => {
+      if (live) setScores({ ...STAT_CACHE });
+    });
+    return () => { live = false; };
+  }, [tab, candKey]);
+  const scoreOf = (it: { newsId: string }) => scores[it.newsId] ?? 0;
+
+  const latest: any[] = [...[...ownPosts, ...localAi].sort(byNew), ...chinaAi].slice(0, 5);
+  const pick: any[] = [
+    ...[...ownPosts].sort((a, b) => b.score - a.score),
+    ...[...candidates].sort((a, b) => scoreOf(b) - scoreOf(a) || Number(b.place != null) - Number(a.place != null) || byNew(a, b)),
+  ].slice(0, 5);
+  const currentNews = tab === 'latest' ? latest : pick;
+  // 누르면: 직접 쓴 글 → 그 글, 기사 → 그 기사
   const openItem = (news: any) =>
     news.postId != null && onOpenPost ? onOpenPost(news.postId) : news.newsId && onOpenNews ? onOpenNews(news.newsId) : onMoreClick?.();
+  const empty = <p className="py-6 text-center text-[13.5px] text-gray-400">{activeRegion} 소식을 불러오는 중이에요</p>;
+  const TABS = [['latest', '최신 뉴스'], ['pick', '추천 뉴스']] as const;
 
   if (variant === 'mobile') {
     return (
@@ -242,14 +139,26 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
             </button>
           ))}
         </div>
+        <div className="flex gap-2 px-4 pt-3">
+          {TABS.map(([k, label]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k)}
+              className={`px-3 py-1 rounded-full text-[13.5px] ${tab === k ? 'bg-gray-900 text-white font-semibold' : 'bg-gray-100 text-gray-600'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="px-4">
+          {!currentNews.length && empty}
           {currentNews.slice(0, 3).map((news) => (
             <button key={news.id} onClick={() => openItem(news)} className="block w-full text-left py-3.5 border-b border-gray-100 last:border-b-0">
               <h3 className="text-[16px] text-gray-900 leading-snug line-clamp-2 break-keep">{news.title}</h3>
               <div className="mt-1.5 flex items-center gap-1.5 text-[13.5px] text-gray-500">
                 <span className="text-[#03a94d] font-medium">{news.category}</span>
-                <span className="text-gray-300">·</span>
-                <span>{activeRegion}</span>
+                {news.place && <span className="text-gray-300">·</span>}
+                {news.place && <span>{news.place}</span>}
                 <span className="text-gray-300">·</span>
                 <span>{news.date}</span>
                 {news.views != null && <span className="text-gray-300">·</span>}
@@ -296,9 +205,23 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
         </div>
       </div>
 
-      {/* 지역 소식 목록: 번호 + 제목 한 줄씩 촘촘하게 (추천 뉴스와 같은 모양) */}
-      <ol className="-mt-1 divide-y divide-gray-100">
-        {currentNews.slice(0, 5).map((news, n) => (
+      {/* 최신 뉴스 · 추천 뉴스 */}
+      <div className="flex gap-5 border-b border-gray-100">
+        {TABS.map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`-mb-px border-b-2 pb-2 pt-1 text-[14.5px] ${tab === k ? 'border-gray-900 font-bold text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* 지역 소식 목록: 번호 + 제목 한 줄씩 촘촘하게 */}
+      {!currentNews.length && empty}
+      <ol className="-mt-2 divide-y divide-gray-100">
+        {currentNews.map((news, n) => (
           <li key={news.id}>
             <button onClick={() => openItem(news)} className="group w-full flex items-start gap-3 py-3 text-left">
               <span className={`w-4 shrink-0 text-center text-[16px] font-bold leading-snug ${n < 3 ? 'text-teal-600' : 'text-gray-400'}`}>{n + 1}</span>
