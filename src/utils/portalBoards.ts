@@ -5,6 +5,7 @@
 import { useAiArticles } from './aiContent';
 import type { MarketNewsItem } from './market';
 import { cityInText, cityOf } from './region';
+import { cityNewsPhoto } from './newsPhoto';
 import { AUTO_GUIDES, EDUCATION_GUIDES, VISA_GUIDES, type Guide, type GuideBlock } from '../data/portalGuides';
 
 export type BoardKey = 'visa' | 'education' | 'auto' | 'news';
@@ -59,23 +60,28 @@ function articleCity(article: MarketNewsItem) {
   return cityOf(article.city)?.key ?? cityInText([article.originalTitle, article.title].join(' '))?.key;
 }
 
-const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem => ({
-  id: 'ai-' + (a.id || a.url),
-  board,
-  sub: sub ?? (a.category || '기타'),
-  title: a.title,
-  summary: a.summary,
-  source: a.source,
-  date: a.publishedAt,
-  content: a.content,
-  url: a.url,
-  originalTitle: a.originalTitle,
-  sourceOriginal: a.sourceOriginal,
-  keyPoints: a.keyPoints,
-  ai: true,
-  isSample: a.isSample,
-  city: articleCity(a),
-});
+const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem => {
+  const city = articleCity(a);
+  return {
+    id: 'ai-' + (a.id || a.url),
+    board,
+    sub: sub ?? (a.category || '기타'),
+    title: a.title,
+    summary: a.summary,
+    source: a.source,
+    date: a.publishedAt,
+    content: a.content,
+    url: a.url,
+    originalTitle: a.originalTitle,
+    sourceOriginal: a.sourceOriginal,
+    keyPoints: a.keyPoints,
+    ai: true,
+    isSample: a.isSample,
+    city,
+    // 연태·청도 기사에는 기사 분위기에 맞는 그 도시 명소 사진
+    thumb: cityNewsPhoto(city, [a.title, a.summary, a.content].filter(Boolean).join(' ')),
+  };
+};
 
 const byDate = (a: BoardItem, b: BoardItem) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0);
 

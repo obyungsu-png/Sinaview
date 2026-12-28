@@ -39,7 +39,7 @@ const FALLBACK: [RegExp, string][] = [
 ];
 const fallbackImage = (tag?: string) => UNS(FALLBACK.find(([re]) => re.test(tag || ''))?.[1] || 'photo-1460317442991-0ec209397118');
 
-/** 핵심 요약: 슬라이드처럼 (위 사진 + 번호 붙은 칸) */
+/** 핵심 요약: 위 사진 + 번호 붙은 2칸 카드 (번호 → 항목 → 큰 숫자 → 설명 순으로 읽힘) */
 export function KeyPointsBox({ keyPoints, summary, image, tag }: { keyPoints?: KeyPoint[]; summary?: string; image?: string; tag?: string }) {
   const points = pointsOf(keyPoints, summary).slice(0, 5);
   if (!points.length) return null;
@@ -53,29 +53,80 @@ export function KeyPointsBox({ keyPoints, summary, image, tag }: { keyPoints?: K
           <div className="text-[11.5px] font-medium tracking-wide text-white/75">
             sinaview 뉴스{tag ? ` · ${tag}` : ''}
           </div>
-          <div className="mt-0.5 flex items-baseline gap-2">
+          <div className="mt-0.5 flex items-center gap-2">
             <h2 className="text-[19px] sm:text-[21px] font-extrabold">핵심 요약</h2>
-            <span className="text-[13px] text-white/80">{points.length}가지</span>
+            <span className="rounded-full bg-[#ffd43b] px-2 py-0.5 text-[12px] font-bold leading-none text-[#1a1a1a]">{points.length}가지</span>
           </div>
         </div>
       </div>
-      {/* 휴대폰: 줄마다 왼쪽 큰 숫자 + 오른쪽 설명 / 컴퓨터: 3칸 카드 */}
-      <ol className="grid sm:grid-cols-3 gap-2 p-3">
+      {/* 휴대폰: 한 줄에 하나 / 컴퓨터: 2칸 카드 — 번호·항목·큰 숫자·설명 순서가 늘 같음 */}
+      <ol className="grid gap-2 p-3 sm:grid-cols-2">
         {points.map((p, i) => {
           const big = headline(p.text);
           const label = p.label || `포인트 ${i + 1}`;
           return (
-            <li key={i} className="flex items-start gap-3 sm:block rounded-xl bg-slate-50 px-3.5 py-3">
-              <div className="w-[104px] shrink-0 sm:w-auto">
-                <div className="text-[12px] font-medium text-slate-500">{label}</div>
-                {big && <div className="mt-0.5 text-[20px] sm:text-[23px] font-extrabold tracking-tight text-slate-900 leading-tight">{big}</div>}
+            <li key={i} className="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0f1b33] text-[12px] font-bold text-white">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-semibold text-slate-500">{label}</div>
+                {big && <div className="mt-0.5 text-[21px] sm:text-[22px] font-extrabold tracking-tight text-[#0f1b33] leading-tight">{big}</div>}
+                <p className={`mt-0.5 text-[14px] leading-snug text-slate-700 ${big ? '' : 'font-semibold text-slate-900'}`}>{brief(p.text)}</p>
               </div>
-              <p className={`text-[14px] sm:text-[13.5px] text-slate-700 leading-snug sm:mt-1 ${big ? '' : 'font-medium text-slate-900'}`}>{brief(p.text)}</p>
             </li>
           );
         })}
       </ol>
     </section>
+  );
+}
+
+// 주요 문장 강조용 숫자+단위 (예: 30분·20%·100만 위안·3시간)
+const KEY_NUM = /\d[\d,.]*\s*(?:만|억|천)?\s*(?:여\s*)?(?:개|명|위안|원|달러|%|곳|건|배|톤|가구|차례|학급|분|시간|년|월|일|차|회|등)/g;
+const normSpace = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+function keyTokens(keyPoints?: KeyPoint[]) {
+  const set = new Set<string>();
+  for (const p of keyPoints || []) {
+    for (const m of (p.text || '').matchAll(KEY_NUM)) set.add(normSpace(m[0]));
+  }
+  return [...set];
+}
+
+const sentencesOf = (paragraph: string) => paragraph.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
+
+/** 기사 본문: 주요 문장만 노란색·굵게 강조 (문단 사이 줄바꿈 유지) */
+export function HighlightedText({ text, keyPoints, className = '' }: { text: string; keyPoints?: KeyPoint[]; className?: string }) {
+  const tokens = keyTokens(keyPoints);
+  const paragraphs = text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+  let budget = 4; // 강조할 문장은 전체 4개까지
+  return (
+    <div className={className}>
+      {paragraphs.map((para, pi) => {
+        let marked = false;
+        const sentences = sentencesOf(para);
+        return (
+          <p key={pi} className="mt-3 first:mt-0">
+            {sentences.map((s, si) => {
+              const norm = normSpace(s);
+              const hit = tokens.some((t) => norm.includes(t));
+              const nums = norm.match(KEY_NUM)?.length || 0;
+              const pick = !marked && budget > 0 && (hit || (!tokens.length && nums >= 1));
+              if (pick) { marked = true; budget -= 1; }
+              return (
+                <span key={si}>
+                  {si > 0 && ' '}
+                  {pick ? (
+                    <mark className="box-decoration-clone rounded-[3px] bg-[#fff0a8] px-0.5 font-bold text-gray-900">{s}</mark>
+                  ) : (
+                    s
+                  )}
+                </span>
+              );
+            })}
+          </p>
+        );
+      })}
+    </div>
   );
 }
 
