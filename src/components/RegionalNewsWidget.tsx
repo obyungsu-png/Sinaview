@@ -77,7 +77,9 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
     .map((p) => {
       const [, tag, rest] = p.title.match(LOCAL_TAG)!;
       const d = String(p.date).replace(/\./g, '-');
-      return { id: 'post-' + p.id, postId: p.id, title: rest, category: tag, place: activeRegion, key: d, date: d.slice(5, 10), views: p.views as number | undefined, score: (p.likes || 0) * 3 + (p.views || 0) };
+      // 회원 글 id 는 올린 시각(밀리초)이라 기사와 시각까지 비교해서 줄 세움
+      const key = p.id > 1e12 ? new Date(p.id).toISOString() : d;
+      return { id: 'post-' + p.id, postId: p.id, title: rest, category: tag, place: activeRegion, key, date: d.slice(5, 10), views: p.views as number | undefined, score: (p.likes || 0) * 3 + (p.views || 0) };
     });
   const realNews = aiNews.filter((a) => !a.isSample);
   const isLocal = (a: (typeof realNews)[number]) => !!city && (cityOf(a.city)?.key ?? cityInText(`${a.originalTitle} ${a.title}`)?.key) === city;
