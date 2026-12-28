@@ -49,6 +49,7 @@ export const CHINA_LIFE_POSTS: Post[] = [
     views: 0,
     likes: 0,
     comments: 0,
+    music: '/audio/fuel-bgm.mp3', // 「油惠快闪」
     images: [1, 2, 3, 4, 5].map(n => `/news/fuel-apps/${n}.jpg`),
     content: `중국 주유 앱 4종(투안요·디디·메이투안·도우인)을 **2026년 12월 앱 화면 기준**으로 비교했어요. 결론은 ==평소엔 하나, 특가 때만 비교==예요.
 
