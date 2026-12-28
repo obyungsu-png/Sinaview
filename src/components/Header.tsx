@@ -8,6 +8,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from './ui/dropdown-menu';
 
 interface HeaderProps {
@@ -23,16 +26,6 @@ interface HeaderProps {
   onMobileTabSelect?: (tabId: string) => void;
   onOpenBoard?: (board: 'visa' | 'education' | 'auto' | 'news', id?: string, sub?: string) => void; // 게시판 분류로 바로
 }
-
-// 학습센터 메뉴: page 가 없으면 '작업중' (눌러도 이동하지 않음)
-const STUDY_MENU: { name: string; sub: string; page?: string }[] = [
-  { name: 'HSK', sub: '중국어 능력 시험', page: 'hskstudy' },
-  { name: 'SAT', sub: '실전 문제 · 한국어 해설', page: 'sat' },
-  { name: 'TOEFL', sub: 'TPO · 스피킹 자료', page: 'toefl' },
-  { name: 'AP/IB/A-Level', sub: '국제 교육 과정' },
-  { name: '특례/해외고/조기귀국', sub: '입시상담', page: 'schools' },
-  { name: '한국학교/국제학교 내신', sub: '내신 · AP · IB 준비', page: 'schoolgrades' },
-];
 
 export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, currentPage = 'main', onNStudyHubToggle, isNStudyHubOpen = false, userRegion, onLoginClick, currentUser, onMobileTabSelect, onOpenBoard }: HeaderProps) {
   const [searchValue, setSearchValue] = useState('');
@@ -453,29 +446,88 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   <span className="text-gray-400 text-[9px] sm:text-[10px]">▼</span>
                 </button>
               </DropdownMenuTrigger>
-              {/* 학습센터 자리에서 오른쪽으로 한 줄 (화면이 좁으면 3칸씩 2줄) */}
-              <DropdownMenuContent
-                align="start"
-                sideOffset={6}
-                collisionPadding={{ top: 8, bottom: 8, left: 8, right: Math.max(8, (window.innerWidth - 1280) / 2 + 16) }} // 오른쪽 끝을 머리글 끝에 맞춤
-                className="w-max max-w-[calc(100vw-16px)] bg-white shadow-xl p-1.5 grid grid-cols-3 gap-1 lg:flex lg:gap-0 lg:divide-x lg:divide-gray-100"
-              >
-                {STUDY_MENU.map((it) => (
-                  <DropdownMenuItem
-                    key={it.name}
-                    onSelect={(e) => (it.page ? onNavigate?.(it.page) : e.preventDefault())}
-                    className={`flex-col items-start gap-0.5 rounded-lg px-2.5 py-2.5 lg:px-5 lg:rounded-none lg:first:rounded-l-lg lg:last:rounded-r-lg [word-break:keep-all] ${
-                      it.page ? 'cursor-pointer hover:bg-blue-50 focus:bg-blue-50' : 'cursor-default focus:bg-gray-50'
-                    }`}
-                  >
-                    <span className={`text-[14px] lg:text-[15px] font-semibold leading-tight ${it.page ? 'text-gray-800' : 'text-gray-400 whitespace-nowrap max-[380px]:text-[13px]'}`}>{it.name}</span>
-                    {it.page ? (
-                      <span className="text-[11.5px] lg:text-xs text-gray-500 lg:whitespace-nowrap">{it.sub}</span>
-                    ) : (
-                      <span className="mt-0.5 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">작업중</span>
-                    )}
-                  </DropdownMenuItem>
-                ))}
+              <DropdownMenuContent className="w-56 bg-white shadow-xl">
+                {/* HSK - sinaview 안에서 HSK 사이트(hsk.allmyexam.com)를 그대로 보여 줌 */}
+                <DropdownMenuItem 
+                  onClick={() => onNavigate?.('hskstudy')}
+                  className="cursor-pointer hover:bg-yellow-50 py-3 px-4"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div>
+                      <div className="font-semibold text-gray-800">HSK</div>
+                      <div className="text-xs text-gray-500">중국어 능력 시험</div>
+                    </div>
+                    <span className="text-gray-400 text-xs">›</span>
+                  </div>
+                </DropdownMenuItem>
+                
+                {/* SAT/TOEFL - 하위 메뉴: SAT · TOEFL 사이트를 sinaview 안에서 그대로 보여 줌 */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="cursor-pointer hover:bg-blue-50 focus:bg-blue-50 data-[state=open]:bg-blue-50 py-3 px-4 [&>svg]:size-3.5 [&>svg]:text-gray-400">
+                    <div>
+                      <div className="font-semibold text-gray-800">SAT/TOEFL</div>
+                      <div className="text-xs text-gray-500">SAT · TOEFL 시험 준비</div>
+                    </div>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-52 bg-white shadow-xl">
+                    {([
+                      ['sat', 'SAT', '실전 문제 · 한국어 해설'],
+                      ['toefl', 'TOEFL', 'TPO · 스피킹 자료'],
+                    ] as const).map(([page, label, sub]) => (
+                      <DropdownMenuItem key={page} onClick={() => onNavigate?.(page)} className="cursor-pointer hover:bg-blue-50 py-3 px-4">
+                        <div className="flex items-center justify-between w-full">
+                          <div>
+                            <div className="font-semibold text-gray-800">{label}</div>
+                            <div className="text-xs text-gray-500">{sub}</div>
+                          </div>
+                          <span className="text-gray-400 text-xs">›</span>
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                
+                {/* AP/IB/A-Level - 작업중: 눌러도 이동하지 않고 메뉴가 그대로 열려 있음 */}
+                <DropdownMenuItem 
+                  onSelect={(e) => e.preventDefault()}
+                  className="cursor-default hover:bg-gray-50 py-3 px-4"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div>
+                      <div className="font-semibold text-gray-800">AP/IB/A-Level</div>
+                      <div className="text-xs text-gray-500">국제 교육 과정</div>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">작업중</span>
+                  </div>
+                </DropdownMenuItem>
+
+                {/* 특례/해외고/조기귀국 (예전 '한국학교/국제학교 자료') - sinaview 안에서 학교 자료 사이트(gounive)를 그대로 보여 줌 */}
+                <DropdownMenuItem 
+                  onClick={() => onNavigate?.('schools')}
+                  className="cursor-pointer hover:bg-green-50 py-3 px-4"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div>
+                      <div className="font-semibold text-gray-800">특례/해외고/조기귀국</div>
+                      <div className="text-xs text-gray-500">입시상담</div>
+                    </div>
+                    <span className="text-gray-400 text-xs">›</span>
+                  </div>
+                </DropdownMenuItem>
+
+                {/* 한국학교/국제학교 내신 - sinaview 안에서 allmyexam.com을 그대로 보여 줌 */}
+                <DropdownMenuItem 
+                  onClick={() => onNavigate?.('schoolgrades')}
+                  className="cursor-pointer hover:bg-green-50 py-3 px-4"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div>
+                      <div className="font-semibold text-gray-800">한국학교/국제학교 내신</div>
+                      <div className="text-xs text-gray-500">내신 · AP · IB 준비</div>
+                    </div>
+                    <span className="text-gray-400 text-xs">›</span>
+                  </div>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             
