@@ -31,6 +31,7 @@ export interface Post {
   content?: string;
   video?: string;       // 빌리빌리 BV 번호 — 있으면 글 위에 영상이 나옴
   images?: string[];    // 영상이 없을 때 넘겨 보는 그림
+  music?: string;       // 그림 넘길 때 배경 음악 (public/audio/…) — 있으면 오른쪽 아래 '음악 켜기' 버튼
   links?: { label: string; url: string }[]; // 글 아래 출처 링크
   tables?: { head: string[]; rows: string[][]; note?: string }[]; // 본문의 [표1]·[표2] 자리에 들어가는 표
   featured?: boolean;   // 운영자 추천: 메인 인기글 맨 위 고정 ('추천' 표시)
@@ -211,6 +212,7 @@ export const CHINA_LIFE_POSTS: Post[] = [
     views: 0,
     likes: 0,
     comments: 0,
+    music: '/audio/residence-bgm.mp3', // 「暖阳漫时光」 (거류증 글과 같은 음악)
     images: [1, 2, 3, 4, 5].map(n => `/news/tiktok-shop/${n}.jpg`),
     content: `틱톡코리아가 **2026년 12월 10일** 서울 미디어데이에서 ==틱톡샵을 한국에 정식 출시==한다고 발표했습니다.
 

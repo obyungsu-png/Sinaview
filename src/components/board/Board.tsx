@@ -694,7 +694,7 @@ function BoardDetail({
             <h1 className="mt-1 text-[22px] sm:text-[26px] font-bold text-gray-900 leading-snug">{item.title}</h1>
             <AuthorLine item={item} stats={stats} />
             <div className="mt-4 border-t border-gray-100"></div>
-            {item.story?.length ? <StorySlides slides={item.story} /> : item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
+            {item.story?.length ? <StorySlides key={item.id} slides={item.story} music={item.music} /> : item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
             {item.summary && <p className="mt-4 p-4 rounded-lg bg-gray-50 text-[16px] font-medium text-gray-800 leading-relaxed">{item.summary}</p>}
             <div className="mt-4">
               <Blocks blocks={item.body!} onLink={onLink} />

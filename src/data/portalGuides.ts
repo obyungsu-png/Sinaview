@@ -60,6 +60,7 @@ export interface Guide {
   source: string;
   date: string; // 마지막 확인일 (YYYY-MM-DD)
   thumb: string;
+  music?: string; // 슬라이드 배경 음악 (public/audio/…, 없으면 기본 「风过中韩街」)
   story?: { img: string; step?: string; title: string; text?: string }[]; // 맨 위 천천히 넘어가는 사진 설명 (있으면 대표 사진 대신)
   tags: string[];
   body: GuideBlock[];
@@ -247,6 +248,7 @@ export const VISA_GUIDES: Guide[] = [
     source: '시나뷰 정리 (상하이 一网通办 · 베이징 정무서비스 「외국인 거류증 발급·변경·연장」 안내 · 동관 공안국 공고 2026.1)',
     date: '2026-12-27',
     thumb: U('photo-1633526543814-9718c8922b7a'),
+    music: '/audio/residence-bgm.mp3', // 「暖阳漫时光」
     story: [
       { img: BIG('photo-1633526543814-9718c8922b7a'), step: '거류증 갱신', title: '거류증 만료가 다가온다면', text: '첫 신청보다 간단해요 · 4단계면 끝' },
       { img: BIG('photo-1758518730327-98070967caab'), step: '1단계 · 회사', title: '업무 허가증 먼저 연장', text: '회사가 시스템에서 온라인으로 신청해요' },

@@ -16,9 +16,9 @@ const DURATION = 6000;
 const ARROW =
   'absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 backdrop-blur shadow-md hidden sm:flex items-center justify-center text-gray-800 transition opacity-0 group-hover:opacity-100 hover:bg-white';
 
-/** 배경 음악: 「风过中韩街」 (public/audio/story-bgm.mp3), 처음엔 꺼짐 · 버튼으로 켬 · 반복 재생 · 부드럽게 커지고 작아짐 */
+/** 배경 음악: 글마다 고를 수 있음 (기본 「风过中韩街」 public/audio/story-bgm.mp3), 처음엔 꺼짐 · 버튼으로 켬 · 반복 재생 · 부드럽게 커지고 작아짐 */
 const BGM = '/audio/story-bgm.mp3';
-function useBgm() {
+export function useBgm(src: string) {
   const [on, setOn] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const fade = useRef<number>();
@@ -37,7 +37,7 @@ function useBgm() {
   };
   const start = () => {
     if (!audio.current) {
-      audio.current = new Audio(BGM);
+      audio.current = new Audio(src);
       audio.current.loop = true;
     }
     const a = audio.current;
@@ -59,10 +59,10 @@ function useBgm() {
   return { on, toggle: () => (on ? stop() : start()) };
 }
 
-export function StorySlides({ slides }: { slides: StorySlide[] }) {
+export function StorySlides({ slides, music: musicSrc = BGM }: { slides: StorySlide[]; music?: string }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
-  const music = useBgm();
+  const music = useBgm(musicSrc);
   const n = slides.length;
 
   useEffect(() => {

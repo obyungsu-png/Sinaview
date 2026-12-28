@@ -2,7 +2,8 @@
 // video(빌리빌리 BV 번호)가 있으면 영상, 없으면 images를 한 장씩 넘겨 보는 그림으로 보여 줌.
 // 넘기기는 사진 안에서: 양옆 둥근 화살표(컴퓨터는 마우스 올리면), 위쪽 진행 막대, 휴대폰은 손가락으로 밀기
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, Music } from 'lucide-react';
+import { useBgm } from './StorySlides';
 import type { Post } from '../data/chinaLifePosts';
 
 const biliEmbed = (bv: string) =>
@@ -19,6 +20,7 @@ export function PostMedia({ post }: { post: Post }) {
   useEffect(() => {
     if (!hold) setRun((r) => r + 1);
   }, [hold]);
+  const music = useBgm(post.music ?? '');
   const count = post.video ? 0 : post.images?.length ?? 0;
   useEffect(() => {
     if (count < 2 || hold) return;
@@ -116,6 +118,16 @@ export function PostMedia({ post }: { post: Post }) {
             <ChevronRight className="h-5 w-5" />
           </button>
         </>
+      )}
+      {post.music && (
+        // 비자 슬라이드와 같은 모양·같은 자리 (오른쪽 아래)
+        <button
+          onClick={music.toggle}
+          className={`absolute right-3 bottom-3 z-10 h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-medium ${music.on ? 'bg-white text-gray-900' : 'bg-black/35 text-white'}`}
+        >
+          <Music className="w-3.5 h-3.5" />
+          {music.on ? '음악 끄기' : '음악 켜기'}
+        </button>
       )}
     </div>
   );

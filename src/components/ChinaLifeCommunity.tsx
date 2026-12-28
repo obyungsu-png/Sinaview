@@ -1316,7 +1316,7 @@ export function ChinaLifeCommunity({ currentUser, isAdmin, onBack, initialPostId
                 </div>
               </div>
 
-              <PostMedia post={selectedPost} />
+              <PostMedia key={selectedPost.id} post={selectedPost} />
               <div className="post-content">
                 <PostBody post={selectedPost} />
               </div>
