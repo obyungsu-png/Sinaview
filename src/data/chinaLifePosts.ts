@@ -17,6 +17,8 @@ export interface Post {
   id: number;
   badge?: string;
   badgeType?: 'notice' | 'important';
+  pinned?: boolean; // 운영자가 맨 위에 고정한 글 (서버에서 받아 옴)
+  pinRank?: number; // 고정 순서 (0 = 가장 최근 고정)
   title: string;
   category: BoardCategory;
   city?: string;        // 회원 글: 글쓰기에서 고른 지역

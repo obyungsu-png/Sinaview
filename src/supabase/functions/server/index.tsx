@@ -1792,6 +1792,8 @@ app.post("/make-server-c6687586/auth/login", async (c) => {
 // ===== 커뮤니티 게시판: 글·댓글·좋아요·조회수 =====
 const COMMUNITY_POSTS_KEY = "community:posts";
 const COMMUNITY_STATS_KEY = "community:stats";          // { [postId]: { views, likes, comments } } - 예시 글 포함 모든 글
+const COMMUNITY_PINNED_KEY = "community:pinned";        // 운영자가 게시판·홈 인기글 맨 위에 고정한 글 id (최근 고정이 앞), 예시 글도 가능
+const MAX_PINNED = 10;
 const commentsKey = (postId: number) => `community:comments:${postId}`;
 // --- 게시판 글(비자/서류·교육·자동차·중국소식) 조회·추천: 글마다 { views, likes: 회원 id 목록 } ---
 const BOARD_STAT_ID_RE = /^[\w:.-]{1,200}$/;
@@ -1861,9 +1863,9 @@ const requireLogin = (c: any) => c.json({ success: false, error: "로그인이 �
 
 app.get("/make-server-c6687586/community/posts", async (c) => {
   try {
-    const [posts, stats] = await Promise.all([kv.get(COMMUNITY_POSTS_KEY), kv.get(COMMUNITY_STATS_KEY)]);
+    const [posts, stats, pinned] = await Promise.all([kv.get(COMMUNITY_POSTS_KEY), kv.get(COMMUNITY_STATS_KEY), kv.get(COMMUNITY_PINNED_KEY)]);
     // 예전에 AI가 올린 "오늘의 질문" 글은 보여 주지 않음
-    return c.json({ success: true, posts: (posts || []).filter((p: any) => !isDailyQuestionPost(p)), stats: stats || {} });
+    return c.json({ success: true, posts: (posts || []).filter((p: any) => !isDailyQuestionPost(p)), stats: stats || {}, pinned: pinned || [] });
   } catch (error) {
     return c.json({ success: false, error: error.message }, 500);
   }
@@ -1921,6 +1923,28 @@ app.delete("/make-server-c6687586/community/posts/:id", async (c) => {
     await kv.set(COMMUNITY_POSTS_KEY, posts.filter((p: any) => p.id !== id));
     await Promise.all([kv.del(commentsKey(id)), kv.del(likesKey(id))]);
     return c.json({ success: true });
+  } catch (error) {
+    return c.json({ success: false, error: error.message }, 500);
+  }
+});
+
+// 운영자: 게시판 글 상단 고정 / 풀기 → 게시판 목록과 홈 '인기글' 맨 위에 나옴
+app.put("/make-server-c6687586/admin/community/pin/:id", async (c) => {
+  const denied = await adminDenied(c);
+  if (denied) return denied;
+  try {
+    const id = Number(c.req.param("id"));
+    if (!Number.isFinite(id) || id <= 0) return c.json({ success: false, error: "글 번호가 잘못됐습니다." }, 400);
+    const body = await c.req.json().catch(() => ({}));
+    const list: number[] = ((await kv.get(COMMUNITY_PINNED_KEY)) || []).filter((x: number) => x !== id);
+    if (body.pinned) {
+      if (list.length >= MAX_PINNED) {
+        return c.json({ success: false, error: `고정은 ${MAX_PINNED}개까지 할 수 있습니다. 다른 글의 고정을 먼저 풀어 주세요.` }, 400);
+      }
+      list.unshift(id);
+    }
+    await kv.set(COMMUNITY_PINNED_KEY, list);
+    return c.json({ success: true, pinned: list });
   } catch (error) {
     return c.json({ success: false, error: error.message }, 500);
   }

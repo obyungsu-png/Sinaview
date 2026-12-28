@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Pin, PinOff, Pencil, Trash2, RefreshCw, Lock, LogOut, Save, X } from 'lucide-react@0.487.0';
 import { serverFetch } from '../utils/supabase/client';
+import { ADMIN_EVENT } from '../utils/community';
+import { BoardPinManager } from './BoardPinManager';
 
 /*
  * CSM > AI 콘텐츠 관리
@@ -83,6 +85,7 @@ export function AiContentManager() {
       setMorningText((res.morning?.lines || []).join('\n'));
       setPassword(pw);
       try { sessionStorage.setItem(PASSWORD_KEY, pw); } catch { /* 저장 못 해도 계속 */ }
+      window.dispatchEvent(new Event(ADMIN_EVENT)); // 게시판에 '맨 위에 고정' 버튼 보이기
     } catch (e) {
       const msg = errorText(e);
       setError(msg);
@@ -98,6 +101,7 @@ export function AiContentManager() {
     setPassword('');
     setData(null);
     try { sessionStorage.removeItem(PASSWORD_KEY); } catch { /* 무시 */ }
+    window.dispatchEvent(new Event(ADMIN_EVENT));
   };
 
   const flash = (text: string) => {
@@ -291,6 +295,9 @@ export function AiContentManager() {
           ))}
         </ul>
       </div>
+
+      {/* 게시판 글 고정 (게시판·홈 인기글 맨 위) */}
+      <BoardPinManager />
     </div>
   );
 }

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { BOARD_CATEGORIES, BoardCategory, Post } from '../data/chinaLifePosts';
 import { CITY_ROOMS } from '../config/communityLinks';
 import { createPost } from '../utils/community';
-import { LOCAL_TAGS } from '../utils/localNews';
 
 interface WritePostFormProps {
   defaultCategory?: string;
@@ -23,7 +22,6 @@ export function WritePostForm({ defaultCategory, defaultCity, onDone, onCancel }
   );
   const [city, setCity] = useState(defaultCity && defaultCity !== '전체' ? defaultCity : '');
   const [title, setTitle] = useState('');
-  const [tag, setTag] = useState(''); // 지역 소식 말머리 (고르면 홈 '지역 소식'에 나옴)
   const [content, setContent] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -31,12 +29,11 @@ export function WritePostForm({ defaultCategory, defaultCity, onDone, onCancel }
   const submit = async () => {
     if (!category) return setError('분류를 선택해 주세요.');
     if (!title.trim()) return setError('제목을 입력해 주세요.');
-    if (tag && !city) return setError('지역 소식으로 올리려면 지역을 골라 주세요.');
     if (!content.trim()) return setError('내용을 입력해 주세요.');
     setSaving(true);
     setError('');
     try {
-      const post = await createPost({ title: (tag ? `[${tag}] ` : '') + title.trim(), content: content.trim(), category, city: city || undefined });
+      const post = await createPost({ title: title.trim(), content: content.trim(), category, city: city || undefined });
       onDone(post);
     } catch (e: any) {
       setError(e.message || '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -75,34 +72,9 @@ export function WritePostForm({ defaultCategory, defaultCity, onDone, onCancel }
         </select>
       </div>
 
-      {/* 지역 소식 말머리: 고르면 제목 앞에 [행사]처럼 붙고, 홈 '지역 소식'의 그 지역 맨 위에 나옴 */}
-      <div style={{ marginBottom: '14px' }}>
-        <span style={label}>홈 '지역 소식'에 올리기 (선택)</span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          {['', ...LOCAL_TAGS].map(t => (
-            <button
-              key={t || 'none'}
-              type="button"
-              onClick={() => setTag(t)}
-              style={{
-                padding: '5px 11px', borderRadius: '999px', fontSize: '13px', cursor: 'pointer',
-                border: tag === t ? '1px solid #0d9488' : '1px solid #ddd',
-                background: tag === t ? '#0d9488' : 'white',
-                color: tag === t ? 'white' : '#555',
-              }}
-            >{t ? `[${t}]` : '안 올림'}</button>
-          ))}
-        </div>
-        {tag && (
-          <p style={{ marginTop: '6px', fontSize: '12px', color: city ? '#0f766e' : '#e53e3e' }}>
-            {city ? `홈 '지역 소식'의 ${city} 맨 위에 나와요. 제목 앞에 [${tag}]가 붙어요.` : '위에서 지역을 골라 주세요.'}
-          </p>
-        )}
-      </div>
-
       <div style={{ marginBottom: '14px' }}>
         <label style={label} htmlFor="post-title">제목</label>
-        <input id="post-title" value={title} maxLength={tag ? 100 - tag.length - 3 : 100} onChange={e => setTitle(e.target.value)} placeholder="제목을 입력하세요" style={field} />
+        <input id="post-title" value={title} maxLength={100} onChange={e => setTitle(e.target.value)} placeholder="제목을 입력하세요" style={field} />
       </div>
 
       <div style={{ marginBottom: '14px' }}>

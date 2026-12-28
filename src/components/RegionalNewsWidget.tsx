@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card } from './ui/card';
 import { cityInText, cityOf, pickCityName, useUserRegion } from '../utils/region';
 import { useAiArticles } from '../utils/aiContent';
-import { fetchBoardStats, useCommunityPosts } from '../utils/community';
-import { LOCAL_TAG } from '../utils/localNews';
+import { fetchBoardStats } from '../utils/community';
 
 // 기사 조회·추천 점수 (추천 뉴스 순서), 화면을 바꿔도 다시 안 가져오게 기억
 const STAT_CACHE: Record<string, number> = {};
@@ -12,13 +11,11 @@ interface RegionalNewsWidgetProps {
   onMoreClick?: () => void;
   /** 중국소식 기사 열기 (id: 'ai-…') */
   onOpenNews?: (id: string) => void;
-  /** 게시판 글 열기 */
-  onOpenPost?: (id: number) => void;
   /** 휴대폰 홈: 지역은 가로로 넘기는 한 줄 탭, 소식은 게시판 목록과 같은 줄 모양 */
   variant?: 'mobile';
 }
 
-export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, variant }: RegionalNewsWidgetProps) {
+export function RegionalNewsWidget({ onMoreClick, onOpenNews, variant }: RegionalNewsWidgetProps) {
   const [activeRegion, setActiveRegion] = useState('대련');
   const [userRegion, setUserRegion] = useState('');
 
@@ -63,24 +60,13 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
     return [userRegionObj, ...otherRegions];
   }, [userRegion]);
 
-  // 소식 모으기
-  // 1) 직접 쓴 지역 소식: 게시판 글 중 '지역'을 고르고 제목 앞에 [행사]·[소식] 같은 말머리를 단 글
-  // 2) 서버 AI 기사 중 이 도시 소식(지역 언론)
-  // 3) 그래도 5개가 안 되면 최신 중국소식(실제 기사)으로 채움 — 지어낸 예시 소식은 쓰지 않음
-  // 탭: 최신 뉴스 = 새로 올라온 순서 / 추천 뉴스 = 직접 쓴 지역 소식 먼저, 그다음 조회·추천이 많은 기사
+  // 소식 모으기 (기사만 — 지역 행사 같은 회원 글은 게시판·홈 '인기글'로)
+  // 1) 서버 AI 기사 중 이 도시 소식(지역 언론)
+  // 2) 5개가 안 되면 최신 중국소식(실제 기사)으로 채움 — 지어낸 예시 소식은 쓰지 않음
+  // 탭: 최신 뉴스 = 새로 올라온 순서 / 추천 뉴스 = 조회·추천이 많은 기사
   const [tab, setTab] = useState<'latest' | 'pick'>('latest');
   const aiNews = useAiArticles('/news/china');
-  const posts = useCommunityPosts();
   const city = cityOf(activeRegion)?.key;
-  const ownPosts = posts
-    .filter((p) => city && cityOf(p.city)?.key === city && LOCAL_TAG.test(p.title))
-    .map((p) => {
-      const [, tag, rest] = p.title.match(LOCAL_TAG)!;
-      const d = String(p.date).replace(/\./g, '-');
-      // 회원 글 id 는 올린 시각(밀리초)이라 기사와 시각까지 비교해서 줄 세움
-      const key = p.id > 1e12 ? new Date(p.id).toISOString() : d;
-      return { id: 'post-' + p.id, postId: p.id, title: rest, category: tag, place: activeRegion, key, date: d.slice(5, 10), views: p.views as number | undefined, score: (p.likes || 0) * 3 + (p.views || 0) };
-    });
   const realNews = aiNews.filter((a) => !a.isSample);
   const isLocal = (a: (typeof realNews)[number]) => !!city && (cityOf(a.city)?.key ?? cityInText(`${a.originalTitle} ${a.title}`)?.key) === city;
   const toItem = (a: (typeof realNews)[number], category: string, place?: string) => ({
@@ -106,15 +92,11 @@ export function RegionalNewsWidget({ onMoreClick, onOpenNews, onOpenPost, varian
   }, [tab, candKey]);
   const scoreOf = (it: { newsId: string }) => scores[it.newsId] ?? 0;
 
-  const latest: any[] = [...[...ownPosts, ...localAi].sort(byNew), ...chinaAi].slice(0, 5);
-  const pick: any[] = [
-    ...[...ownPosts].sort((a, b) => b.score - a.score),
-    ...[...candidates].sort((a, b) => scoreOf(b) - scoreOf(a) || Number(b.place != null) - Number(a.place != null) || byNew(a, b)),
-  ].slice(0, 5);
+  const latest: any[] = [...localAi, ...chinaAi].slice(0, 5);
+  const pick: any[] = [...candidates].sort((a, b) => scoreOf(b) - scoreOf(a) || Number(b.place != null) - Number(a.place != null) || byNew(a, b)).slice(0, 5);
   const currentNews = tab === 'latest' ? latest : pick;
-  // 누르면: 직접 쓴 글 → 그 글, 기사 → 그 기사
-  const openItem = (news: any) =>
-    news.postId != null && onOpenPost ? onOpenPost(news.postId) : news.newsId && onOpenNews ? onOpenNews(news.newsId) : onMoreClick?.();
+  // 누르면 그 기사로
+  const openItem = (news: any) => (news.newsId && onOpenNews ? onOpenNews(news.newsId) : onMoreClick?.());
   const empty = <p className="py-6 text-center text-[13.5px] text-gray-400">{activeRegion} 소식을 불러오는 중이에요</p>;
   const TABS = [['latest', '최신 뉴스'], ['pick', '추천 뉴스']] as const;
 

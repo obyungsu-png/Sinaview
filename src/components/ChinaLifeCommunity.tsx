@@ -3,7 +3,7 @@ import { ArrowLeft, PenLine, Search, X } from 'lucide-react';
 import { CITY_ROOMS, NAVER_CAFE_URL } from '../config/communityLinks';
 import { Post, BOARD_CATEGORIES, CATEGORY_PAGES } from '../data/chinaLifePosts';
 import { PostMedia, PostLinks, PostBody } from './PostMedia';
-import { useCommunityPosts, deletePost, recordView, fetchPostDetail, toggleLike, addComment, deleteComment, PostComment } from '../utils/community';
+import { useCommunityPosts, deletePost, recordView, fetchPostDetail, toggleLike, addComment, deleteComment, PostComment, useIsAdmin, setPostPinned } from '../utils/community';
 import { WritePostForm } from './WritePostForm';
 import { CityRoomCard, ShareButtons } from './CommunityConnect';
 
@@ -29,7 +29,11 @@ interface ChinaLifeCommunityProps {
 
 export function ChinaLifeCommunity({ currentUser, isAdmin, onBack, initialPostId, initialCategory, onNavigate }: ChinaLifeCommunityProps) {
   // 회원 글 + 예시 글. 필독(공지) 글을 위로, 나머지는 최신순
-  const posts = [...useCommunityPosts()].sort((a, b) => Number(!!b.badgeType) - Number(!!a.badgeType) || b.id - a.id);
+  // 운영자가 고정한 글 → 공지·말머리 글 → 최신 글 순
+  const posts = [...useCommunityPosts()].sort((a, b) =>
+    Number(!!b.pinned) - Number(!!a.pinned) || (a.pinRank ?? 0) - (b.pinRank ?? 0) || Number(!!b.badgeType) - Number(!!a.badgeType) || b.id - a.id);
+  const adminOn = useIsAdmin();
+  const [pinBusy, setPinBusy] = useState(false);
   const [selectedPost, setSelectedPost] = useState<Post | null>(() => posts.find(p => p.id === initialPostId) ?? null);
   const [isWriting, setIsWriting] = useState(false);
   // 서버가 로그인 토큰으로 확인한 회원 id (본인 글·댓글 판별용)
@@ -1334,6 +1338,25 @@ export function ChinaLifeCommunity({ currentUser, isAdmin, onBack, initialPostId
                   <i className="fa-regular fa-bookmark"></i>
                   북마크
                 </button>
+                {adminOn && (
+                  <button
+                    className="action-btn"
+                    disabled={pinBusy}
+                    style={currentPost?.pinned ? { color: '#e8452f', borderColor: '#f5c2bb', background: '#fff6f4' } : undefined}
+                    onClick={async () => {
+                      setPinBusy(true);
+                      try {
+                        await setPostPinned(selectedPost.id, !currentPost?.pinned);
+                      } catch (e: any) {
+                        alert(e.message);
+                      } finally {
+                        setPinBusy(false);
+                      }
+                    }}
+                  >
+                    📌 {currentPost?.pinned ? '고정 풀기' : '맨 위에 고정'}
+                  </button>
+                )}
                 {isLoggedIn && selectedPost.authorKey === myId && (
                   <button
                     className="action-btn"

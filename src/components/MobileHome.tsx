@@ -329,7 +329,7 @@ export function MobileHome({
           {/* ─ 지역 소식 (PC와 같은 위젯) ─ */}
           <div className="mx-3 mb-3">
             <Suspense fallback={<Spinner/>}>
-              <RegionalNewsWidget variant="mobile" onMoreClick={()=>goContent('news',null)} onOpenNews={(id)=>onBoardOpen?.('news',id)} onOpenPost={onOpenCommunityPost}/>
+              <RegionalNewsWidget variant="mobile" onMoreClick={()=>goContent('news',null)} onOpenNews={(id)=>onBoardOpen?.('news',id)}/>
             </Suspense>
           </div>
 
