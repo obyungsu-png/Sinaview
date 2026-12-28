@@ -85,7 +85,9 @@ export function CenterAdBanner({ onNavigate }: { onNavigate?: (page: string) => 
               <p className="text-sm text-gray-700 leading-relaxed">{ad.description}</p>
             </div>
             <div className="w-auto pl-4">
-              <ChevronRight className="w-6 h-6 text-gray-500" />
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-green-600 pl-4 pr-3 py-2 text-sm font-bold text-white shadow-sm">
+                바로가기 <ChevronRight className="w-4 h-4" />
+              </span>
             </div>
           </div>
           <div className="flex justify-center gap-0.5 mt-3">
@@ -131,7 +133,9 @@ export function MobileStudyAd({ onNavigate }: { onNavigate?: (page: string) => v
             <span className="text-[14px] font-extrabold text-[#1a1a1a] leading-[1.3] mb-1 line-clamp-2 break-keep">{ad.title}</span>
             <span className="text-[11px] text-[#888] leading-[1.4] line-clamp-1">{ad.description}</span>
           </span>
-          <ChevronRight className="w-4 h-4 shrink-0 text-[#ccc]" />
+          <span className="shrink-0 inline-flex items-center whitespace-nowrap rounded-full bg-[#03c75a] pl-2.5 pr-1.5 py-1 text-[11.5px] font-bold text-white">
+            바로가기 <ChevronRight className="w-3.5 h-3.5" />
+          </span>
         </button>
         <div className="relative z-10 mt-2 flex items-center justify-center">
           {STUDY_ADS.map((a, n) => (

@@ -46,6 +46,13 @@ export async function signUp(username: string, password: string, region: string)
   return signIn(username, password);
 }
 
+/** 사는 지역 바꾸기 (이사했을 때) — 회원 정보(로그인 계정)에 저장해서 다른 기기에서 로그인해도 같은 지역 */
+export async function changeRegion(region: string): Promise<CurrentUser> {
+  const { data, error } = await supabase.auth.updateUser({ data: { region } });
+  if (error || !data.user) throw new Error(error?.message || '지역을 바꾸지 못했어요.');
+  return saveCurrentUser(data.user);
+}
+
 export async function signOut() {
   await import('./driverLicenseRecords').then((m) => m.finishDriverLicenseSync()).catch(() => {});
   await supabase.auth.signOut().catch(() => {});

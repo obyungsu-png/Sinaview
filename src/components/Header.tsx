@@ -12,6 +12,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from './ui/dropdown-menu';
+import { RegionPicker } from './RegionPicker';
 
 interface HeaderProps {
   onCategorySelect: (category: string) => void;
@@ -22,7 +23,7 @@ interface HeaderProps {
   isNStudyHubOpen?: boolean;
   userRegion?: string;
   onLoginClick?: () => void;
-  currentUser?: { id: string; name: string; username?: string } | null;
+  currentUser?: { id: string; name: string; username?: string; region?: string } | null;
   onMobileTabSelect?: (tabId: string) => void;
   onOpenBoard?: (board: 'visa' | 'education' | 'auto' | 'news', id?: string, sub?: string) => void; // 게시판 분류로 바로
 }
@@ -346,12 +347,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
             >
               CSM {isNStudyHubOpen ? '▼' : '▶'}
             </button>
-            {currentUser?.region && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-orange-50 to-red-50 rounded-lg border border-orange-200">
-                <span className="text-orange-600 text-lg">📍</span>
-                <span className="text-sm font-semibold text-orange-700">{currentUser.region}</span>
-              </div>
-            )}
+            {currentUser?.region && <RegionPicker region={currentUser.region} />}
           </div>
 
           {/* Mobile Menu */}
@@ -364,12 +360,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
             >
               CSM {isNStudyHubOpen ? '▼' : '▶'}
             </button>
-            {currentUser?.region && (
-              <div className="flex items-center gap-1 px-2 py-1 bg-gradient-to-r from-orange-50 to-red-50 rounded-md border border-orange-200">
-                <span className="text-orange-600 text-sm">📍</span>
-                <span className="text-xs font-semibold text-orange-700">{currentUser.region}</span>
-              </div>
-            )}
+            {currentUser?.region && <RegionPicker region={currentUser.region} small />}
           </div>
         </div>
 

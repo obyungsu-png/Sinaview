@@ -233,6 +233,18 @@ export function Portal() {
     return () => clearTimeout(timer);
   }, []);
 
+  // 지역을 바꾸면(이사) 회원 정보가 바뀜 → 지역을 쓰는 화면 전체가 새 지역으로
+  useEffect(() => {
+    const on = () => {
+      try {
+        const u = JSON.parse(localStorage.getItem('currentUser') || 'null');
+        setCurrentUser((prev) => (u && prev && u.id === prev.id && u.region !== prev.region ? { ...prev, region: u.region } : prev));
+      } catch { /* 저장소를 못 읽으면 그대로 */ }
+    };
+    window.addEventListener('sv-user-change', on);
+    return () => window.removeEventListener('sv-user-change', on);
+  }, []);
+
   // Navigation handlers
   const handleGoToYellowPagesPage = () => setCurrentPage('yellowpages');
   const handleGoToBlogPage = () => setCurrentPage('blog');
