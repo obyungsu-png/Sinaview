@@ -59,11 +59,13 @@ const EmbedSitePage = lazy(() => import('../pages/EmbedSitePage').then(m => ({ d
 
 // 휴대폰 글자 크게(sv-read)에서 빼는 화면: 운전면허(시험지 크기로 따로 맞춤)·학습 도구
 // sinaview 안에서 화면 전체로 보여 주는 다른 사이트 (주소창에는 sinaview 주소만 보임)
+// 각 사이트의 sinaview 하위 주소를 씀 — 원래 주소(hsk.allmyexam.com 등)와 같은 사이트지만,
+// 같은 sinaview 주소라 브라우저가 로그인 쿠키·저장을 막지 않음 (아이폰·위챗 포함)
 const EMBED_SITES: Record<string, { url: string; title: string }> = {
-  schools: { url: 'https://gounive.vercel.app/#/universities', title: '한국학교/국제학교 자료' },
-  hskstudy: { url: 'https://hsk.allmyexam.com/', title: 'HSK' },
-  sat: { url: 'https://sat.allmyexam.com/', title: 'SAT' },
-  toefl: { url: 'https://toefl.allmyexam.com/', title: 'TOEFL' },
+  schools: { url: 'https://school.sinaview.com/#/universities', title: '한국학교/국제학교 자료' },
+  hskstudy: { url: 'https://hsk.sinaview.com/', title: 'HSK' },
+  sat: { url: 'https://sat.sinaview.com/', title: 'SAT' },
+  toefl: { url: 'https://toefl.sinaview.com/', title: 'TOEFL' },
   schoolgrades: { url: 'https://allmyexam.com/', title: '한국학교/국제학교 내신' },
 };
 const NO_READ_SCALE = new Set(['driverlicense', 'csm', 'lsm', 'hsk', ...Object.keys(EMBED_SITES)]);
