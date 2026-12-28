@@ -1,6 +1,7 @@
 // AI 기사 공통 부분: 핵심 요약 상자 · 출처 상자 (중국소식 상세, 증권 기사 창에서 같이 씀)
 // 순서: 제목 → 핵심 요약 → 기사 내용 → 출처
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Music } from 'lucide-react';
+import { useBgm } from './StorySlides';
 
 export interface KeyPoint {
   label: string;
@@ -40,7 +41,8 @@ const FALLBACK: [RegExp, string][] = [
 const fallbackImage = (tag?: string) => UNS(FALLBACK.find(([re]) => re.test(tag || ''))?.[1] || 'photo-1460317442991-0ec209397118');
 
 /** 핵심 요약: 위 사진 + 번호 붙은 2칸 카드 (번호 → 항목 → 큰 숫자 → 설명 순으로 읽힘) */
-export function KeyPointsBox({ keyPoints, summary, image, tag }: { keyPoints?: KeyPoint[]; summary?: string; image?: string; tag?: string }) {
+export function KeyPointsBox({ keyPoints, summary, image, tag, music }: { keyPoints?: KeyPoint[]; summary?: string; image?: string; tag?: string; music?: string }) {
+  const bgm = useBgm(music || '/audio/story-bgm.mp3'); // 사진이 있으면 오른쪽 아래 '음악 켜기' 버튼
   const points = pointsOf(keyPoints, summary).slice(0, 5);
   if (!points.length) return null;
   const img = image || fallbackImage(tag);
@@ -49,7 +51,7 @@ export function KeyPointsBox({ keyPoints, summary, image, tag }: { keyPoints?: K
       <div className="relative h-40 sm:h-52 bg-gradient-to-br from-[#0f1b33] to-[#1d3a6b]">
         <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-        <div className="absolute left-4 right-4 bottom-3 sm:left-5 sm:bottom-4 text-white">
+        <div className="absolute left-4 right-24 bottom-3 sm:left-5 sm:bottom-4 text-white">
           <div className="text-[11.5px] font-medium tracking-wide text-white/75">
             sinaview 뉴스{tag ? ` · ${tag}` : ''}
           </div>
@@ -58,6 +60,14 @@ export function KeyPointsBox({ keyPoints, summary, image, tag }: { keyPoints?: K
             <span className="rounded-full bg-[#ffd43b] px-2 py-0.5 text-[12px] font-bold leading-none text-[#1a1a1a]">{points.length}가지</span>
           </div>
         </div>
+        {/* 비자 슬라이드와 같은 모양·같은 자리 (오른쪽 아래) */}
+        <button
+          onClick={bgm.toggle}
+          className={`absolute right-3 bottom-3 z-10 h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-medium ${bgm.on ? 'bg-white text-gray-900' : 'bg-black/35 text-white'}`}
+        >
+          <Music className="w-3.5 h-3.5" />
+          {bgm.on ? '음악 끄기' : '음악 켜기'}
+        </button>
       </div>
       {/* 휴대폰: 한 줄에 하나 / 컴퓨터: 2칸 카드 — 번호·항목·큰 숫자·설명 순서가 늘 같음 */}
       <ol className="grid gap-2 p-3 sm:grid-cols-2">
