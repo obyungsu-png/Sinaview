@@ -3,7 +3,7 @@
 // 넘기기는 사진 안에서: 양옆 둥근 화살표(컴퓨터는 마우스 올리면), 위쪽 진행 막대, 휴대폰은 손가락으로 밀기
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Music } from 'lucide-react';
-import { useBgm } from './StorySlides';
+import { StorySlides, useBgm } from './StorySlides';
 import type { Post } from '../data/chinaLifePosts';
 
 const biliEmbed = (bv: string) =>
@@ -28,6 +28,7 @@ export function PostMedia({ post }: { post: Post }) {
     const id = window.setTimeout(() => setI((n) => (n + 1) % count), AUTO_MS);
     return () => window.clearTimeout(id);
   }, [i, count, hold]);
+  if (post.story?.length) return <StorySlides slides={post.story} music={post.music} />; // 광고처럼 넘어가는 사진 설명 + 음악
   if (post.video) {
     return (
       <div className="mt-4 aspect-video w-full overflow-hidden rounded-xl bg-black">

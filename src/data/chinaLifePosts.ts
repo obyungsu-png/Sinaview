@@ -31,6 +31,7 @@ export interface Post {
   content?: string;
   video?: string;       // 빌리빌리 BV 번호 — 있으면 글 위에 영상이 나옴
   images?: string[];    // 영상이 없을 때 넘겨 보는 그림
+  story?: { img: string; step?: string; title: string; text?: string }[]; // 맨 위 광고처럼 천천히 넘어가는 사진 설명 (비자 글과 같은 모양)
   music?: string;       // 그림 넘길 때 배경 음악 (public/audio/…) — 있으면 오른쪽 아래 '음악 켜기' 버튼
   links?: { label: string; url: string }[]; // 글 아래 출처 링크
   tables?: { head: string[]; rows: string[][]; note?: string }[]; // 본문의 [표1]·[표2] 자리에 들어가는 표
@@ -85,6 +86,14 @@ export const CHINA_LIFE_POSTS: Post[] = [
     views: 0,
     likes: 0,
     comments: 0,
+    music: '/audio/mounjaro-bgm.mp3', // 「旅途留心间」
+    story: [
+      { img: 'https://images.unsplash.com/photo-1763142842671-573188baaabd?w=1200&h=900&fit=crop', step: '중국에서 마운자로(替尔泊肽)', title: '중국에서 사려면', text: '병원 진료 → 처방전 → 구매 · 3단계예요' },
+      { img: 'https://images.unsplash.com/photo-1666214277730-e9c7e755e5a3?w=1200&h=900&fit=crop', step: '1단계 · 병원', title: '여권 들고 진료 받기', text: '국제부·VIP 진료가 편해요' },
+      { img: 'https://images.unsplash.com/photo-1758691461990-03b49d969495?w=1200&h=900&fit=crop', step: '2단계 · 처방전', title: '의사 처방전 받기', text: '종이 처방전을 꼭 챙기세요' },
+      { img: 'https://images.unsplash.com/photo-1789108978116-2763682414a4?w=1200&h=900&fit=crop', step: '3단계 · 구매', title: '병원·약국에서만 사요', text: '2026.5.15부터 인터넷 판매 금지\n2.5mg 1박스 약 324위안' },
+      { img: 'https://images.unsplash.com/photo-1708403120467-1715bb6840df?w=1200&h=900&fit=crop', step: '한국 갈 때', title: '3개월분까지 반입', text: '본인 처방약 12회분 + 처방전 함께' },
+    ],
     content: `**한 줄 요약**
 중국에서는 **"병원 진료 → 처방전 → 병원·약국에서 구매"만 정식 방법**이에요. ==2026년 5월 15일부터 비만 목적 주사제는 인터넷 판매 금지==, 한국에는 ==본인 처방약을 3개월분(12회분)까지 처방전과 함께== 들고 들어올 수 있어요.
 
