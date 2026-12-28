@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import {
+  NotebookPen,
   FileText, GraduationCap, Building2, Car, BookOpen, ShoppingBag,
   TrendingUp, MessageCircle, Stethoscope, Plane, X, Check,
   ChevronRight, Newspaper, Home, Grid3X3, User,
@@ -21,6 +22,7 @@ const BlogSection           = lazy(() => import('./BlogSection').then(m=>({defau
 import { PopularPosts } from './PopularPosts';
 import { MorningBriefingCard } from './MorningBriefingCard';
 import { signIn } from '../utils/auth';
+import { loadDashboardTabs } from '../utils/dashboardTabs';
 const RegionalNewsWidget    = lazy(() => import('./RegionalNewsWidget').then(m=>({default:m.RegionalNewsWidget})));
 
 const Spinner = () => (
@@ -75,6 +77,7 @@ const getMobileAds = () => {
 
 /* 바로가기 */
 const SHORTCUT_ITEMS = [
+  {id:'study',      label:'학습센터', Icon:NotebookPen,    page:''}, // 누르면 아래 학습센터 칸으로
   {id:'doc',        label:'서류',     Icon:FileText,       page:'chinalife'},
   {id:'edu',        label:'교육',     Icon:GraduationCap,  page:'chinalife'},
   {id:'realestate', label:'부동산',   Icon:Building2,      page:'realestate'},
@@ -198,10 +201,7 @@ export function MobileHome({
   const [showAdModal, setShowAdModal] = useState(false);
   const [modalAdIdx, setModalAdIdx] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
-  const [selectedShortcuts, setSelectedShortcuts] = useState(() => {
-    try { const s = localStorage.getItem('dashboard_tabs'); return s ? JSON.parse(s) : ['doc','edu','realestate','travel','stock']; }
-    catch { return ['doc','edu','realestate','travel','stock']; }
-  });
+  const [selectedShortcuts, setSelectedShortcuts] = useState<string[]>(loadDashboardTabs);
   const [tempSelected, setTempSelected] = useState(selectedShortcuts);
   const saveShortcuts = () => {
     if (!tempSelected.length) return;
@@ -458,7 +458,9 @@ export function MobileHome({
                 </div>
                 <div className="grid grid-cols-5 p-2 gap-1">
                   {visibleShortcuts.map(item=>(
-                    <button key={item.id} onClick={()=>onNavigate?.(item.page)}
+                    <button key={item.id} onClick={()=>item.id==='study'
+                        ? document.getElementById('mobile-study-center')?.scrollIntoView({behavior:'smooth',block:'start'})
+                        : onNavigate?.(item.page)}
                       className="flex flex-col items-center py-3 gap-1 rounded-xl hover:bg-gray-50">
                       <item.Icon className="w-5 h-5 text-teal-600" strokeWidth={1.5}/>
                       <span className="text-[10px] text-gray-500">{item.label}</span>
@@ -467,7 +469,7 @@ export function MobileHome({
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              <div id="mobile-study-center" className="scroll-mt-16 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="px-4 py-3 border-b border-gray-50">
                   <p className="text-[13px] font-semibold text-gray-700">🎓 학습센터</p>
                 </div>

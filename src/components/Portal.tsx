@@ -430,7 +430,7 @@ export function Portal() {
       />
       
       <div className="hidden lg:block">
-        <CenterAdBanner />
+        <CenterAdBanner onNavigate={handleNavigate} />
       </div>
       
       {/* 휴대폰: 양옆 여백은 카드(mx-3)만 — 화면을 넓게 씀 */}

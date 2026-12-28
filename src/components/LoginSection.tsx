@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { signIn } from '../utils/auth';
-import { Eye, EyeOff, FileText, GraduationCap, Building2, CalendarDays, Mail, Settings, TrendingUp, ShoppingBag, Car, BookOpen, MessageCircle, Home, Plane, Stethoscope, X, Check } from 'lucide-react';
+import { Eye, EyeOff, NotebookPen, ChevronRight, FileText, GraduationCap, Building2, CalendarDays, Mail, Settings, TrendingUp, ShoppingBag, Car, BookOpen, MessageCircle, Home, Plane, Stethoscope, X, Check } from 'lucide-react';
 import { toast } from 'sonner@2.0.3';
+import { loadDashboardTabs } from '../utils/dashboardTabs';
 
 interface LoginSectionProps {
   onLoginClick?: () => void;
@@ -13,6 +14,7 @@ interface LoginSectionProps {
 
 // 전체 선택 가능한 탭 목록
 const ALL_TABS = [
+  { id: 'study',     label: '학습센터',    icon: <NotebookPen className="w-7 h-7" strokeWidth={1.5} />,   page: '' }, // 누르면 아래에 시험·입시 사이트 목록이 펼쳐짐
   { id: 'doc',       label: '서류 상담',   icon: <FileText className="w-7 h-7" strokeWidth={1.5} />,      page: 'chinalife' },
   { id: 'edu',       label: '교육 상담',   icon: <GraduationCap className="w-7 h-7" strokeWidth={1.5} />, page: 'chinalife' },
   { id: 'realestate',label: '부동산 상담', icon: <Building2 className="w-7 h-7" strokeWidth={1.5} />,     page: 'realestate' },
@@ -25,7 +27,16 @@ const ALL_TABS = [
   { id: 'community', label: '커뮤니티',    icon: <MessageCircle className="w-7 h-7" strokeWidth={1.5} />, page: 'chinalife' },
 ];
 
-const DEFAULT_SELECTED = ['doc', 'edu', 'realestate', 'travel', 'stock'];
+// 학습센터 펼친 목록 (머리글 학습센터 메뉴와 같은 순서 · page 가 없으면 '작업중')
+const STUDY_ITEMS: { name: string; sub: string; page?: string }[] = [
+  { name: 'HSK', sub: '중국어 능력 시험', page: 'hskstudy' },
+  { name: 'SAT', sub: '실전 문제 · 한국어 해설', page: 'sat' },
+  { name: 'TOEFL', sub: 'TPO · 스피킹 자료', page: 'toefl' },
+  { name: 'AP/IB/A-Level', sub: '국제 교육 과정' },
+  { name: '특례/해외고/조기귀국', sub: '입시상담', page: 'schools' },
+  { name: '한국학교/국제학교 내신', sub: '내신 · AP · IB 준비', page: 'schoolgrades' },
+];
+
 
 export function LoginSection({ onLoginClick, onSignupClick, currentUser, onLogout, onNavigate }: LoginSectionProps) {
   const [username, setUsername] = useState('');
@@ -34,12 +45,8 @@ export function LoginSection({ onLoginClick, onSignupClick, currentUser, onLogou
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [showSettings, setShowSettings] = useState(false);
-  const [selectedTabs, setSelectedTabs] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('dashboard_tabs');
-      return saved ? JSON.parse(saved) : DEFAULT_SELECTED;
-    } catch { return DEFAULT_SELECTED; }
-  });
+  const [selectedTabs, setSelectedTabs] = useState<string[]>(loadDashboardTabs);
+  const [studyOpen, setStudyOpen] = useState(false);
   const [tempSelected, setTempSelected] = useState<string[]>(selectedTabs);
 
   const handleLogin = (e: React.FormEvent) => {
@@ -110,10 +117,11 @@ export function LoginSection({ onLoginClick, onSignupClick, currentUser, onLogou
               <button
                 key={item.id}
                 className="flex flex-col items-center justify-center py-4 gap-1.5 relative hover:bg-white/70 rounded-lg transition-colors"
-                onClick={() => onNavigate?.(item.page)}
+                onClick={() => (item.id === 'study' ? setStudyOpen((v) => !v) : onNavigate?.(item.page))}
+                aria-expanded={item.id === 'study' ? studyOpen : undefined}
               >
-                <span className="text-gray-700">{item.icon}</span>
-                <span className="text-xs text-gray-600">{item.label}</span>
+                <span className={item.id === 'study' && studyOpen ? 'text-teal-600' : 'text-gray-700'}>{item.icon}</span>
+                <span className={`text-xs ${item.id === 'study' && studyOpen ? 'text-teal-700 font-semibold' : 'text-gray-600'}`}>{item.label}</span>
                 {showRightBorder && (
                   <span className="absolute right-0 top-1/2 -translate-y-1/2 h-7 w-px bg-gray-200" />
                 )}
@@ -132,6 +140,30 @@ export function LoginSection({ onLoginClick, onSignupClick, currentUser, onLogou
             <span className="text-xs text-gray-600">설정</span>
           </button>
         </div>
+
+        {/* 학습센터를 누르면 펼쳐지는 목록 */}
+        {studyOpen && selectedTabs.includes('study') && (
+          <div className="border-t border-gray-100 px-2 py-1.5">
+            {STUDY_ITEMS.map((it) => (
+              <button
+                key={it.name}
+                disabled={!it.page}
+                onClick={() => it.page && onNavigate?.(it.page)}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-left ${it.page ? 'hover:bg-teal-50' : 'cursor-default'}`}
+              >
+                <span className="min-w-0">
+                  <span className={`block text-[13.5px] font-semibold ${it.page ? 'text-gray-800' : 'text-gray-400'}`}>{it.name}</span>
+                  <span className="block text-[11.5px] text-gray-500">{it.sub}</span>
+                </span>
+                {it.page ? (
+                  <ChevronRight className="w-4 h-4 shrink-0 text-gray-300" />
+                ) : (
+                  <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">작업중</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 로그아웃 */}
         <div className="px-4 py-2.5 border-t border-gray-100">
