@@ -289,13 +289,13 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
       <header>
         <div className="max-w-[1200px] mx-auto px-4">
           <div className="flex justify-between items-center gap-2 py-2.5 sm:py-5">
-            <div className="flex items-center gap-2 sm:gap-3 text-xl sm:text-2xl font-bold whitespace-nowrap" style={{ color: '#37a7f0' }}>
-              <i className="fa-solid fa-car-side text-3xl sm:text-4xl"></i>
-              <span>운전면허 보감</span>
+            <div className="flex items-center gap-1.5 sm:gap-3 text-[17px] sm:text-2xl font-bold whitespace-nowrap min-w-0" style={{ color: '#37a7f0' }}>
+              <i className="fa-solid fa-car-side text-2xl sm:text-4xl"></i>
+              <span>중국 운전면허 연습</span>
               <div className="relative sm:ml-2">
                 <button
                   onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  className="text-base sm:text-lg font-normal text-gray-600 hover:text-blue-600 hover:scale-105 transition-all duration-200 flex items-center gap-1 px-2 sm:px-3 py-1 rounded hover:bg-blue-50 hover:shadow-md"
+                  className="text-[14px] sm:text-lg font-normal text-gray-600 hover:text-blue-600 hover:scale-105 transition-all duration-200 flex items-center gap-1 px-1 sm:px-3 py-1 rounded hover:bg-blue-50 hover:shadow-md"
                   style={{ 
                     border: '2px solid transparent',
                     transition: 'all 0.3s ease'
@@ -744,7 +744,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
                   빠르게 따보세요!
                 </h1>
                 <p className="hero-description">
-                  운전면허 보감과 함께라면 합격이 즐거워집니다.
+                  한국어로 쉽게 준비하고, 모의고사로 확인하세요.
                 </p>
 
                 {/* 휴대폰: 바로 풀기 */}
