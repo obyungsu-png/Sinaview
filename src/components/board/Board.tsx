@@ -173,6 +173,65 @@ function StepDocBox({ doc }: { doc: NonNullable<GuideStep['doc']> }) {
 }
 
 // 단계 안 "온라인 신청하는 방법": 누르면 펼쳐지는 단계별 설명 (사진 있으면 사진)
+/** 접는 단계 목록: 번호·제목만 한 줄씩, 누르면 그 단계만 펼쳐짐 (한 번에 하나) */
+function StepsFold({ steps }: { steps: GuideStep[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <ol className="rounded-xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
+      {steps.map((s, n) => {
+        const on = open === n;
+        return (
+          <li key={n} className={on ? 'bg-gray-50/60' : ''}>
+            <button
+              type="button"
+              onClick={() => setOpen(on ? null : n)}
+              aria-expanded={on}
+              className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-gray-50"
+            >
+              <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-bold transition-colors ${on ? 'bg-[#03a94d] text-white' : 'bg-gray-100 text-gray-600'}`}>{n + 1}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15.5px] font-bold text-gray-900 leading-snug">{s.title}</span>
+                {!on && (s.doc || s.online) && (
+                  <span className="mt-0.5 block text-[12.5px] text-gray-400">
+                    {[s.doc && '관련 서류', s.doc?.file && '양식 내려받기', s.online && '온라인 방법'].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </span>
+              <ChevronRight className={`shrink-0 w-4 h-4 text-gray-400 transition-transform ${on ? 'rotate-90' : ''}`} />
+            </button>
+            {on && (
+              <div className="px-3.5 pb-4 sm:pl-[58px]">
+                <div className="flex items-start gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    {s.keys && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {s.keys.map(([zh, ko]) => (
+                          <span key={zh} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-gray-200 bg-white text-[13px]">
+                            <span lang="zh-CN" className="font-semibold text-gray-900">{zh}</span>
+                            <span className="text-gray-500 text-[12px]">{ko}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {s.desc && <p className="mt-2 text-[14.5px] text-gray-700 leading-relaxed whitespace-pre-line"><Marked text={s.desc} /></p>}
+                    {s.doc && <StepDocBox doc={s.doc} />}
+                    {s.online && <OnlineMethodBox online={s.online} />}
+                    {n < steps.length - 1 && (
+                      <button type="button" onClick={() => setOpen(n + 1)} className="mt-3 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#03a94d] hover:underline">
+                        다음 단계: {steps[n + 1].title} <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function OnlineMethodBox({ online }: { online: NonNullable<GuideStep['online']> }) {
   return (
     <details className="mt-3 group rounded-xl border border-[#03a94d]/30 bg-[#eefaf3]/60 overflow-hidden">
@@ -338,6 +397,7 @@ function Blocks({ blocks, onLink }: { blocks: GuideBlock[]; onLink: BoardLinkHan
               </table>
             </div>
           );
+        if ('steps' in b && b.fold) return <StepsFold key={i} steps={b.steps} />;
         if ('steps' in b)
           return (
             <ol key={i} className="flex flex-col gap-3">

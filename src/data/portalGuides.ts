@@ -14,7 +14,7 @@ export type GuideBlock =
   | { apps: { mark: string; name: string; zh: string; color: string; text?: string; note?: string }[] } // 앱 아이콘 줄 (로고 대신 글자 표시)
   | { table: { head: string[]; rows: string[][] } } // 비교표 (휴대폰에서는 옆으로 밀어서 봄)
   | { calc: { title: string; formula: string; rows: { name: string; how: string; save: string; note?: string }[]; best?: string } } // 예시 계산 카드 (아끼는 돈을 크게)
-  | { steps: GuideStep[] } // 따라 하기 (12123 안내처럼 번호·버튼·설명, 사진이 있으면 사진)
+  | { steps: GuideStep[]; fold?: boolean } // fold: 제목만 보이고 누르면 펼침 (긴 절차 글을 짧게) · 따라 하기 (12123 안내처럼 번호·버튼·설명, 사진이 있으면 사진)
   | { faq: { q: string; a: string }[] } // 자주 묻는 질문 (누르면 펼침)
   | { more: { title: string; items: { title: string; text: string }[] } } // 접는 칸
   | { files: { name: string; zh?: string; file: string; note?: string }[] }; // 내려받는 양식 목록 (공식 최신 양식)
@@ -179,6 +179,7 @@ export const VISA_GUIDES: Guide[] = [
       { tip: '한국 서류는 이제 영사 인증 대신 아포스티유 한 번이면 됩니다. 외국어 서류는 **중국 번역 회사의 도장이 찍힌 번역본**을 요구하는 곳이 많아요.' },
       { h: '입국 뒤 출입국관리국에서 하는 순서' },
       {
+        fold: true,
         steps: [
           { icon: 'map', title: '숙소 등록 (입국 24시간 안)', keys: [['临时住宿登记', '임시 숙소 등록']], desc: '호텔은 자동으로 돼요. **집(월세)에 묵으면 관할 파출소나 온라인**으로 직접 등록하고, 받은 **《境外人员临时住宿登记表》**를 챙기세요. 거류증 신청 때 내라는 지역이 많아요.',
             doc: { name: '임시 숙소 등록표', zh: '境外人员临时住宿登记表', file: '/visa/forms/stay-registration-blank.xlsx', fileNote: '광둥·동관 공안 공식 빈 양식 (Excel)', how: ['파출소·온라인에서 등록하면 받는 확인서예요 (직접 쓰는 칸은 적어요)', '집주인 신분증·임대 계약서·여권을 같이 가져가요', '주소가 거류증 신청표의 주소와 같아야 해요'] },
@@ -274,6 +275,7 @@ export const VISA_GUIDES: Guide[] = [
       { tip: '첫 신청 때 냈던 **건강검진 · 범죄경력 증명 · 학위 증명 · 아포스티유는 갱신 때 보통 필요 없어요.** 다만 직업·회사가 바뀌었으면 첫 신청처럼 서류가 늘어날 수 있어요.' },
       { h: '갱신하는 순서' },
       {
+        fold: true,
         steps: [
           { icon: 'done', title: '업무 허가증 먼저 연장 (만료 30일 전)', keys: [['外国人工作许可证延期', '업무 허가증 연장']], desc: '회사 인사팀이 **외국인 업무 관리 시스템**에서 온라인으로 신청해요. 새 계약서(또는 계약 연장 확인)만 준비하면 되고, 보통 **출입국에 가기 전에 끝나야** 거류증을 갱신할 수 있어요.',
             doc: { name: '외국인 업무 허가증', zh: '外国人工作许可证', how: ['회사가 신청해요. 본인은 새 계약서에 서명만 하면 돼요', '연장되면 허가증 사진면 복사본을 한 장 챙기세요'] } },
