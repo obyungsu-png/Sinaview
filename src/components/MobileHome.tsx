@@ -98,7 +98,7 @@ const STUDY_LINKS = [
   ]},
   {label:'AP/IB/A-Level',   sub:'국제 교육 과정',        soon:true, emoji:'🎓'},  // 작업중: 눌러도 이동 안 함
   // 사이트 안: 학교 자료 사이트(gounive)를 sinaview 화면 안에서 그대로 보여 줌
-  {label:'한국학교/국제학교 자료', sub:'입시상담', page:'schools', emoji:'🏫'},
+  {label:'특례/해외고/조기귀국', sub:'입시상담', page:'schools', emoji:'🏫'},
   {label:'한국학교/국제학교 내신', sub:'내신 · AP · IB 준비', page:'schoolgrades', emoji:'📚'},
 ];
 

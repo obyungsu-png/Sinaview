@@ -501,14 +501,14 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   </div>
                 </DropdownMenuItem>
 
-                {/* 한국학교/국제학교 자료 - sinaview 안에서 학교 자료 사이트(gounive)를 그대로 보여 줌 */}
+                {/* 특례/해외고/조기귀국 (예전 '한국학교/국제학교 자료') - sinaview 안에서 학교 자료 사이트(gounive)를 그대로 보여 줌 */}
                 <DropdownMenuItem 
                   onClick={() => onNavigate?.('schools')}
                   className="cursor-pointer hover:bg-green-50 py-3 px-4"
                 >
                   <div className="flex items-center justify-between w-full">
                     <div>
-                      <div className="font-semibold text-gray-800">한국학교/국제학교 자료</div>
+                      <div className="font-semibold text-gray-800">특례/해외고/조기귀국</div>
                       <div className="text-xs text-gray-500">입시상담</div>
                     </div>
                     <span className="text-gray-400 text-xs">›</span>
