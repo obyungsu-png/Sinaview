@@ -487,17 +487,17 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 
-                {/* AP/IB/A-Level - 외부 링크 */}
+                {/* AP/IB/A-Level - 작업중: 눌러도 이동하지 않고 메뉴가 그대로 열려 있음 */}
                 <DropdownMenuItem 
-                  onClick={() => window.open('https://your-apib-site.com', '_blank')}
-                  className="cursor-pointer hover:bg-purple-50 py-3 px-4"
+                  onSelect={(e) => e.preventDefault()}
+                  className="cursor-default hover:bg-gray-50 py-3 px-4"
                 >
                   <div className="flex items-center justify-between w-full">
                     <div>
                       <div className="font-semibold text-gray-800">AP/IB/A-Level</div>
                       <div className="text-xs text-gray-500">국제 교육 과정</div>
                     </div>
-                    <span className="text-gray-400 text-xs">🔗</span>
+                    <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">작업중</span>
                   </div>
                 </DropdownMenuItem>
 

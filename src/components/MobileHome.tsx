@@ -96,7 +96,7 @@ const STUDY_LINKS = [
     {label:'SAT',   sub:'실전 문제 · 한국어 해설', page:'sat'},
     {label:'TOEFL', sub:'TPO · 스피킹 자료',     page:'toefl'},
   ]},
-  {label:'AP/IB/A-Level',   sub:'국제 교육 과정',        url:() => 'https://your-apib-site.com', emoji:'🎓'},
+  {label:'AP/IB/A-Level',   sub:'국제 교육 과정',        soon:true, emoji:'🎓'},  // 작업중: 눌러도 이동 안 함
   // 사이트 안: 학교 자료 사이트(gounive)를 sinaview 화면 안에서 그대로 보여 줌
   {label:'한국학교/국제학교 자료', sub:'입시상담', page:'schools', emoji:'🏫'},
   {label:'한국학교/국제학교 내신', sub:'내신 · AP · IB 준비', page:'schoolgrades', emoji:'📚'},
@@ -105,7 +105,8 @@ const STUDY_LINKS = [
 /* 학습센터 목록 (휴대폰 내정보 화면) — 하위 항목(children)이 있으면 눌러서 펼침 */
 function StudyLinkList({ onNavigate, onBoardOpen }) {
   const [open, setOpen] = useState(null);
-  const go = (link) => link.children ? setOpen(o => (o === link.label ? null : link.label))
+  const go = (link) => link.soon ? undefined
+    : link.children ? setOpen(o => (o === link.label ? null : link.label))
     : link.page ? onNavigate?.(link.page)
     : link.board ? onBoardOpen?.(link.board, undefined, link.boardSub)
     : window.open(link.url(), '_blank');
@@ -119,7 +120,8 @@ function StudyLinkList({ onNavigate, onBoardOpen }) {
             <p className="text-[10px] text-gray-400">{link.sub}</p>
           </div>
         </div>
-        {link.children ? <ChevronRight className={`w-4 h-4 text-gray-300 transition-transform ${open === link.label ? 'rotate-90' : ''}`}/>
+        {link.soon ? <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">작업중</span>
+          : link.children ? <ChevronRight className={`w-4 h-4 text-gray-300 transition-transform ${open === link.label ? 'rotate-90' : ''}`}/>
           : link.board || link.page ? <ChevronRight className="w-4 h-4 text-gray-300"/>
           : <ExternalLink className="w-3.5 h-3.5 text-gray-300"/>}
       </button>
