@@ -458,15 +458,11 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
             }
 
             .hero-badge {
-              background: white;
-              color: #2980b9;
-              padding: 8px 18px;
-              font-size: 13px;
-              font-weight: 800;
+              color: #2a8bc9;
+              font-size: 15px;
+              font-weight: 600;
               display: inline-block;
-              margin-bottom: 25px;
-              border-radius: 20px;
-              box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+              margin-bottom: 18px;
             }
 
             .hero-wrapper-home h1 {
@@ -693,7 +689,7 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
               .hero-wrapper-home { position: relative !important; min-height: 0 !important; padding: 0 16px 96px; }
               .hero-container { margin-top: 20px !important; }
               .hero-text { min-width: 0; }
-              .hero-badge { font-size: 12px; padding: 6px 14px; margin-bottom: 12px; }
+              .hero-badge { font-size: 13.5px; margin-bottom: 8px; }
               .hero-wrapper-home h1 { font-size: 32px; margin-bottom: 10px; }
               .hero-highlight::after { height: 10px; bottom: 3px; }
               .hero-description { font-size: 15px; margin-bottom: 18px; }
@@ -737,37 +733,38 @@ export function DriverLicensePage({ onBack, onLoginClick }: DriverLicensePagePro
             <div className="hero-container">
               {/* 텍스트 영역 */}
               <div className="hero-text">
-                <span className="hero-badge">🎮 더 이상 지루한 공부는 그만!</span>
+                <span className="hero-badge">필기 2,382문제 · 한국어 해설</span>
                 <h1>
                   운전면허,<br/>
                   <span className="hero-highlight">게임처럼 쉽고</span><br/>
                   빠르게 따보세요!
                 </h1>
                 <p className="hero-description">
-                  한국어로 쉽게 준비하고, 모의고사로 확인하세요.
+                  한국어로 준비하고, 모의고사로 확인하세요.
                 </p>
 
                 {/* 휴대폰: 바로 풀기 */}
 
 
                 {/* 세 과정 바로가기 (운전면허만 보러 온 사람이 바로 시작) */}
-                <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-[460px] max-[900px]:mx-auto mb-9 sm:mb-5">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-[460px] max-[900px]:mx-auto mb-9 sm:mb-5 text-left">
                   {([
-                    ['practice', '필기시험', '科目一', 'fa-file-pen', '#37a7f0'],
-                    ['fullscore', '만점 교육', '满分教育', 'fa-triangle-exclamation', '#ff6b6b'],
-                    ['xuefa', '학법 감점', '学法减分', 'fa-graduation-cap', '#f39c12'],
-                  ] as const).map(([view, label, zh, icon, color]) => (
+                    ['practice', '처음 딸 때', '필기시험', '科目一', '#2a8bc9'],
+                    ['fullscore', '12점 찼을 때', '만점 교육', '满分教育', '#d9534f'],
+                    ['xuefa', '벌점 깎을 때', '학법 감점', '学法减分', '#c77d0a'],
+                  ] as const).map(([view, when, label, zh, color]) => (
                     <button
                       key={view}
                       onPointerDown={view === 'fullscore' ? preloadFullScore : view === 'xuefa' ? preloadXuefa : undefined}
                       onClick={() => setCurrentView(view)}
-                      className="flex flex-col items-center gap-1 rounded-2xl bg-white border border-gray-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition px-2 py-3"
+                      className="group flex flex-col items-start text-left rounded-2xl bg-[#f4f6f9] hover:bg-[#ebeff4] active:scale-[0.98] transition px-3 pt-3 pb-2.5 sm:px-4 sm:pt-3.5"
                     >
-                      <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${color}1a`, color }}>
-                        <i className={`fa-solid ${icon}`}></i>
+                      <span className="text-[11.5px] sm:text-[12.5px] font-semibold" style={{ color }}>{when}</span>
+                      <span className="mt-1 text-[15.5px] sm:text-[17px] font-bold text-gray-900 leading-tight">{label}</span>
+                      <span className="mt-2 flex w-full items-center justify-between">
+                        <span lang="zh-CN" className="text-[11px] sm:text-[12px] text-gray-400">{zh}</span>
+                        <i className="fa-solid fa-arrow-right text-[11px] text-gray-300 group-hover:text-gray-500 group-hover:translate-x-0.5 transition"></i>
                       </span>
-                      <span className="text-[14.5px] font-bold text-gray-900">{label}</span>
-                      <span lang="zh-CN" className="text-[11px] text-gray-400">{zh}</span>
                     </button>
                   ))}
                 </div>
