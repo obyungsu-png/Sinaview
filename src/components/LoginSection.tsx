@@ -30,6 +30,7 @@ const ALL_TABS = [
 // 학습센터 펼친 목록 (머리글 학습센터 메뉴와 같은 순서 · page 가 없으면 '작업중')
 const STUDY_ITEMS: { name: string; sub: string; page?: string }[] = [
   { name: 'HSK', sub: '중국어 능력 시험', page: 'hskstudy' },
+  { name: 'CSCA', sub: '중국 대학 입학 시험', page: 'csca' },
   { name: 'SAT', sub: '실전 문제 · 한국어 해설', page: 'sat' },
   { name: 'TOEFL', sub: 'TPO · 스피킹 자료', page: 'toefl' },
   { name: 'AP/IB/A-Level', sub: '국제 교육 과정' },

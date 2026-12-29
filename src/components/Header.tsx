@@ -52,6 +52,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
     { keyword: '증권', aliases: ['주식', '펀드', '투자', '상하이증시', '선전증시', 'stock', '증시', '코스피'], section: 'securities', mobileSection: 'securities-mobile', page: 'securities', icon: '📈', category: '중국 증권' },
     { keyword: '부동산', aliases: ['집', '아파트', '임대', '매매', '월세', 'real estate', '렌트'], section: 'realestate-section', mobileSection: 'realestate-section', page: 'realestate', icon: '🏠', category: '부동산' },
     { keyword: 'HSK', aliases: ['중국어시험', '한어수평고시', 'hsk', '중국어능력시험', 'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6'], section: null, mobileSection: null, page: 'hsk', icon: '🇨🇳', category: '학습 센터' },
+    { keyword: 'CSCA', aliases: ['csca', '중국대학 입학시험', '중국 대학 입학', '중국대학', '유학생 입학시험', '来华留学'], section: null, mobileSection: null, page: 'csca', icon: '🎓', category: '학습 센터' },
     { keyword: '블로그', aliases: ['카페', '커뮤니티', 'blog', '글쓰기'], section: null, mobileSection: null, page: 'blog', icon: '✍️', category: '블로그' },
     { keyword: '게시판', aliases: ['커뮤니티', '생활정보', '차이나라이프', '중국생활'], section: null, mobileSection: null, page: 'chinalife', icon: '💬', category: '게시판' },
     { keyword: '로그인', aliases: ['회원가입', 'login', '계정', '아이디'], section: null, mobileSection: null, page: 'login', icon: '🔑', category: '계정' },
@@ -438,20 +439,32 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56 bg-white shadow-xl">
-                {/* HSK - sinaview 안에서 HSK 사이트(hsk.allmyexam.com)를 그대로 보여 줌 */}
-                <DropdownMenuItem 
-                  onClick={() => onNavigate?.('hskstudy')}
-                  className="cursor-pointer hover:bg-yellow-50 py-3 px-4"
-                >
-                  <div className="flex items-center justify-between w-full">
+                {/* HSK/CSCA - 하위 메뉴: HSK · CSCA 사이트를 sinaview 안에서 그대로 보여 줌 */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="cursor-pointer hover:bg-yellow-50 focus:bg-yellow-50 data-[state=open]:bg-yellow-50 py-3 px-4 [&>svg]:size-3.5 [&>svg]:text-gray-400">
                     <div>
-                      <div className="font-semibold text-gray-800">HSK</div>
-                      <div className="text-xs text-gray-500">중국어 능력 시험</div>
+                      <div className="font-semibold text-gray-800">HSK/CSCA</div>
+                      <div className="text-xs text-gray-500">중국어 · 중국 대학 입학 시험</div>
                     </div>
-                    <span className="text-gray-400 text-xs">›</span>
-                  </div>
-                </DropdownMenuItem>
-                
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-52 bg-white shadow-xl">
+                    {([
+                      ['hskstudy', 'HSK', '중국어 능력 시험'],
+                      ['csca', 'CSCA', '중국 대학 입학 시험'],
+                    ] as const).map(([page, label, sub]) => (
+                      <DropdownMenuItem key={page} onClick={() => onNavigate?.(page)} className="cursor-pointer hover:bg-yellow-50 py-3 px-4">
+                        <div className="flex items-center justify-between w-full">
+                          <div>
+                            <div className="font-semibold text-gray-800">{label}</div>
+                            <div className="text-xs text-gray-500">{sub}</div>
+                          </div>
+                          <span className="text-gray-400 text-xs">›</span>
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+
                 {/* SAT/TOEFL - 하위 메뉴: SAT · TOEFL 사이트를 sinaview 안에서 그대로 보여 줌 */}
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className="cursor-pointer hover:bg-blue-50 focus:bg-blue-50 data-[state=open]:bg-blue-50 py-3 px-4 [&>svg]:size-3.5 [&>svg]:text-gray-400">

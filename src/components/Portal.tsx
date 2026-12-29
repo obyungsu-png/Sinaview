@@ -62,9 +62,11 @@ const EmbedSitePage = lazy(() => import('../pages/EmbedSitePage').then(m => ({ d
 // 각 사이트의 sinaview 하위 주소를 씀 — 원래 주소(hsk.allmyexam.com 등)와 같은 사이트지만,
 // 같은 sinaview 주소라 브라우저가 로그인 쿠키·저장을 막지 않음 (아이폰·위챗 포함)
 // deep: 하위 화면 주소 (예: #/schools/stay → 학교 사이트의 #/stay 체류기간 계산기)
-const EMBED_SITES: Record<string, { url: string; title: string; deep?: (sub: string) => string }> = {
+// fallback: 새 주소(예: csca.sinaview.com)가 아직 연결 안 됐을 때 대신 여는 주소 — 연결되면 저절로 새 주소로 열림
+const EMBED_SITES: Record<string, { url: string; title: string; fallback?: string; deep?: (sub: string) => string }> = {
   schools: { url: 'https://school.sinaview.com/#/universities', title: '특례/해외고/조기귀국', deep: (sub) => `https://school.sinaview.com/#/${sub}` },
   hskstudy: { url: 'https://hsk.sinaview.com/', title: 'HSK' },
+  csca: { url: 'https://csca.sinaview.com/', fallback: 'https://chinaallmyexam2.vercel.app/', title: 'CSCA' },
   sat: { url: 'https://sat.sinaview.com/', title: 'SAT' },
   toefl: { url: 'https://toefl.sinaview.com/', title: 'TOEFL' },
   schoolgrades: { url: 'https://exam.sinaview.com/', title: '한국학교/국제학교 내신' },
@@ -96,6 +98,7 @@ const PAGE_PATH: Record<string, string> = {
   chinalife: '/community',
   schools: '/schools',
   hskstudy: '/hsk-study',
+  csca: '/csca',
   sat: '/sat',
   toefl: '/toefl',
   schoolgrades: '/school-grades',
@@ -404,7 +407,7 @@ export function Portal() {
     realestate: <RealEstatePage onBack={handleBackToHome} />,
     hsk: <HSKPage onBack={handleBackToHome} />,
     ...Object.fromEntries(Object.entries(EMBED_SITES).map(([page, site]) => [
-      page, <EmbedSitePage key={page + embedUrl(page)} url={embedUrl(page)} title={site.title} onBack={handleBackToHome} />,
+      page, <EmbedSitePage key={page + embedUrl(page)} url={embedUrl(page)} fallback={site.fallback} title={site.title} onBack={handleBackToHome} />,
     ])),
     chinalife: <ChinaLifeCommunity currentUser={currentUser} isAdmin={isAdmin} onBack={handleBackToHome} initialPostId={communityPostId} initialCategory={communityCategory} onNavigate={handleNavigate} />,
   };

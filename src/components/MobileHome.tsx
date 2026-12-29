@@ -93,8 +93,11 @@ const SHORTCUT_ITEMS = [
 
 /* 학습센터 */
 const STUDY_LINKS = [
-  // 사이트 안: HSK 사이트(hsk.allmyexam.com)를 sinaview 화면 안에서 그대로 보여 줌
-  {label:'HSK',             sub:'중국어 능력 시험',      page:'hskstudy', emoji:'🇨🇳'},
+  // 누르면 펼쳐서 HSK · CSCA 중 하나를 고름 (둘 다 sinaview 화면 안에서 그대로 보여 줌)
+  {label:'HSK/CSCA',        sub:'중국어 · 중국 대학 입학 시험', emoji:'🇨🇳', children:[
+    {label:'HSK',  sub:'중국어 능력 시험',    page:'hskstudy'},
+    {label:'CSCA', sub:'중국 대학 입학 시험', page:'csca'},
+  ]},
   // 누르면 펼쳐서 SAT · TOEFL 중 하나를 고름 (둘 다 sinaview 화면 안에서 그대로 보여 줌)
   {label:'SAT/TOEFL',       sub:'SAT · TOEFL 시험 준비', emoji:'📝', children:[
     {label:'SAT',   sub:'실전 문제 · 한국어 해설', page:'sat'},
