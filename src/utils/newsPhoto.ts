@@ -27,6 +27,10 @@ const PHOTOS: Record<string, CityPhotos> = {
       [/개발|경제|기업|투자|산업|공장|건설|도시|정책|부동산|집값|교통|지하철|도로/, '/news/city/qingdao-buildings.jpg'],
     ],
   },
+  웨이하이: {
+    default: '/news/city/weihai-gate.jpg',
+    rules: [],
+  },
 };
 
 /** 도시(연태·청도) 기사에 넣을 사진 — 기사 내용에 맞는 명소 사진, 도시가 아니면 undefined */

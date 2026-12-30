@@ -6,7 +6,7 @@ import { useAiArticles } from './aiContent';
 import type { MarketNewsItem } from './market';
 import { cityInText, cityOf } from './region';
 import { cityNewsPhoto } from './newsPhoto';
-import { AUTO_GUIDES, EDUCATION_GUIDES, VISA_GUIDES, type Guide, type GuideBlock } from '../data/portalGuides';
+import { AUTO_GUIDES, EDUCATION_GUIDES, NEWS_GUIDES, VISA_GUIDES, type Guide, type GuideBlock } from '../data/portalGuides';
 
 export type BoardKey = 'visa' | 'education' | 'auto' | 'news';
 
@@ -91,7 +91,8 @@ export function useBoardItems(board: BoardKey, region?: string): { items: BoardI
   const notices = useAiArticles('/notices/visa');
   const weekly = useAiArticles('/news/weekly-issue');
   if (board === 'news') {
-    const items = news.map(fromAi('news')).sort(byDate);
+    const guides = NEWS_GUIDES.map(fromGuide('news'));
+    const items = [...guides, ...news.map(fromAi('news'))].sort(byDate);
     const subs = [...new Set(items.map((i) => i.sub))];
     const city = cityOf(region)?.key;
     if (!city) return { items, subs };
