@@ -32,7 +32,7 @@ export function PostMedia({ post }: { post: Post }) {
     const id = window.setTimeout(() => setI((n) => (n + 1) % count), AUTO_MS);
     return () => window.clearTimeout(id);
   }, [i, count, hold]);
-  if (post.story?.length) return <StorySlides slides={post.story} music={post.music} />; // 광고처럼 넘어가는 사진 설명 + 음악
+  if (post.story?.length) return <StorySlides slides={post.story} music={post.music} autoplay={post.musicAuto} />; // 광고처럼 넘어가는 사진 설명 + 음악
   if (post.video) {
     return (
       <div className="mt-4 aspect-video w-full overflow-hidden rounded-xl bg-black">

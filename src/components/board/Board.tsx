@@ -706,7 +706,7 @@ function BoardDetail({
             <h1 className="mt-1 text-[22px] sm:text-[26px] font-bold text-gray-900 leading-snug">{item.title}</h1>
             <AuthorLine item={item} stats={stats} />
             <div className="mt-4 border-t border-gray-100"></div>
-            {item.story?.length ? <StorySlides key={item.id} slides={item.story} music={item.music} /> : item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
+            {item.story?.length ? <StorySlides key={item.id} slides={item.story} music={item.music} autoplay={item.musicAuto} /> : item.thumb && <img src={big(item.thumb)} alt="" className="mt-4 w-full aspect-[16/9] md:aspect-[21/9] object-cover rounded-lg bg-gray-100" />}
             {/* 한 줄 요약: 굵은 글씨(**)와 노란 형광펜(==)으로 핵심만 눈에 띄게 */}
             {item.summary && (
               <section className="mt-5">

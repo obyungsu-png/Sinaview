@@ -5,7 +5,7 @@
 import { useAiArticles } from './aiContent';
 import type { MarketNewsItem } from './market';
 import { cityInText, cityOf } from './region';
-import { cityNewsPhoto } from './newsPhoto';
+import { newsPhoto } from './newsPhoto';
 import { AUTO_GUIDES, EDUCATION_GUIDES, NEWS_GUIDES, VISA_GUIDES, type Guide, type GuideBlock } from '../data/portalGuides';
 
 export type BoardKey = 'visa' | 'education' | 'auto' | 'news';
@@ -20,6 +20,8 @@ export interface BoardItem {
   date: string; // ISO 또는 YYYY-MM-DD
   thumb?: string;
   story?: Guide['story']; // 안내 글 맨 위 사진 설명
+  music?: string; // 슬라이드 배경 음악
+  musicAuto?: boolean; // 글을 열자마자 음악을 켬
   tags?: string[];
   body?: GuideBlock[]; // 안내 글
   content?: string; // AI 기사 본문
@@ -62,6 +64,7 @@ function articleCity(article: MarketNewsItem) {
 
 const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem => {
   const city = articleCity(a);
+  const text = [a.title, a.summary, a.content, ...(a.keyPoints ?? []).map((k) => `${k.label} ${k.text}`)].filter(Boolean).join(' ');
   return {
     id: 'ai-' + (a.id || a.url),
     board,
@@ -78,8 +81,8 @@ const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem
     ai: true,
     isSample: a.isSample,
     city,
-    // 연태·청도 기사에는 기사 분위기에 맞는 그 도시 명소 사진
-    thumb: cityNewsPhoto(city, [a.title, a.summary, a.content].filter(Boolean).join(' ')),
+    // 연태·청도·웨이하이 기사에는 그 도시 명소 사진, 그 외에는 기사 주제(키워드)에 맞는 사진
+    thumb: newsPhoto(city, text),
   };
 };
 

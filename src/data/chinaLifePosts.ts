@@ -35,6 +35,7 @@ export interface Post {
   images?: string[];    // 영상이 없을 때 넘겨 보는 그림
   story?: { img: string; step?: string; title: string; text?: string }[]; // 맨 위 광고처럼 천천히 넘어가는 사진 설명 (비자 글과 같은 모양)
   music?: string;       // 그림 넘길 때 배경 음악 (public/audio/…) — 있으면 오른쪽 아래 '음악 켜기' 버튼
+  musicAuto?: boolean;  // 글을 열자마자 음악을 켬
   links?: { label: string; url: string }[]; // 글 아래 출처 링크
   tables?: { head: string[]; rows: string[][]; note?: string }[]; // 본문의 [표1]·[표2] 자리에 들어가는 표
   featured?: boolean;   // 운영자 추천: 메인 인기글 맨 위 고정 ('추천' 표시)
@@ -52,9 +53,10 @@ export const CHINA_LIFE_POSTS: Post[] = [
     views: 0,
     likes: 0,
     comments: 0,
-    music: '/audio/story-bgm.mp3',
+    music: '/audio/sweetlight-bgm.mp3', // 「风里的甜光」
+    musicAuto: true, // 글을 열자마자 재생
     story: [
-      { img: '/news/city/yantai-bay.jpg', step: '연태 AI 票根(표근) 경제', title: '영수증 한 장으로 약 15개 혜택', text: '2026.9.1부터 상시 운영 · 약 6,000개 매장' },
+      { img: '/news/city/yantai-coast.jpg', step: '연태 AI 票根(표근) 경제', title: '영수증 한 장으로 약 15개 혜택', text: '2026.9.1부터 상시 운영 · 약 6,000개 매장' },
       { img: '/news/yantai-receipt/step1.jpg', step: '1단계 · 영수증 받기', title: '결제 후 发票(영수증) 챙기기', text: '식당·쇼핑·숙박·교통·관광지 어디서나\n종류·날짜·장소·금액이 선명해야 해요' },
       { img: '/news/yantai-receipt/step2.jpg', step: '2단계 · 앱에 올리기', title: '烟海e家·云闪付에서 票根 업로드', text: '嗨e购商城 · City好生活 위챗 미니프로그램도 가능' },
       { img: '/news/yantai-receipt/step3.jpg', step: '3단계 · 혜택 받기', title: '플랫폼·금융·가맹점 혜택 약 15개', text: '영수증 1장당 1회 · 쿠폰 유효기간 3일/7일' },

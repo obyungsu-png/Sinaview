@@ -61,6 +61,7 @@ export interface Guide {
   date: string; // 마지막 확인일 (YYYY-MM-DD)
   thumb: string;
   music?: string; // 슬라이드 배경 음악 (public/audio/…, 없으면 기본 「风过中韩街」)
+  musicAuto?: boolean; // 글을 열자마자 음악을 켬
   story?: { img: string; step?: string; title: string; text?: string }[]; // 맨 위 천천히 넘어가는 사진 설명 (있으면 대표 사진 대신)
   tags: string[];
   body: GuideBlock[];
@@ -986,9 +987,11 @@ export const NEWS_GUIDES: Guide[] = [
     summary: "청도·연태·위해 모두 영수증(票根) 할인 제도가 있어요. 청도는 관광객 중심 票根经济 商家联盟 1,000여 곳, 연태는 AI 票根 经济 약 6,000개 매장, 위해는 도착 교통편 票根으로 200여 곳에서 할인받아요. 도시마다 대상 票根과 사용법이 달라요.",
     source: '烟台市人民政府 · 威海市人民政府 · 青岛市文化和旅游局',
     date: '2026-12-30',
-    thumb: '/news/city/yantai-bay.jpg',
+    thumb: '/news/city/yantai-coast.jpg',
+    music: '/audio/sweetlight-bgm.mp3', // 「风里的甜光」
+    musicAuto: true, // 글을 열자마자 재생
     story: [
-      { img: '/news/city/yantai-bay.jpg', step: '연태 AI 票根(표근) 경제', title: '영수증 한 장으로 약 15개 혜택', text: '2026.9.1부터 상시 운영 · 약 6,000개 매장' },
+      { img: '/news/city/yantai-coast.jpg', step: '연태 AI 票根(표근) 경제', title: '영수증 한 장으로 약 15개 혜택', text: '2026.9.1부터 상시 운영 · 약 6,000개 매장' },
       { img: '/news/yantai-receipt/step1.jpg', step: '1단계 · 영수증 받기', title: '결제 후 发票(영수증) 챙기기', text: '식당·쇼핑·숙박·교통·관광지 어디서나\n종류·날짜·장소·금액이 선명해야 해요' },
       { img: '/news/yantai-receipt/step2.jpg', step: '2단계 · 앱에 올리기', title: '烟海e家·云闪付에서 票根 업로드', text: '嗨e购商城 · City好生活 위챗 미니프로그램도 가능' },
       { img: '/news/yantai-receipt/step3.jpg', step: '3단계 · 혜택 받기', title: '플랫폼·금융·가맹점 혜택 약 15개', text: '영수증 1장당 1회 · 쿠폰 유효기간 3일/7일' },

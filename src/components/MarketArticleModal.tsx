@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { MarketNewsItem, timeAgo } from '../utils/market';
 import { KeyPointsBox, HighlightedText, SourceBox } from './ArticleParts';
+import { topicNewsPhoto } from '../utils/newsPhoto';
 
 /** AI가 한국어로 다시 쓴 증권 기사 - 사이트 안에서 바로 읽기 */
 export function MarketArticleModal({ article, onClose }: { article: MarketNewsItem; onClose: () => void }) {
@@ -12,6 +13,7 @@ export function MarketArticleModal({ article, onClose }: { article: MarketNewsIt
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
   }, [onClose]);
+  const topicText = [article.title, article.summary, article.content, ...(article.keyPoints ?? []).map((k) => `${k.label} ${k.text}`)].filter(Boolean).join(' ');
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
@@ -38,7 +40,7 @@ export function MarketArticleModal({ article, onClose }: { article: MarketNewsIt
               </>
             )}
           </div>
-          <KeyPointsBox keyPoints={article.keyPoints} summary={article.summary} />
+          <KeyPointsBox keyPoints={article.keyPoints} summary={article.summary} image={topicNewsPhoto(topicText)} tag={article.category} />
           <HighlightedText className="mt-5 text-[15px] text-gray-800 leading-[1.8]" text={article.content || article.summary} keyPoints={article.keyPoints} />
           {article.isSample ? (
             <p className="mt-6 pt-4 border-t border-gray-100 text-xs text-gray-400 leading-relaxed">
