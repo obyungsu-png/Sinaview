@@ -141,6 +141,7 @@ export function PostMedia({ post }: { post: Post }) {
         // 비자 슬라이드와 같은 모양·같은 자리 (오른쪽 아래)
         <button
           onClick={music.toggle}
+          data-sv-bgm
           className={`absolute right-3 bottom-3 z-10 h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-medium ${music.on ? 'bg-white text-gray-900' : 'bg-black/35 text-white'}`}
         >
           <Music className="w-3.5 h-3.5" />

@@ -51,8 +51,37 @@ export function useBgm(src: string, auto = false) {
     ramp(0, () => audio.current?.pause());
   };
   useEffect(() => {
-    if (auto && src) start();
+    if (!auto || !src) {
+      return () => {
+        window.clearInterval(fade.current);
+        audio.current?.pause();
+      };
+    }
+    // 바로 재생 시도 → 브라우저가 막으면 첫 클릭·터치·키 입력 때 켬 (음악 버튼은 버튼대로)
+    let off = () => {};
+    const arm = () => {
+      const kick = (e: Event) => {
+        if ((e.target as Element | null)?.closest?.('[data-sv-bgm]')) return;
+        off();
+        start();
+      };
+      window.addEventListener('pointerdown', kick);
+      window.addEventListener('keydown', kick);
+      off = () => {
+        window.removeEventListener('pointerdown', kick);
+        window.removeEventListener('keydown', kick);
+      };
+    };
+    if (!audio.current) {
+      audio.current = new Audio(src);
+      audio.current.loop = true;
+    }
+    const a = audio.current;
+    a.volume = 0;
+    setOn(true);
+    a.play().then(() => ramp(0.6)).catch(() => { setOn(false); arm(); });
     return () => {
+      off();
       window.clearInterval(fade.current);
       audio.current?.pause();
     };
@@ -165,6 +194,7 @@ export function StorySlides({ slides, music: musicSrc = BGM, autoplay }: { slide
         </span>
         <button
           onClick={music.toggle}
+          data-sv-bgm
           className={`ml-auto h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-medium ${music.on ? 'bg-white text-gray-900' : 'bg-black/35 text-white'}`}
         >
           <Music className="w-3.5 h-3.5" />

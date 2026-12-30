@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from '
 import { ArrowLeft, Search, X, ChevronRight, Sparkles, Lightbulb, AlertTriangle, ThumbsUp, MessageCircle, Share2, Eye, MapPin, MessagesSquare, Fuel, Wallet, CheckCircle2, Ticket, Camera, FileText, Download, ExternalLink, Globe } from 'lucide-react';
 import { fetchBoardStats, recordBoardView, toggleBoardLike, type BoardStats } from '../../utils/community';
 import { CommentSection } from '../CommentSection';
-import { KeyPointsBox, HighlightedText, SourceBox } from '../ArticleParts';
+import { KeyPointsBox, HighlightedText, SourceBox, ArticleHero } from '../ArticleParts';
 import { Marked } from '../PostMedia';
 import { BOARD_META, boardDate, useBoardItems, type BoardItem, type BoardKey } from '../../utils/portalBoards';
 import { StorySlides } from '../StorySlides';
@@ -679,9 +679,22 @@ function BoardDetail({
             </div>
             <h1 className="mt-2 text-[20px] sm:text-[23px] font-bold text-gray-900 leading-snug">{item.title}</h1>
             <AuthorLine item={item} stats={stats} />
-            <KeyPointsBox keyPoints={item.keyPoints} summary={item.summary} image={big(item.thumb)} tag={item.city || item.sub} />
+            {/* 1) 사진 먼저 크게 (슬라이드가 있으면 슬라이드) */}
+            {item.story?.length ? (
+              <StorySlides key={item.id} slides={item.story} music={item.music} autoplay={item.musicAuto} />
+            ) : (
+              <ArticleHero image={big(item.thumb)} music={item.music} tag={item.city || item.sub} />
+            )}
+            {/* 2) 그 아래에 요약 */}
+            {item.summary && (
+              <section className="mt-5">
+                <h2 className="text-[17px] font-extrabold text-gray-900">한 줄 요약</h2>
+                <p className="mt-1.5 text-[16.5px] text-gray-800 leading-[1.75]"><Marked text={item.summary} /></p>
+              </section>
+            )}
+            {item.keyPoints?.length ? <KeyPointsBox keyPoints={item.keyPoints} summary={item.summary} image={big(item.thumb)} tag={item.city || item.sub} noPhoto /> : null}
+            {/* 3) 그다음 기사 본문 */}
             <HighlightedText className="mt-5 text-[16.5px] text-gray-900 leading-[1.75]" text={item.content || item.summary} keyPoints={item.keyPoints} />
-            {item.thumb && !(item.keyPoints?.length || item.summary) && <img src={big(item.thumb)} alt="" className="mt-5 w-full aspect-[16/9] object-cover rounded-xl bg-gray-100" />}
             {item.tags && item.tags.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-1.5">
                 {item.tags.map((t) => (

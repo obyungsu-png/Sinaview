@@ -62,9 +62,26 @@ function articleCity(article: MarketNewsItem) {
   return cityOf(article.city)?.key ?? cityInText([article.originalTitle, article.title].join(' '))?.key;
 }
 
+// 서버 AI 기사에 사진 슬라이드·음악을 붙이는 경우 (제목으로 찾음)
+const AI_STORY: { match: RegExp; story: NonNullable<Guide['story']>; music?: string; musicAuto?: boolean }[] = [
+  {
+    match: /도시 공간 정비.*주거지 재생|주거지 재생.*도시 공간 정비/,
+    music: '/audio/sweetlight-bgm.mp3', // 「风里的甜光」
+    musicAuto: true, // 글을 열자마자 재생
+    story: [
+      { img: '/news/city/yantai-bay.jpg', step: '옌타이 도시 공간 정비·주거지 재생', title: '향후 5년, 도시 공간을 다시 짠다', text: '제15차 5개년 계획 · 12월 29일 정책 설명회' },
+      { img: '/news/city/yantai-coast.jpg', step: '도심 정비', title: '즈푸·라이산 중심 기존 공간 정비', text: '동서 연계 발전 · 첨단산업개발구·무핑구 과학 교육·해양기술 강화' },
+      { img: '/news/city/yantai-penglai.jpg', step: '교통·생활 기반시설', title: '펑라이공항 확장 · 옌타이남역 · 룽옌철도', text: '상하수도·가스·난방·재난 대응 + 교육·의료·문화·체육·노인 돌봄 부지 확보' },
+      { img: '/news/city/yantai-goldenbeach.jpg', step: '노후 지역 재생', title: '노후 공장은 창업 공간·공원·공공시설로', text: '유휴지 우선 활용 · 오래된 주택은 주민 주도 정비·철거 후 재건 지원' },
+      { img: '/news/city/yantai-moonbay.jpg', step: '농지·생태 보호', title: '경작지 523만3000여 무 보호', text: '영구 기본 농지 469만1000여 무 · 2027년까지 농촌 주택 택지 등록 완료 목표' },
+    ],
+  },
+];
+
 const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem => {
   const city = articleCity(a);
   const text = [a.title, a.summary, a.content, ...(a.keyPoints ?? []).map((k) => `${k.label} ${k.text}`)].filter(Boolean).join(' ');
+  const extra = AI_STORY.find((s) => s.match.test(a.title));
   return {
     id: 'ai-' + (a.id || a.url),
     board,
@@ -83,6 +100,9 @@ const fromAi = (board: BoardKey, sub?: string) => (a: MarketNewsItem): BoardItem
     city,
     // 연태·청도·웨이하이 기사에는 그 도시 명소 사진, 그 외에는 기사 주제(키워드)에 맞는 사진
     thumb: newsPhoto(city, text),
+    story: extra?.story,
+    music: extra?.music,
+    musicAuto: extra?.musicAuto,
   };
 };
 

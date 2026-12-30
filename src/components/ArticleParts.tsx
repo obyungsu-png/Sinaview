@@ -40,14 +40,23 @@ const FALLBACK: [RegExp, string][] = [
 ];
 const fallbackImage = (tag?: string) => UNS(FALLBACK.find(([re]) => re.test(tag || ''))?.[1] || 'photo-1460317442991-0ec209397118');
 
-/** 핵심 요약: 위 사진 + 번호 붙은 2칸 카드 (번호 → 항목 → 큰 숫자 → 설명 순으로 읽힘) */
-export function KeyPointsBox({ keyPoints, summary, image, tag, music }: { keyPoints?: KeyPoint[]; summary?: string; image?: string; tag?: string; music?: string }) {
+/** 핵심 요약: 위 사진 + 번호 붙은 2칸 카드 (번호 → 항목 → 큰 숫자 → 설명 순으로 읽힘)
+ *  noPhoto: 위에 슬라이드(사진·음악)가 따로 있을 때 사진 머리 부분을 빼고 카드만 */
+export function KeyPointsBox({ keyPoints, summary, image, tag, music, noPhoto }: { keyPoints?: KeyPoint[]; summary?: string; image?: string; tag?: string; music?: string; noPhoto?: boolean }) {
   const bgm = useBgm(music || '/audio/story-bgm.mp3'); // 사진이 있으면 오른쪽 아래 '음악 켜기' 버튼
   const points = pointsOf(keyPoints, summary).slice(0, 5);
   if (!points.length) return null;
   const img = image || fallbackImage(tag);
   return (
     <section className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_8px_rgba(15,23,42,0.06)]">
+      {noPhoto && (
+        <div className="flex items-center gap-2 px-4 pt-4">
+          <h2 className="text-[16px] font-extrabold text-gray-900">핵심 요약</h2>
+          <span className="rounded-full bg-[#ffd43b] px-2 py-0.5 text-[12px] font-bold leading-none text-[#1a1a1a]">{points.length}가지</span>
+          <span className="ml-auto text-[12px] font-medium text-slate-500">sinaview 뉴스{tag ? ` · ${tag}` : ''}</span>
+        </div>
+      )}
+      {!noPhoto && (
       <div className="relative h-40 sm:h-52 bg-gradient-to-br from-[#0f1b33] to-[#1d3a6b]">
         <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
@@ -69,6 +78,7 @@ export function KeyPointsBox({ keyPoints, summary, image, tag, music }: { keyPoi
           {bgm.on ? '음악 끄기' : '음악 켜기'}
         </button>
       </div>
+      )}
       {/* 휴대폰: 한 줄에 하나 / 컴퓨터: 2칸 카드 — 번호·항목·큰 숫자·설명 순서가 늘 같음 */}
       <ol className="grid gap-2 p-3 sm:grid-cols-2">
         {points.map((p, i) => {
@@ -87,6 +97,27 @@ export function KeyPointsBox({ keyPoints, summary, image, tag, music }: { keyPoi
         })}
       </ol>
     </section>
+  );
+}
+
+/** AI 기사 맨 위 큰 사진 (오른쪽 아래 '음악 켜기' 버튼) — 사진 아래에 요약·기사가 이어짐 */
+export function ArticleHero({ image, music, tag }: { image?: string; music?: string; tag?: string }) {
+  const bgm = useBgm(music || '/audio/story-bgm.mp3');
+  if (!image) return null;
+  return (
+    <div className="relative mt-4 w-full aspect-video overflow-hidden rounded-xl bg-gray-900">
+      <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+      <div className="absolute left-4 bottom-3 text-[12px] font-medium text-white/85">sinaview 뉴스{tag ? ` · ${tag}` : ''}</div>
+      <button
+        onClick={bgm.toggle}
+        data-sv-bgm
+        className={`absolute right-3 bottom-3 z-10 h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-medium ${bgm.on ? 'bg-white text-gray-900' : 'bg-black/45 text-white'}`}
+      >
+        <Music className="w-3.5 h-3.5" />
+        {bgm.on ? '음악 끄기' : '음악 켜기'}
+      </button>
+    </div>
   );
 }
 

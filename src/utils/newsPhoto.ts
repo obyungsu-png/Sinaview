@@ -4,41 +4,87 @@ import { cityInText, cityOf } from './region';
 
 interface CityPhotos {
   default: string;
-  rules: [RegExp, string][];
+  rules: [RegExp, string[]][]; // 맞는 분위기의 사진 후보 (여러 장이면 글마다 돌아가며)
+  pool: string[]; // 규칙에 안 맞는 기사용 — 같은 도시 기사끼리 사진이 겹치지 않게 돌아가며
 }
 
 const PHOTOS: Record<string, CityPhotos> = {
   옌타이: {
     default: '/news/city/yantai-bay.jpg',
     rules: [
-      [/항만|항구|선박|화물|여객|해운|검사|통관|수출|수입|무역|페리|크루즈|부두/, '/news/city/yantai-port.jpg'],
-      [/학교|대학|학생|입학|교육|유치원|어린이|수능|시험|교사/, '/news/city/yantai-university.jpg'],
-      [/관광|축제|명소|문화|유적|전통|해변|바다|사과|체리|와인|포도|음식|시장|공원/, '/news/city/yantai-penglai.jpg'],
-      [/바닷가|모래|일몰|야경|휴양|여름|해수욕/, '/news/city/yantai-moonbay.jpg'],
-      [/개발|경제|기업|투자|산업|공장|건설|도시|정책|교통|지하철|도로|부동산/, '/news/city/yantai-bay.jpg'],
+      [/항만|항구|선박|화물|여객|해운|검사|통관|수출|수입|무역|페리|크루즈|부두/, ['/news/city/yantai-port.jpg']],
+      [/학교|대학|학생|입학|교육|유치원|어린이|수능|시험|교사|취업|채용/, ['/news/city/yantai-university.jpg']],
+      [/관광|축제|명소|문화|유적|전통|해변|바다|사과|체리|와인|포도|음식|시장|공원|역사|거리|박물관|사찰|호텔|펑라이|蓬莱/, ['/news/city/yantai-penglai.jpg', '/news/city/yantai-penglai2.jpg', '/news/city/yantai-changyu.jpg', '/news/city/yantai-oldcity.jpg', '/news/city/yantai-moonbay.jpg', '/news/city/yantai-goldenbeach.jpg']],
+      [/바닷가|모래|일몰|야경|휴양|여름|해수욕|해안|산책/, ['/news/city/yantai-moonbay.jpg', '/news/city/yantai-goldenbeach.jpg', '/news/city/yantai-coast.jpg']],
+      [/산|등산|자연|생태|농업|농촌|과일/, ['/news/city/yantai-kunyu.jpg']],
+      [/개발|경제|기업|투자|산업|공장|건설|도시|정책|교통|지하철|도로|부동산|주거|재생|정비/, ['/news/city/yantai-bay.jpg', '/news/city/yantai-coast.jpg', '/news/city/yantai-oldcity.jpg']],
+    ],
+    pool: [
+      '/news/city/yantai-bay.jpg',
+      '/news/city/yantai-coast.jpg',
+      '/news/city/yantai-goldenbeach.jpg',
+      '/news/city/yantai-penglai.jpg',
+      '/news/city/yantai-penglai2.jpg',
+      '/news/city/yantai-changyu.jpg',
+      '/news/city/yantai-oldcity.jpg',
+      '/news/city/yantai-kunyu.jpg',
+      '/news/city/yantai-moonbay.jpg',
+      '/news/city/yantai-port.jpg',
+      '/news/city/yantai-university.jpg',
     ],
   },
   칭다오: {
     default: '/news/city/qingdao-zhanqiao.jpg',
     rules: [
-      [/항만|항구|선박|화물|컨테이너|여객|해운|통관|수출|수입|무역|페리|크루즈|부두/, '/news/city/qingdao-port.jpg'],
-      [/학교|대학|학생|입학|교육|유치원|어린이|수능|시험|교사/, '/news/city/qingdao-university.jpg'],
-      [/맥주|음식|축제|문화|관광|명소|해변|바다|여름|휴가|여행|공원/, '/news/city/qingdao-brewery.jpg'],
-      [/개발|경제|기업|투자|산업|공장|건설|도시|정책|부동산|집값|교통|지하철|도로/, '/news/city/qingdao-buildings.jpg'],
+      [/항만|항구|선박|화물|컨테이너|여객|해운|통관|수출|수입|무역|페리|크루즈|부두/, ['/news/city/qingdao-port.jpg']],
+      [/학교|대학|학생|입학|교육|유치원|어린이|수능|시험|교사|취업|채용/, ['/news/city/qingdao-university.jpg']],
+      [/야경|불꽃|밤|콘서트|페스티벌/, ['/news/city/qingdao-night.jpg', '/news/city/qingdao-sailing.jpg']],
+      [/맥주|음식|축제|문화|관광|명소|해변|바다|여름|휴가|여행|공원|교회|건축|역사|거리/, ['/news/city/qingdao-brewery.jpg', '/news/city/qingdao-cathedral.jpg', '/news/city/qingdao-zhanqiao.jpg', '/news/city/qingdao-may4th.jpg', '/news/city/qingdao-sailing.jpg']],
+      [/개발|경제|기업|투자|산업|공장|건설|도시|정책|부동산|집값|교통|지하철|도로/, ['/news/city/qingdao-buildings.jpg', '/news/city/qingdao-zhanqiao.jpg', '/news/city/qingdao-sailing.jpg']],
+    ],
+    pool: [
+      '/news/city/qingdao-zhanqiao.jpg',
+      '/news/city/qingdao-buildings.jpg',
+      '/news/city/qingdao-brewery.jpg',
+      '/news/city/qingdao-port.jpg',
+      '/news/city/qingdao-university.jpg',
+      '/news/city/qingdao-may4th.jpg',
+      '/news/city/qingdao-cathedral.jpg',
+      '/news/city/qingdao-sailing.jpg',
+      '/news/city/qingdao-night.jpg',
     ],
   },
   웨이하이: {
     default: '/news/city/weihai-gate.jpg',
-    rules: [],
+    rules: [
+      [/항만|항구|선박|여객|해운|통관|수출|수입|무역|페리|크루즈|부두/, ['/news/city/weihai-island.jpg']],
+      [/관광|축제|명소|문화|유적|전통|해변|바다|여름|휴가|여행|공원|섬|류궁도|류궁/, ['/news/city/weihai-gate.jpg', '/news/city/weihai-liugong.jpg', '/news/city/weihai-island.jpg', '/news/city/weihai-headland.jpg', '/news/city/weihai-bay.jpg']],
+      [/바닷가|모래|일몰|야경|휴양|해수욕|해안|산책/, ['/news/city/weihai-bay.jpg', '/news/city/weihai-headland.jpg']],
+    ],
+    pool: [
+      '/news/city/weihai-gate.jpg',
+      '/news/city/weihai-bay.jpg',
+      '/news/city/weihai-headland.jpg',
+      '/news/city/weihai-liugong.jpg',
+      '/news/city/weihai-island.jpg',
+    ],
   },
 };
 
-/** 도시(연태·청도) 기사에 넣을 사진 — 기사 내용에 맞는 명소 사진, 도시가 아니면 undefined */
+// 글 내용으로 사진을 고르게 (같은 글은 늘 같은 사진, 다른 글은 다른 사진)
+const pickByText = (list: string[], text: string) => {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return list[h % list.length];
+};
+
+/** 도시(연태·청도·웨이하이) 기사에 넣을 사진 — 기사 내용에 맞는 명소 사진, 도시가 아니면 undefined */
 export function cityNewsPhoto(city?: string | null, text = ''): string | undefined {
   const key = cityOf(city)?.key ?? cityInText(text)?.key;
   const set = key ? PHOTOS[key] : undefined;
   if (!set) return undefined;
-  return set.rules.find(([re]) => re.test(text))?.[1] ?? set.default;
+  const rule = set.rules.find(([re]) => re.test(text))?.[1];
+  return pickByText(rule?.length ? rule : set.pool.length ? set.pool : [set.default], text);
 }
 
 // 기사 주제(키워드)에 맞는 사진 — 중국소식·증권 AI 기사용 (public/news/topic/)
