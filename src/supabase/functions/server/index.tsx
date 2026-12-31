@@ -1126,13 +1126,15 @@ app.post("/make-server-c6687586/market/refresh", async (c) => {
 
 // --- 아침 브리핑 (08:00): 원/위안 환율 + 도시별 날씨 + 오늘의 소식 3줄 ---
 const MORNING_KEY = "daily:morning";
+// 맨 앞 도시(연태)가 아침 브리핑에 크게 나오는 기준 도시, 나머지는 주요 도시 칩으로
 const WEATHER_CITIES = [
+  { name: "연태", lat: 37.46, lon: 121.45 },
   { name: "북경", lat: 39.90, lon: 116.40 },
   { name: "상해", lat: 31.23, lon: 121.47 },
-  { name: "대련", lat: 38.91, lon: 121.61 },
   { name: "청도", lat: 36.07, lon: 120.38 },
+  { name: "위해", lat: 37.51, lon: 122.12 },
+  { name: "대련", lat: 38.91, lon: 121.61 },
   { name: "심양", lat: 41.80, lon: 123.43 },
-  { name: "광저우", lat: 23.13, lon: 113.26 },
   { name: "심천", lat: 22.54, lon: 114.06 },
 ];
 
