@@ -21,6 +21,7 @@ const HospitalWidget        = lazy(() => import('./HospitalWidget').then(m=>({de
 const BlogSection           = lazy(() => import('./BlogSection').then(m=>({default:m.BlogSection})));
 import { PopularPosts } from './PopularPosts';
 import { MorningBriefingCard } from './MorningBriefingCard';
+import { useCityWeather, weatherEmoji } from '../utils/cityWeather';
 import { fetchMorningBriefing, MorningBriefing } from '../utils/aiContent';
 import { useBoardItems } from '../utils/portalBoards';
 import { useCommunityPosts } from '../utils/community';
@@ -647,24 +648,24 @@ function PillMenu({onSelect}) {
   );
 }
 
-/* ── 날씨 · 환율 한 줄 (아침 브리핑 자료: 내 지역이 있으면 그 도시, 없으면 첫 도시) ── */
+/* ── 날씨 · 환율 한 줄: 날씨는 가입한 동네의 지금 날씨(없으면 연태), 환율은 아침 브리핑 자료 ── */
 function WeatherRateRow({region, onWeather, onRate}) {
   const [d, setD] = useState<MorningBriefing | null>(null);
   useEffect(() => { fetchMorningBriefing().then(setD); }, []);
-  if (!d || (!d.rate && !d.weather.length)) return null;
-  const w = d.weather.find(x => region && (region.includes(x.city) || x.city.includes(region))) || d.weather[0];
-  const diff = d.rate?.prev ? d.rate.krwPerCny - d.rate.prev : null;
-  const icon = !w ? '' : /비|소나기/.test(w.desc) ? '🌧️' : /눈/.test(w.desc) ? '🌨️' : /흐림|구름/.test(w.desc) ? '☁️' : '☀️';
+  const w = useCityWeather(region);
+  if (!w && !d?.rate) return null;
+  const diff = d?.rate?.prev ? d.rate.krwPerCny - d.rate.prev : null;
+  const icon = w ? weatherEmoji(w.code) : '';
   return (
     <div className="mx-3 mb-3 bg-white rounded-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex items-center px-2 py-1">
       {w && (
         <button onClick={onWeather} className="flex items-center gap-2 px-2.5 py-2.5 shrink-0 [-webkit-tap-highlight-color:transparent]">
           <span className="text-[22px] leading-none">{icon}</span>
-          <span className="text-[16px] text-gray-900"><b className="font-semibold">{w.max}°</b> {w.city}</span>
+          <span className="text-[16px] text-gray-900"><b className="font-semibold">{w.temp}°</b> {w.city}</span>
         </button>
       )}
-      {w && d.rate && <span className="w-px h-5 bg-gray-200 mx-1 shrink-0"/>}
-      {d.rate && (
+      {w && d?.rate && <span className="w-px h-5 bg-gray-200 mx-1 shrink-0"/>}
+      {d?.rate && (
         <button onClick={onRate} className="flex-1 min-w-0 flex items-center gap-1.5 px-2.5 py-2.5 truncate [-webkit-tap-highlight-color:transparent]">
           <span className="text-[15px] text-gray-600 shrink-0">위안/원</span>
           <b className="text-[16px] font-semibold text-gray-900">{d.rate.krwPerCny.toFixed(2)}</b>
