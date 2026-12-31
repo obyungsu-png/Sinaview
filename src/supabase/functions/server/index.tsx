@@ -1731,6 +1731,77 @@ app.get("/make-server-c6687586/admin/ai-content", async (c) => {
   });
 });
 
+// 운영자가 고른 기사 → 그 도시 '지역 소식' (CSM > AI 콘텐츠 관리 > 링크로 지역 소식 쓰기)
+// 링크만 주면 서버가 원문을 읽고, 위챗처럼 못 읽는 글은 본문을 붙여 넣으면 그 글로 쓴다
+const MANUAL_CITIES = ["옌타이", "칭다오", "웨이하이", "대련", "선양", "베이징", "상하이", "톈진", "쑤저우", "우시", "난징", "항저우", "광저우", "심천", "우한", "청두", "옌지", "옌볜", "시안"];
+const manualTopic = (city: string): ArticleTopic => ({
+  writer: "재중 한인 지역 소식 기자",
+  relevance: `운영자가 ${city} 지역 소식으로 고른 기사이므로 본문이 있으면 true`,
+  categories: ["한인사회", "교류", "교육", "경제", ...CHINA_TOPIC.categories],
+  extraRule: "문장을 그대로 베끼지 말고 핵심 사실(언제·어디서·누가·무엇을)을 새로 정리해 쓰세요. 사람 이름·직함·단체 이름은 원문 그대로 쓰세요.",
+});
+const hangulShare = (s: string) => (s.match(/[가-힣]/g) || []).length / Math.max(1, (s.match(/[가-힣一-鿿]/g) || []).length);
+
+app.post("/make-server-c6687586/admin/china-news/manual", async (c) => {
+  const denied = await adminDenied(c);
+  if (denied) return denied;
+  const body = await c.req.json().catch(() => ({}));
+  const url = String(body.url || "").trim();
+  const city = String(body.city || "").trim();
+  const pasted = String(body.text || "").trim().slice(0, 6000);
+  if (!/^https?:\/\/\S+$/.test(url)) return c.json({ success: false, error: "기사 링크(http로 시작하는 주소)를 넣어 주세요." }, 400);
+  if (!MANUAL_CITIES.includes(city)) return c.json({ success: false, error: "도시를 골라 주세요." }, 400);
+  const data = (await kv.get(CHINA_NEWS_KEY).catch(() => null)) || {};
+  if ((data.items || []).some((i: any) => i.url === url)) return c.json({ success: false, error: "이미 올라간 기사입니다." }, 409);
+
+  // 원문 읽기 (붙여 넣은 본문이 있으면 그것을 씀)
+  let html = "";
+  if (!pasted) {
+    try {
+      const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 (sinaview news bot)" } }, 10000);
+      if (res.ok) html = await readHtml(res);
+    } catch { /* 아래에서 안내 */ }
+  }
+  const meta = (name: string) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${name}["'][^>]+content=["']([^"']+)`, "i"))?.[1] || "";
+  const pageTitle = (meta("og:title") || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/\s+/g, " ").trim();
+  const korean = pasted ? hangulShare(pasted) > 0.5 : hangulShare(html.slice(0, 200000)) > 0.5;
+  const text = pasted || (korean ? koreanArticleText(html) : (() => {
+    const ps = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&[a-z]+;/g, "").trim())
+      .filter((s) => s.length >= 20 && /[一-鿿]/.test(s));
+    return ps.join("\n").slice(0, 3500);
+  })());
+  if (text.length < 80) return c.json({ success: false, error: "기사 본문을 읽지 못했습니다. 위챗 글처럼 열리지 않는 글은 본문을 복사해 '본문 붙여 넣기' 칸에 넣어 주세요." }, 422);
+
+  const published = meta("article:published_time") || meta("og:release_date");
+  const at = published && !isNaN(Date.parse(published)) ? new Date(published) : new Date();
+  const raw: any = {
+    title: pageTitle || text.slice(0, 40),
+    intro: "",
+    body: text,
+    url,
+    source: String(body.source || "").trim() || new URL(url).hostname.replace(/^www\./, ""),
+    publishedAt: at.toISOString(),
+    city,
+    ...(korean ? { lang: "ko" } : {}),
+  };
+  try {
+    const item = await writeKoreanArticle(raw, manualTopic(city));
+    if (!item) return c.json({ success: false, error: `기사를 쓰지 못했습니다 (${raw._reason || "알 수 없음"}). 본문을 붙여 넣어 다시 해 보세요.` }, 422);
+    const latest = (await kv.get(CHINA_NEWS_KEY).catch(() => null)) || {};
+    const items = keepLatest([{ ...item, manual: true }, ...(latest.items || []).filter((i: any) => i.url !== url)], AI_ARTICLES_MAX_STORED);
+    await kv.set(CHINA_NEWS_KEY, {
+      ...latest,
+      items,
+      skippedUrls: (latest.skippedUrls || []).filter((u: string) => u !== url),
+      updatedAt: new Date().toISOString(),
+    });
+    return c.json({ success: true, item });
+  } catch (e) {
+    return c.json({ success: false, error: `AI 기사 작성 중 오류: ${e.message}` }, 502);
+  }
+});
+
 // 기사 수정·고정 (보낸 항목만 바꿈)
 app.put("/make-server-c6687586/admin/ai-content/:section/:id", async (c) => {
   const denied = await adminDenied(c);

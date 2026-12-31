@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pin, PinOff, Pencil, Trash2, RefreshCw, Lock, LogOut, Save, X } from 'lucide-react@0.487.0';
+import { Pin, PinOff, Pencil, Trash2, RefreshCw, Lock, LogOut, Save, X, Link2 } from 'lucide-react@0.487.0';
 import { serverFetch } from '../utils/supabase/client';
 import { ADMIN_EVENT } from '../utils/community';
 import { BoardPinManager } from './BoardPinManager';
@@ -40,6 +40,68 @@ const SECTIONS: { id: SectionId; label: string }[] = [
 ];
 
 const PASSWORD_KEY = 'sinaview-admin-password';
+
+// 링크로 지역 소식 쓰기: 고를 수 있는 도시 (서버 MANUAL_CITIES 와 같은 이름)
+const MANUAL_CITIES: { key: string; label: string }[] = [
+  { key: '옌타이', label: '연태' }, { key: '칭다오', label: '청도' }, { key: '웨이하이', label: '위해' },
+  { key: '대련', label: '대련' }, { key: '선양', label: '심양' }, { key: '베이징', label: '북경' },
+  { key: '상하이', label: '상해' }, { key: '톈진', label: '천진' }, { key: '쑤저우', label: '소주' },
+  { key: '우시', label: '무석' }, { key: '난징', label: '남경' }, { key: '항저우', label: '항주' },
+  { key: '광저우', label: '광저우' }, { key: '심천', label: '심천' }, { key: '우한', label: '우한' },
+  { key: '청두', label: '청두' }, { key: '옌지', label: '연길' }, { key: '옌볜', label: '연변' }, { key: '시안', label: '서안' },
+];
+
+/** 링크(또는 붙여 넣은 본문)로 그 도시 지역 소식 기사를 AI가 써서 바로 올림 */
+function ManualCityNews({ call, onDone }: { call: (path: string, options?: RequestInit) => Promise<any>; onDone: (title: string) => void }) {
+  const [url, setUrl] = useState('');
+  const [city, setCity] = useState('옌타이');
+  const [source, setSource] = useState('');
+  const [text, setText] = useState('');
+  const [showText, setShowText] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const submit = async () => {
+    setErr('');
+    if (!/^https?:\/\//.test(url.trim())) { setErr('기사 링크(http로 시작하는 주소)를 넣어 주세요.'); return; }
+    setBusy(true);
+    try {
+      const res = await call('/admin/china-news/manual', { method: 'POST', body: JSON.stringify({ url: url.trim(), city, source: source.trim(), text: text.trim() }) });
+      setUrl(''); setSource(''); setText(''); setShowText(false);
+      onDone(res?.item?.title || '');
+    } catch (e) {
+      const msg = errorText(e);
+      setErr(msg);
+      if (/본문/.test(msg)) setShowText(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="bg-white rounded-lg border p-4">
+      <h3 className="font-semibold flex items-center gap-1.5"><Link2 className="w-4 h-4" /> 링크로 지역 소식 쓰기</h3>
+      <p className="text-xs text-gray-500 mt-0.5 mb-3">
+        기사 링크를 넣고 도시를 고르면 AI가 한국어 기사로 정리해 그 도시 '지역 소식'에 바로 올립니다 (1분 안팎). 위챗 글처럼 열리지 않는 글은 본문을 붙여 넣으세요.
+      </p>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input value={url} onChange={e => setUrl(e.target.value)} placeholder="기사 링크 (https://...)" className="flex-1 min-w-0 border rounded-md px-3 py-1.5 text-sm" />
+        <select value={city} onChange={e => setCity(e.target.value)} className="border rounded-md px-2 py-1.5 text-sm">
+          {MANUAL_CITIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+        </select>
+        <input value={source} onChange={e => setSource(e.target.value)} placeholder="출처 (예: 연태한인회, 선택)" className="sm:w-48 border rounded-md px-3 py-1.5 text-sm" />
+      </div>
+      <button onClick={() => setShowText(v => !v)} className="mt-2 text-xs text-blue-600 hover:underline">
+        {showText ? '본문 붙여 넣기 닫기' : '본문 붙여 넣기 (위챗 글 등)'}
+      </button>
+      {showText && (
+        <textarea value={text} onChange={e => setText(e.target.value)} rows={6} placeholder="기사 본문을 복사해 붙여 넣으세요 (한국어·중국어 모두 됩니다)" className="mt-2 w-full border rounded-md p-2 text-sm" />
+      )}
+      {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
+      <button onClick={submit} disabled={busy} className="mt-2 flex items-center gap-1 px-3 py-1.5 rounded-md bg-blue-600 text-white text-sm disabled:opacity-50">
+        {busy ? <><RefreshCw className="w-4 h-4 animate-spin" /> AI가 쓰는 중…</> : <><Save className="w-4 h-4" /> 기사 만들어 올리기</>}
+      </button>
+    </div>
+  );
+}
 const hasHanzi = (text = '') => /[぀-ヿ一-鿿]/.test(text);
 
 function readSaved() {
@@ -227,6 +289,12 @@ export function AiContentManager() {
           </button>
         </div>
       </div>
+
+      {/* 링크로 지역 소식 쓰기 */}
+      <ManualCityNews
+        call={(path, options) => call(path, options)}
+        onDone={(title) => { flash(`지역 소식에 올렸습니다${title ? `: ${title}` : ''}`); setSection('china'); load(); }}
+      />
 
       {/* 기사 목록 */}
       <div className="bg-white rounded-lg border">
