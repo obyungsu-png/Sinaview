@@ -830,12 +830,24 @@ export function extractJsonArray(text: string) {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
+// 응답을 페이지 인코딩대로 읽기 (胶东在线처럼 GB2312·GBK 로 된 중국 지역 사이트는 그냥 읽으면 글자가 깨짐)
+async function readHtml(res: Response) {
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const head = (res.headers.get("content-type") || "") + new TextDecoder("latin1").decode(buf.subarray(0, 2048));
+  const cs = (head.match(/charset=["']?([\w-]+)/i)?.[1] || "utf-8").toLowerCase();
+  try {
+    return new TextDecoder(/^gb/.test(cs) ? "gbk" : cs).decode(buf);
+  } catch {
+    return new TextDecoder("utf-8").decode(buf);
+  }
+}
+
 // 원문 페이지에서 본문 문단만 뽑기 (실패하면 빈 문자열 → 목록의 요약문 사용)
 async function fetchArticleText(url: string) {
   try {
     const res = await fetchWithTimeout(url, { headers: { Referer: "https://finance.sina.com.cn/" } }, 8000);
     if (!res.ok) return "";
-    const html = await res.text();
+    const html = await readHtml(res);
     const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
       .map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&[a-z]+;/g, "").trim())
       .filter((t) => t.length >= 20 && /[一-鿿]/.test(t));
@@ -1249,6 +1261,12 @@ const CITY_NEWS_SOURCES: { city: string; url: string; link: RegExp; must?: RegEx
     source: "水母网",
   },
   {
+    city: "옌타이",
+    url: "http://www.jiaodong.net/news/yantai/", // 胶东在线 '烟台新闻' 칸 (연태 소식만, GB2312)
+    link: /^https?:\/\/www\.jiaodong\.net\/news\/system\/(\d{4})\/(\d{2})\/(\d{2})\/\d+\.shtml$/,
+    source: "胶东在线",
+  },
+  {
     city: "칭다오",
     url: "https://news.qingdaonews.com/",
     link: /^https?:\/\/news\.qingdaonews\.com\/qingdao\/(\d{4})-(\d{2})\/(\d{2})\/content_\d+\.htm$/,
@@ -1257,6 +1275,16 @@ const CITY_NEWS_SOURCES: { city: string; url: string; link: RegExp; must?: RegEx
 ];
 const CITY_NEWS_PER_RUN = 2; // 한 번 실행에 도시마다 새로 쓰는 기사 수
 
+// 두 제목이 거의 같은 소식인지 (글자 두 개씩 묶어 60% 넘게 겹치면 같은 소식 — 水母网·胶东在线에 같은 기사가 함께 실림)
+function sameStory(a: string, b: string) {
+  const grams = (s: string) => { const t = s.replace(/[\s\d·，。、“”"'：:！!？?（）()\-]/g, ""); const g = new Set<string>(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
+  const ga = grams(a), gb = grams(b);
+  if (!ga.size || !gb.size) return false;
+  let hit = 0;
+  for (const x of ga) if (gb.has(x)) hit++;
+  return hit / Math.min(ga.size, gb.size) >= 0.6;
+}
+
 async function fetchCityNews() {
   const out: any[] = [];
   const seen = new Set<string>();
@@ -1264,7 +1292,7 @@ async function fetchCityNews() {
     try {
       const res = await fetchWithTimeout(s.url);
       if (!res.ok) continue;
-      const html = await res.text();
+      const html = await readHtml(res);
       for (const m of html.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([^<]{6,80})<\/a>/g)) {
         const url = m[1].trim();
         const title = m[2].replace(/&nbsp;/g, " ").replace(/[\u200b\s]+/g, " ").trim();
@@ -1273,6 +1301,7 @@ async function fetchCityNews() {
         const publishedAt = new Date(`${d[1]}-${d[2]}-${d[3]}T09:00:00+08:00`);
         if (Date.now() - publishedAt.getTime() > NEWS_MAX_AGE_MS) continue;
         seen.add(url);
+        if (out.some((o) => o.city === s.city && sameStory(o.title, title))) continue; // 다른 사이트에 실린 같은 소식
         out.push({ title, intro: "", url, source: s.source, publishedAt: publishedAt.toISOString(), city: s.city });
       }
     } catch (e) {
