@@ -31,31 +31,28 @@ export function EmbedSitePage({ url, fallback, title, onBack }: { url: string; f
     return () => { live = false; };
   }, [url, fallback]);
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-white">
-      <div className="h-11 shrink-0 flex items-center px-3 border-b border-gray-200 bg-white">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gray-200 bg-white text-[13px] sm:text-sm font-medium text-gray-600 hover:border-[#37a7f0] hover:text-[#2a8bc9] transition"
-          aria-label="sinaview 메인으로 가기"
-        >
-          <Home className="h-3.5 w-3.5" />
-          sinaview
-        </button>
-      </div>
-      <div className="relative flex-1 min-h-0">
-        {!loaded && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[#37a7f0]" />
-          </div>
-        )}
-        {src && <iframe
-          src={src}
-          title={title}
-          onLoad={() => setLoaded(true)}
-          className="absolute inset-0 h-full w-full border-0"
-          allow="clipboard-write; fullscreen"
-        />}
-      </div>
+    <div className="fixed inset-0 z-30 bg-white">
+      {!loaded && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white">
+          <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[#37a7f0]" />
+        </div>
+      )}
+      {src && <iframe
+        src={src}
+        title={title}
+        onLoad={() => setLoaded(true)}
+        className="absolute inset-0 h-full w-full border-0"
+        allow="clipboard-write; fullscreen"
+      />}
+      {/* 임베드 사이트 화면 위에 떠 있는 sinaview 홈 버튼 — 위쪽 띠를 없애 사이트가 화면 전체를 씀 */}
+      <button
+        onClick={onBack}
+        className="fixed left-3 top-3 z-40 inline-flex items-center gap-1.5 rounded-full border-2 border-[#37a7f0] bg-white/95 px-3.5 py-1.5 text-[13px] sm:text-sm font-medium text-[#2a8bc9] shadow-[0_2px_8px_rgba(15,23,42,0.2)] backdrop-blur hover:bg-white transition"
+        aria-label="sinaview 메인으로 가기"
+      >
+        <Home className="h-3.5 w-3.5" />
+        sinaview
+      </button>
     </div>
   );
 }
