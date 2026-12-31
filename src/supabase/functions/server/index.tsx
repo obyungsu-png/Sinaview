@@ -3,6 +3,7 @@ import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
 import * as kv from "./kv_store.tsx";
 import { mergeRecords, sanitizeRecords } from "./driver_license_records.ts";
+import { KOREAN_CITY_SOURCES, parseKoreanList, koreanArticleText, mergeKoreanLists } from "./korean_city_news.ts";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3@3";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3";
 import OpenAI from "npm:openai";
@@ -903,7 +904,7 @@ function cleanKeyPoints(v: any) {
 
 // 기사 1건 → AI 한국어 기사 (주제와 관련 없으면 null)
 async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) {
-  const body = raw.body || (await fetchArticleText(raw.url)) || raw.intro;
+  const body = raw.body || (raw.lang === "ko" ? await fetchKoreanArticleText(raw.url) : await fetchArticleText(raw.url)) || raw.intro;
   const system =
     `당신은 재중 한인을 위한 ${topic.writer}입니다. 기사를 읽고 한국 독자를 위한 한국어 기사로 다시 씁니다. ` +
     "규칙: 1) 모든 문장은 한국어로만 쓰고 한자·일본어 글자를 쓰지 마세요(인명·지명·기업명은 한글 표기). " +
@@ -953,7 +954,7 @@ async function writeKoreanArticle(raw: any, topic: ArticleTopic = MARKET_TOPIC) 
     content: stripHanzi(String(result.content)),
     category: topic.categories.includes(result.category) ? result.category : topic.categories[0],
     originalTitle: raw.title,
-    source: result.source && !hasForeignScript(String(result.source)) ? String(result.source) : "중국 현지 언론",
+    source: raw.lang === "ko" ? String(raw.source) : result.source && !hasForeignScript(String(result.source)) ? String(result.source) : "중국 현지 언론",
     sourceOriginal: String(raw.source || ""), // 원문 언론사 이름 (중국어 그대로, 출처 표시용)
     url: raw.url,
     publishedAt: raw.publishedAt,
@@ -1005,7 +1006,7 @@ async function writeAndStoreArticles(key: string, raws: any[], topic: ArticleTop
   // 동시에 2건씩, 시간 안에서만
   for (let k = 0; k < candidates.length && added < maxNew && Date.now() - started < ARTICLE_TIME_BUDGET_MS; k += 2) {
     const batch = candidates.slice(k, k + 2);
-    const results = await Promise.allSettled(batch.map((r) => writeKoreanArticle(r, topic)));
+    const results = await Promise.allSettled(batch.map((r) => writeKoreanArticle(r, r._topic || topic)));
     results.forEach((r, n) => {
       if (r.status === "fulfilled" && r.value) {
         newItems.unshift(r.value);
@@ -1279,8 +1280,55 @@ async function fetchCityNews() {
   return out.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
+// --- 재중 한인사회 소식 (한국어 언론: 아주경제 [중국 옌타이를 알다] 연재, 재외동포신문 도시 검색) → 그 도시 '지역 소식'
+const KOREAN_NEWS_PER_RUN = 3; // 한 번 실행에 새로 쓰는 한인사회 기사 수 (드물게 올라와서 적게)
+const koreanTopic = (city: string): ArticleTopic => ({
+  writer: "재중 한인사회 소식 기자",
+  relevance: `기사가 중국 ${city}(그 도시의 한인회·한인상공회·한국학교·한국 기업·한중 교류·한국 관광객·항공편·생활 정보 포함)에 관한 내용이면 true, ` +
+    `${city}와 관계없거나 이름만 스쳐 지나가는 기사면 false`,
+  categories: ["한인사회", "교류", "교육", "경제", "생활"],
+  extraRule: "원문은 한국어 기사입니다. 문장을 그대로 베끼지 말고 핵심 사실(언제·어디서·누가·무엇을)을 새로 정리해 쓰세요. 사람 이름·직함·단체 이름은 원문 그대로 쓰세요.",
+});
+
+async function fetchKoreanArticleText(url: string) {
+  try {
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 (sinaview news bot)" } }, 8000);
+    return res.ok ? koreanArticleText(await res.text()) : "";
+  } catch {
+    return "";
+  }
+}
+
+async function fetchKoreanCityNews() {
+  const lists = await Promise.all(KOREAN_CITY_SOURCES.map(async (s) => {
+    try {
+      const res = await fetchWithTimeout(s.url, { headers: { "User-Agent": "Mozilla/5.0 (sinaview news bot)" } }, 10000);
+      return res.ok ? parseKoreanList(s, await res.text()) : [];
+    } catch (e) {
+      console.error(`Korean city news source failed (${s.url}): ${e.message}`);
+      return [];
+    }
+  }));
+  return mergeKoreanLists(lists);
+}
+
+// 도시마다 하나씩 돌아가며 고름 (한 도시 소식만 몰리지 않게)
+function pickByCity(raws: any[], max: number) {
+  const byCity = new Map<string, any[]>();
+  for (const r of raws) byCity.set(r.city, [...(byCity.get(r.city) || []), r]);
+  const out: any[] = [];
+  for (let round = 0; out.length < max && [...byCity.values()].some((l) => l.length > round); round++) {
+    for (const list of byCity.values()) if (list[round] && out.length < max) out.push(list[round]);
+  }
+  return out;
+}
+
 async function runChinaNews() {
-  const [raws, cityRaws] = await Promise.all([fetchChineseNews(CHINA_NEWS_SOURCES), fetchCityNews().catch(() => [])]);
+  const [raws, cityRaws, koreanRaws] = await Promise.all([
+    fetchChineseNews(CHINA_NEWS_SOURCES),
+    fetchCityNews().catch(() => []),
+    fetchKoreanCityNews().catch(() => []),
+  ]);
   await addWeeklyIssuePool(raws).catch((e) => console.error(`주간 이슈 후보 저장 실패: ${e.message}`));
   const cached = (await kv.get(CHINA_NEWS_KEY).catch(() => null)) || {};
   const known = new Set([...(cached.items || []).map((i: any) => i.url), ...(cached.skippedUrls || [])]);
@@ -1293,8 +1341,11 @@ async function runChinaNews() {
   const localUrls = new Set(local.map((raw) => raw.url));
   const general = raws.filter((raw) => !localUrls.has(raw.url));
   const cityCount = new Set(local.map((raw) => raw.city)).size;
-  // 도시 소식을 먼저 쓰고(도시마다 최대 2건), 전국 생활·정책 소식은 매번 2건을 유지한다
-  return writeAndStoreArticles(CHINA_NEWS_KEY, [...local, ...general], CHINA_TOPIC, 2 + cityCount * CITY_NEWS_PER_RUN, AI_ARTICLES_MAX_STORED);
+  // 한인사회 소식(한국어 언론)은 드물어서 맨 먼저, 도시마다 돌아가며 최대 3건 — 도시 주제로 따로 판단
+  const korean = pickByCity(koreanRaws.filter((r) => !known.has(r.url)), KOREAN_NEWS_PER_RUN)
+    .map((r) => ({ ...r, _topic: koreanTopic(r.city) }));
+  // 그다음 도시 소식(도시마다 최대 2건), 전국 생활·정책 소식은 매번 2건을 유지한다
+  return writeAndStoreArticles(CHINA_NEWS_KEY, [...korean, ...local, ...general], CHINA_TOPIC, korean.length + 2 + cityCount * CITY_NEWS_PER_RUN, AI_ARTICLES_MAX_STORED);
 }
 
 // --- 주간 이슈 (일요일 20:00, 주간 인기글 다음): Claude 가 지난 일주일 소식 중 재중 한국인·외국인의 눈길을 끌 것만 골라 씀
