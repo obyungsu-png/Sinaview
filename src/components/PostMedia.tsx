@@ -24,15 +24,16 @@ export function PostMedia({ post }: { post: Post }) {
   }, [hold]);
   const count = post.video ? 0 : post.images?.length ?? 0;
   // 사진이 여러 장이면 음악을 따로 안 정해도 기본 음악 (사진 한 장은 음악 없이 그대로)
-  const musicSrc = post.music ?? (count > 1 ? BGM : '');
-  const music = useBgm(musicSrc);
+  // 위에 광고 슬라이드가 있으면 슬라이드가 음악을 맡음 (두 곡이 겹치지 않게)
+  const musicSrc = post.story?.length ? '' : post.music ?? (count > 1 ? BGM : '');
+  const music = useBgm(musicSrc, post.musicAuto ?? true); // 음악 있는 글은 열자마자 켜짐
   useEffect(() => {
     if (count < 2 || hold) return;
     // 손으로 넘기면 i 가 바뀌어 타이머가 처음부터 다시 시작됨
     const id = window.setTimeout(() => setI((n) => (n + 1) % count), AUTO_MS);
     return () => window.clearTimeout(id);
   }, [i, count, hold]);
-  if (post.story?.length) return <StorySlides slides={post.story} music={post.music} autoplay={post.musicAuto} />; // 광고처럼 넘어가는 사진 설명 + 음악
+  if (post.story?.length) return <StorySlides slides={post.story} music={post.music} autoplay={post.musicAuto ?? true} />; // 광고처럼 넘어가는 사진 설명 + 음악
   if (post.video) {
     return (
       <div className="mt-4 aspect-video w-full overflow-hidden rounded-xl bg-black">

@@ -43,7 +43,7 @@ const fallbackImage = (tag?: string) => UNS(FALLBACK.find(([re]) => re.test(tag 
 /** 핵심 요약: 위 사진 + 번호 붙은 2칸 카드 (번호 → 항목 → 큰 숫자 → 설명 순으로 읽힘)
  *  noPhoto: 위에 슬라이드(사진·음악)가 따로 있을 때 사진 머리 부분을 빼고 카드만 */
 export function KeyPointsBox({ keyPoints, summary, image, tag, music, noPhoto }: { keyPoints?: KeyPoint[]; summary?: string; image?: string; tag?: string; music?: string; noPhoto?: boolean }) {
-  const bgm = useBgm(music || '/audio/story-bgm.mp3'); // 사진이 있으면 오른쪽 아래 '음악 켜기' 버튼
+  const bgm = useBgm(music || '/audio/story-bgm.mp3', !noPhoto); // 열자마자 켜짐 (위 슬라이드가 음악을 맡으면 끔) · 사진이 있으면 오른쪽 아래 '음악 켜기' 버튼
   const points = pointsOf(keyPoints, summary).slice(0, 5);
   if (!points.length) return null;
   const img = image || fallbackImage(tag);
@@ -102,7 +102,7 @@ export function KeyPointsBox({ keyPoints, summary, image, tag, music, noPhoto }:
 
 /** AI 기사 맨 위 큰 사진 (오른쪽 아래 '음악 켜기' 버튼) — 사진 아래에 요약·기사가 이어짐 */
 export function ArticleHero({ image, music, tag }: { image?: string; music?: string; tag?: string }) {
-  const bgm = useBgm(music || '/audio/story-bgm.mp3');
+  const bgm = useBgm(music || '/audio/story-bgm.mp3', !!image); // 열자마자 켜짐
   if (!image) return null;
   return (
     <div className="relative mt-4 w-full aspect-video overflow-hidden rounded-xl bg-gray-900">

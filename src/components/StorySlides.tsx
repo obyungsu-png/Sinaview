@@ -16,7 +16,7 @@ const DURATION = 6000;
 const ARROW =
   'absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 backdrop-blur shadow-md hidden sm:flex items-center justify-center text-gray-800 transition opacity-0 group-hover:opacity-100 hover:bg-white';
 
-/** 배경 음악: 글마다 고를 수 있음 (기본 「风过中韩街」 public/audio/story-bgm.mp3), 처음엔 꺼짐 · 버튼으로 켬 · 반복 재생 · 부드럽게 커지고 작아짐
+/** 배경 음악: 글마다 고를 수 있음 (기본 「风过中韩街」 public/audio/story-bgm.mp3), 글을 열면 바로 켜짐 · 버튼으로 끔 · 반복 재생 · 부드럽게 커지고 작아짐
  *  auto=true 면 화면이 열리자마자 재생 (브라우저가 막으면 꺼진 상태로 두고 버튼으로 켬) */
 export const BGM = '/audio/story-bgm.mp3'; // 글에 음악을 따로 안 정하면 이 음악
 export function useBgm(src: string, auto = false) {
@@ -36,7 +36,9 @@ export function useBgm(src: string, auto = false) {
       } else a.volume = Math.max(0, Math.min(1, v));
     }, 60);
   };
+  const disarm = useRef(() => {}); // 브라우저가 막았을 때 '첫 클릭에 켜기' 대기를 푸는 함수
   const start = () => {
+    disarm.current();
     if (!audio.current) {
       audio.current = new Audio(src);
       audio.current.loop = true;
@@ -47,6 +49,7 @@ export function useBgm(src: string, auto = false) {
     setOn(true);
   };
   const stop = () => {
+    disarm.current();
     setOn(false);
     ramp(0, () => audio.current?.pause());
   };
@@ -71,6 +74,7 @@ export function useBgm(src: string, auto = false) {
         window.removeEventListener('pointerdown', kick);
         window.removeEventListener('keydown', kick);
       };
+      disarm.current = off;
     };
     if (!audio.current) {
       audio.current = new Audio(src);
@@ -79,7 +83,7 @@ export function useBgm(src: string, auto = false) {
     const a = audio.current;
     a.volume = 0;
     setOn(true);
-    a.play().then(() => ramp(0.6)).catch(() => { setOn(false); arm(); });
+    a.play().then(() => ramp(0.6)).catch(() => arm()); // 막혀도 켜진 상태로 두고 첫 클릭·터치 때 소리
     return () => {
       off();
       window.clearInterval(fade.current);
@@ -89,7 +93,7 @@ export function useBgm(src: string, auto = false) {
   return { on, toggle: () => (on ? stop() : start()) };
 }
 
-export function StorySlides({ slides, music: musicSrc = BGM, autoplay }: { slides: StorySlide[]; music?: string; autoplay?: boolean }) {
+export function StorySlides({ slides, music: musicSrc = BGM, autoplay = true }: { slides: StorySlide[]; music?: string; autoplay?: boolean }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const music = useBgm(musicSrc, autoplay);
