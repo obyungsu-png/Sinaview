@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
   NotebookPen,
   FileText, GraduationCap, Building2, Car, BookOpen, ShoppingBag,
@@ -38,15 +38,18 @@ const SHOW_ADS = false;
 
 /* 서비스 아이콘 8개 - PC와 같은 단색 라인 아이콘 */
 const SERVICE_ICONS = [
-  {id:'visa',       label:'비자/서류',     Icon:FileText,      tab:'visa'},
-  {id:'education',  label:'교육',          Icon:GraduationCap, tab:'education'},
-  {id:'yellow',     label:'엘로우 페이지', Icon:BookOpen,      tab:'yellow'},
-  {id:'auto',       label:'자동차',        Icon:Car,           tab:'auto'},
-  {id:'market',     label:'중고장터',      Icon:ShoppingBag,   tab:'market'},
-  {id:'securities', label:'증권',          Icon:TrendingUp,    tab:'securities'},
-  {id:'realestate', label:'부동산',        Icon:Building2,     tab:'realestate'},
-  {id:'community',  label:'게시판',        Icon:MessageCircle, tab:'community', page:'chinalife'},
+  {id:'visa',       label:'비자/서류',     Icon:FileText,      tab:'visa',       tone:'bg-sky-50 text-sky-600'},
+  {id:'education',  label:'교육',          Icon:GraduationCap, tab:'education',  tone:'bg-indigo-50 text-indigo-600'},
+  {id:'yellow',     label:'엘로우 페이지', Icon:BookOpen,      tab:'yellow',     tone:'bg-amber-50 text-amber-600'},
+  {id:'auto',       label:'자동차',        Icon:Car,           tab:'auto',       tone:'bg-teal-50 text-teal-600'},
+  {id:'market',     label:'중고장터',      Icon:ShoppingBag,   tab:'market',     tone:'bg-orange-50 text-orange-500'},
+  {id:'securities', label:'증권',          Icon:TrendingUp,    tab:'securities', tone:'bg-rose-50 text-rose-500'},
+  {id:'realestate', label:'부동산',        Icon:Building2,     tab:'realestate', tone:'bg-emerald-50 text-emerald-600'},
+  {id:'community',  label:'게시판',        Icon:MessageCircle, tab:'community', page:'chinalife', tone:'bg-violet-50 text-violet-600'},
 ];
+
+/* 맨 위 탭 줄 (네이버처럼): 홈 + 서비스. 옆으로 밀면 다음·이전 탭으로 화면이 바뀜 (게시판은 눌러서만 이동) */
+const SWIPE_TABS = ['', ...SERVICE_ICONS.filter(s => !s.page).map(s => s.tab)];
 
 /* 주요 서비스 - PC 우측/하단 영역과 같은 구성 */
 const MAIN_SERVICES = [
@@ -169,6 +172,34 @@ export function MobileHome({
   };
   const goHome = () => { setContentTab(''); setBottomTab('home'); window.scrollTo({top:0}); };
 
+  /* 옆으로 밀어 탭 바꾸기 */
+  const [slideDir, setSlideDir] = useState(0); // 1: 오른쪽에서 들어옴, -1: 왼쪽에서
+  const touch = useRef(null);
+  const swipeIdx = SWIPE_TABS.indexOf(contentTab);
+  const onSwipeTab = bottomTab==='home' || (contentTab && swipeIdx >= 0);
+  const goTab = (tab) => {
+    const to = SWIPE_TABS.indexOf(tab), from = SWIPE_TABS.indexOf(contentTab);
+    setSlideDir(to > from ? 1 : -1);
+    if (tab) goContent(tab, null); else goHome();
+  };
+  const onTouchStart = (e) => {
+    // 가로로 넘기는 칸(아이콘 줄·사진 넘기기 등) 안에서는 탭을 바꾸지 않음
+    if (e.target.closest?.('.sv-noswipe, .overflow-x-auto, .overflow-x-scroll, input, textarea')) { touch.current = null; return; }
+    const p = e.touches[0]; touch.current = { x: p.clientX, y: p.clientY };
+  };
+  const onTouchEnd = (e) => {
+    const s = touch.current; touch.current = null;
+    if (!s || !onSwipeTab) return;
+    const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    const i = Math.max(0, swipeIdx), next = i + (dx < 0 ? 1 : -1);
+    if (next < 0 || next >= SWIPE_TABS.length) return;
+    goTab(SWIPE_TABS[next]);
+  };
+  const swipe = { onTouchStart, onTouchEnd };
+  const slideStyle = slideDir ? { animation: `${slideDir > 0 ? 'sv-in-r' : 'sv-in-l'} 260ms ease-out` } : undefined;
+  const tabStrip = <TabStrip active={contentTab} onSelect={(tab, page) => page ? onNavigate?.(page) : goTab(tab)} />;
+
   /* 상단 메뉴(헤더)에서 누른 탭으로 이동 */
   /* 하단 바(홈·서비스·내정보)도 같은 요청으로 들어온다 */
   useEffect(() => {
@@ -219,14 +250,16 @@ export function MobileHome({
 
   /* ── 콘텐츠 화면 ── */
   if (contentTab) return (
-    <div className="pb-4">
+    <div className="pb-4" {...swipe}>
+      {swipeIdx >= 0 ? tabStrip : (
       <div className="sticky top-0 z-30 bg-white border-b border-gray-100 flex items-center px-3 py-3 gap-3 shadow-sm">
         <button onClick={goHome} className="p-1.5 rounded-lg hover:bg-gray-100">
           <ArrowLeft className="w-5 h-5 text-gray-600"/>
         </button>
         <span className="font-semibold text-gray-900 text-[15px]">{CONTENT_LABELS[contentTab]}</span>
       </div>
-      <div className="mobile-compact">
+      )}
+      <div key={contentTab} className="mobile-compact" style={slideStyle}>
       <Suspense fallback={<Spinner/>}>
         {contentTab==='news'       && <NewsSection category="중국소식" onMoreClick={(sub)=>onBoardOpen?.('news',undefined,sub)} onArticleClick={(it)=>onBoardOpen?.('news',it.id)} userRegion={currentUser?.region}/>}
         {contentTab==='visa'       && <VisaDocumentSection category="비자/서류" onMoreClick={(sub)=>onBoardOpen?.('visa',undefined,sub)} onArticleClick={onVisaArticleClick}/>}
@@ -246,11 +279,19 @@ export function MobileHome({
   );
 
   return (
-    <div className="pb-4 bg-gray-50/50">
+    <div className="pb-4 bg-gray-50/50" {...(bottomTab==='home' ? swipe : {})}>
 
-      {/* ══ 홈 ══ */}
+      {/* ══ 홈 (네이버 모바일처럼: 탭 줄 → 광고 → 아이콘 한 줄 → 아침 브리핑) ══ */}
       {bottomTab==='home' && (
         <div>
+          {tabStrip}
+          <div key="home" style={slideStyle}>
+
+          {/* ─ 학습센터 광고 (SAT·TOEFL·HSK·입시상담, 누르면 sinaview 안에서 열림) ─ */}
+          <div className="pt-1"><MobileStudyAd onNavigate={onNavigate}/></div>
+
+          {/* ─ 서비스 아이콘 한 줄 (옆으로 밀어서 더 보기) ─ */}
+          <ServiceIconRow onSelect={goContent}/>
 
           {/* ─ 아침 브리핑 (AI, 없으면 숨김) ─ */}
           <div className="mx-3 mb-3 empty:hidden"><MorningBriefingCard /></div>
@@ -259,12 +300,6 @@ export function MobileHome({
           <div className="mx-3 mb-3">
             <PopularPosts limit={3} onPostClick={id=>onOpenCommunityPost?.(id)} onMoreClick={()=>onNavigate?.('chinalife')}/>
           </div>
-
-          {/* ─ 서비스 아이콘 8개 ─ */}
-          <ServiceIconGrid onSelect={goContent}/>
-
-          {/* ─ 학습센터 광고 (SAT·TOEFL·HSK·입시상담, 누르면 sinaview 안에서 열림) ─ */}
-          <MobileStudyAd onNavigate={onNavigate}/>
 
           {/* ─ 광고 (SHOW_ADS 로 켜고 끔) ─ */}
           {SHOW_ADS && (
@@ -363,6 +398,7 @@ export function MobileHome({
               </div>
             </button>
           </div>}
+          </div>
         </div>
       )}
 
@@ -560,6 +596,51 @@ export function MobileHome({
 }
 
 /* ── 서비스 아이콘 (네이버처럼 연회색 바탕 + 진회색 아이콘, 진한 이름) ── */
+/* ── 맨 위 탭 줄: 홈 · 비자/서류 · 교육 … (지금 화면에 초록 밑줄, 옆으로 밀어서 더 보기) ── */
+function TabStrip({active, onSelect}) {
+  const box = useRef(null);
+  useEffect(() => {
+    box.current?.querySelector('[data-on="1"]')?.scrollIntoView({inline:'center', block:'nearest', behavior:'smooth'});
+  }, [active]);
+  const tabs = [{tab:'', label:'홈'}, ...SERVICE_ICONS];
+  return (
+    <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-100">
+      <style>{'@keyframes sv-in-r{from{opacity:.4;transform:translateX(36px)}to{opacity:1;transform:none}}@keyframes sv-in-l{from{opacity:.4;transform:translateX(-36px)}to{opacity:1;transform:none}}'}</style>
+      <div ref={box} className="sv-noswipe flex gap-5 px-4 overflow-x-auto scrollbar-hide" style={{scrollbarWidth:'none'}}>
+        {tabs.map(s => {
+          const on = (s.tab || '') === (active || '') && !s.page;
+          return (
+            <button key={s.label} data-on={on ? '1' : '0'} onClick={() => onSelect(s.tab, s.page)}
+              className={`relative shrink-0 py-2.5 text-[15px] whitespace-nowrap [-webkit-tap-highlight-color:transparent] ${on ? 'font-bold text-gray-900' : 'font-medium text-gray-500'}`}>
+              {s.label}
+              {on && <span className="absolute left-0 right-0 bottom-0 h-[2.5px] rounded-full bg-[#03c75a]"/>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ── 서비스 아이콘 한 줄: 은은한 색 바탕 (안 보이는 건 옆으로 밀어서) ── */
+function ServiceIconRow({onSelect}) {
+  return (
+    <div className="bg-white mx-3 mb-3 rounded-2xl border border-gray-200 py-3">
+      <div className="sv-noswipe flex overflow-x-auto scrollbar-hide px-1.5" style={{scrollbarWidth:'none'}}>
+        {SERVICE_ICONS.map(svc=>(
+          <button key={svc.id} onClick={()=>onSelect(svc.tab, svc.page)}
+            className="shrink-0 w-[74px] flex flex-col items-center gap-1.5 group [-webkit-tap-highlight-color:transparent]">
+            <span className={`w-12 h-12 rounded-2xl flex items-center justify-center group-active:scale-95 transition ${svc.tone}`}>
+              <svc.Icon className="w-6 h-6" strokeWidth={1.8}/>
+            </span>
+            <span className="text-[12.5px] font-medium text-gray-700 whitespace-nowrap tracking-tight">{svc.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ServiceIconGrid({onSelect}) {
   return (
     <div className="bg-white mx-3 mb-3 rounded-2xl border border-gray-200 pt-4 pb-3 px-1">

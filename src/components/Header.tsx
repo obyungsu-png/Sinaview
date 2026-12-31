@@ -175,9 +175,9 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
 
   // 상단 메뉴 버튼 모양 - 모바일은 흰 바탕 5칸 2줄(위아래 칸 맞춤), 데스크탑은 글자만
   // 누른 뒤 남는 회색 테두리(포커스 표시)는 휴대폰에서 없앰
-  const navItem = 'whitespace-nowrap hover:text-green-600 max-sm:text-center max-sm:py-1.5 max-sm:px-1 max-[359px]:px-0.5 max-sm:rounded-lg max-sm:text-gray-800 max-sm:font-medium max-sm:active:bg-gray-100 max-sm:outline-none max-sm:focus:outline-none [-webkit-tap-highlight-color:transparent] transition-colors';
+  const navItem = 'max-sm:hidden '+'whitespace-nowrap hover:text-green-600 max-sm:text-center max-sm:py-1.5 max-sm:px-1 max-[359px]:px-0.5 max-sm:rounded-lg max-sm:text-gray-800 max-sm:font-medium max-sm:active:bg-gray-100 max-sm:outline-none max-sm:focus:outline-none [-webkit-tap-highlight-color:transparent] transition-colors';
   // 게시판 강조: 데스크탑은 보라색 알약, 휴대폰은 다른 메뉴와 같은 모양에 글자만 진하게
-  const navHighlight = 'whitespace-nowrap flex items-center justify-center gap-0.5 sm:gap-1 px-2 sm:px-3 py-1.5 rounded-lg sm:bg-gradient-to-r sm:from-purple-50 sm:to-pink-50 sm:border sm:border-purple-200 sm:text-purple-600 sm:font-semibold sm:hover:shadow-md max-sm:px-1 max-sm:text-gray-900 max-sm:font-bold max-sm:active:bg-gray-100 max-sm:outline-none max-sm:focus:outline-none [-webkit-tap-highlight-color:transparent] transition-all';
+  const navHighlight = 'max-sm:hidden '+'whitespace-nowrap flex items-center justify-center gap-0.5 sm:gap-1 px-2 sm:px-3 py-1.5 rounded-lg sm:bg-gradient-to-r sm:from-purple-50 sm:to-pink-50 sm:border sm:border-purple-200 sm:text-purple-600 sm:font-semibold sm:hover:shadow-md max-sm:px-1 max-sm:text-gray-900 max-sm:font-bold max-sm:active:bg-gray-100 max-sm:outline-none max-sm:focus:outline-none [-webkit-tap-highlight-color:transparent] transition-all';
 
   return (
     <header className="bg-white border-b border-gray-200">
@@ -186,8 +186,8 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
       {/* Main Header */}
       <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-4">
         <div className="flex items-center gap-2 sm:gap-0 sm:justify-between">
-          {/* Logo */}
-          <div className="flex items-center flex-shrink-0">
+          {/* Logo — 휴대폰에서는 숨기고 그 자리를 검색창이 씀 (네이버 모바일처럼) */}
+          <div className="flex items-center flex-shrink-0 max-sm:hidden">
             <button 
               onClick={() => onNavigate?.('main')}
               className="flex items-center gap-1 sm:gap-1.5 hover:opacity-80 transition-opacity cursor-pointer"
@@ -200,9 +200,9 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
           </div>
 
           {/* Search Bar */}
-          <div className="flex-1 min-w-0 max-w-2xl mx-1 sm:mx-8" ref={searchRef}>
+          <div className="flex-1 min-w-0 max-w-2xl mx-0 sm:mx-8" ref={searchRef}>
             <div className="relative">
-              <div className="relative flex items-center bg-white rounded-full shadow-sm sm:shadow-lg border border-gray-200 hover:shadow-md sm:hover:shadow-xl transition-shadow duration-200">
+              <div className="relative flex items-center bg-white rounded-full shadow-sm sm:shadow-lg border border-gray-200 max-sm:border-2 max-sm:border-[#03c75a] max-sm:shadow-none hover:shadow-md sm:hover:shadow-xl transition-shadow duration-200">
                 {/* Search Input */}
                 <input
                   ref={inputRef}
@@ -211,13 +211,13 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   onChange={handleSearchInputChange}
                   onFocus={() => {
                     setShowPlaceholder(false);
-                    setShowSuggestions(true);
+                    if (window.innerWidth >= 640) setShowSuggestions(true); // 휴대폰은 누르기만 하면 팝업 없음
                   }}
                   onBlur={() => setShowPlaceholder(searchValue === '')}
                   onKeyDown={handleKeyDown}
-                  placeholder="검색어"
+                  placeholder="검색어를 입력하세요"
                   aria-label="검색"
-                  className="flex-1 py-2 sm:py-4 px-3 sm:px-5 bg-transparent border-none outline-none text-sm sm:text-base min-w-0 max-sm:placeholder:text-transparent"
+                  className="flex-1 py-2 sm:py-4 px-3 sm:px-5 bg-transparent border-none outline-none text-sm sm:text-base min-w-0 max-sm:placeholder:text-gray-400"
                   autoComplete="off"
                 />
                 
@@ -232,20 +232,12 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   >
                     <Search className="w-4 h-4 sm:w-6 sm:h-6 text-gray-600" />
                   </button>
-                  {/* 모바일 전용: 비로그인 시 로그인 버튼 */}
-                  {!currentUser && (
-                    <button
-                      onClick={onLoginClick}
-                      className="sm:hidden bg-teal-500 text-white text-[12px] font-bold px-3 py-1.5 rounded-full whitespace-nowrap"
-                    >
-                      로그인
-                    </button>
-                  )}
+                  {/* 휴대폰 로그인은 아래 바의 「로그인」에서 (검색창 안에는 버튼 없음) */}
                 </div>
               </div>
 
               {/* Suggestions Dropdown */}
-              {showSuggestions && (
+              {showSuggestions && (searchValue.trim() || window.innerWidth >= 640) && (
                 <div className="fixed inset-x-3 top-[60px] max-h-[min(46dvh,380px)] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-xl border border-gray-200 z-50 sm:absolute sm:inset-x-0 sm:top-full sm:mt-2 sm:max-h-[min(70vh,620px)] sm:shadow-2xl">
                   {/* 검색어가 있을 때 - 필터링된 결과 */}
                   {searchValue.trim() && filteredSuggestions.length > 0 && (
@@ -366,8 +358,8 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
         </div>
 
         {/* Service Navigation - 모바일: 5칸 2줄(위아래 칸 맞춤, 흰 바탕) / 데스크탑: 한 줄 */}
-        <nav className="mt-2 sm:mt-4">
-          <div className="sv-nav sv-keep grid grid-cols-[1.05fr_0.75fr_1.4fr_1.05fr_1.1fr] items-center gap-y-0.5 pb-1 text-[13px] max-[359px]:text-[11.5px] sm:flex sm:justify-start sm:gap-y-0 sm:space-x-8 sm:p-0 sm:pb-1.5 sm:text-base sm:overflow-x-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+        <nav className="mt-1.5 sm:mt-4">
+          <div className="sv-nav sv-keep max-sm:!flex max-sm:justify-end grid grid-cols-[1.05fr_0.75fr_1.4fr_1.05fr_1.1fr] items-center gap-y-0.5 pb-1 text-[13px] max-[359px]:text-[11.5px] sm:flex sm:justify-start sm:gap-y-0 sm:space-x-8 sm:p-0 sm:pb-1.5 sm:text-base sm:overflow-x-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
             <button 
               onClick={() => navTab('visa', 'visa-documents', 'visa-documents-mobile')}
               className={navItem}
@@ -433,7 +425,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
             {/* 학습 센터 드롭다운 */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className={`${navItem} flex items-center justify-center gap-0.5 sm:gap-1`}>
+                <button className={`${navItem.replace('max-sm:hidden ', '')} flex items-center justify-center gap-0.5 sm:gap-1 max-sm:!px-3 max-sm:!py-1 max-sm:rounded-full max-sm:bg-gradient-to-r max-sm:from-violet-50 max-sm:to-sky-50 max-sm:!text-violet-700 max-sm:!font-semibold max-sm:text-[12.5px]`}>
                   <span>학습센터</span>
                   <span className="text-gray-400 text-[9px] sm:text-[10px]">▼</span>
                 </button>

@@ -274,7 +274,7 @@ export function Portal() {
     currentPage === 'chinalife' ? 'board'
     : currentPage === 'main' ? (mobileHomeTab === 'my' || mobileHomeTab === 'service' ? mobileHomeTab : 'home')
     : null;
-  const bottomNav = <MobileBottomNav active={bottomNavActive} onSelect={handleBottomNav} />;
+  const bottomNav = <MobileBottomNav active={bottomNavActive} onSelect={handleBottomNav} loggedIn={!!currentUser} />;
   const handleOpenCommunityPost = (postId: number) => { setCommunityPostId(postId); setCommunityCategory(null); setCurrentPage('chinalife'); };
   const communityNav = {
     openPost: handleOpenCommunityPost,
