@@ -31,9 +31,10 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      # 'latest' 는 GitHub API 로 최신 버전을 찾다가 횟수 제한(rate limit)에 걸려 실패할 때가 있어 버전을 고정
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
 
       # Supabase CLI 는 supabase/functions/<함수이름>/index.ts 구조를 쓴다
       - name: Prepare function folder
