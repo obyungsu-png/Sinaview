@@ -21,6 +21,9 @@ const HospitalWidget        = lazy(() => import('./HospitalWidget').then(m=>({de
 const BlogSection           = lazy(() => import('./BlogSection').then(m=>({default:m.BlogSection})));
 import { PopularPosts } from './PopularPosts';
 import { MorningBriefingCard } from './MorningBriefingCard';
+import { fetchMorningBriefing, MorningBriefing } from '../utils/aiContent';
+import { useBoardItems } from '../utils/portalBoards';
+import { useCommunityPosts } from '../utils/community';
 import { signIn } from '../utils/auth';
 import { loadDashboardTabs } from '../utils/dashboardTabs';
 import { MobileStudyAd } from './CenterAdBanner';
@@ -279,27 +282,27 @@ export function MobileHome({
   );
 
   return (
-    <div className="pb-4 bg-gray-50/50" {...(bottomTab==='home' ? swipe : {})}>
+    <div className="pb-4 bg-[#f3f5f8]" {...(bottomTab==='home' ? swipe : {})}>
 
-      {/* ══ 홈 (네이버 모바일처럼: 탭 줄 → 광고 → 아이콘 한 줄 → 아침 브리핑) ══ */}
+      {/* ══ 홈 (네이버 모바일처럼: 검색창 → 광고 → 메뉴 한 줄 → 날씨·환율 → 아침 브리핑 → 사진 카드) ══ */}
       {bottomTab==='home' && (
         <div>
-          {tabStrip}
           <div key="home" style={slideStyle}>
 
           {/* ─ 학습센터 광고 (SAT·TOEFL·HSK·입시상담, 누르면 sinaview 안에서 열림) ─ */}
           <div className="pt-1"><MobileStudyAd onNavigate={onNavigate}/></div>
 
-          {/* ─ 서비스 아이콘 한 줄 (옆으로 밀어서 더 보기) ─ */}
-          <ServiceIconRow onSelect={goContent}/>
+          {/* ─ 메뉴 한 줄: 색 아이콘 몇 개 | 글자 메뉴 (옆으로 밀어서 더 보기, 누르면 그 탭으로) ─ */}
+          <PillMenu onSelect={(tab, page) => page ? onNavigate?.(page) : SWIPE_TABS.includes(tab) ? goTab(tab) : goContent(tab, null)}/>
 
-          {/* ─ 아침 브리핑 (AI, 없으면 숨김) ─ */}
-          <div className="mx-3 mb-3 empty:hidden"><MorningBriefingCard /></div>
+          {/* ─ 날씨 · 환율 한 줄 ─ */}
+          <WeatherRateRow region={currentUser?.region} onWeather={()=>goContent('weather',null)} onRate={()=>goContent('securities',null)}/>
 
-          {/* ─ 인기글 ─ */}
-          <div className="mx-3 mb-3">
-            <PopularPosts limit={3} onPostClick={id=>onOpenCommunityPost?.(id)} onMoreClick={()=>onNavigate?.('chinalife')}/>
-          </div>
+          {/* ─ 아침 브리핑 한 줄 (누르면 펼침, 없으면 숨김) ─ */}
+          <div className="mx-3 mb-3 empty:hidden"><MorningBriefingCard compact /></div>
+
+          {/* ─ 사진 카드 2칸 (중국소식 + 게시판 사진 글) ─ */}
+          <PhotoFeed region={currentUser?.region} onNews={(id)=>onBoardOpen?.('news',id)} onPost={(id)=>onOpenCommunityPost?.(id)}/>
 
           {/* ─ 광고 (SHOW_ADS 로 켜고 끔) ─ */}
           {SHOW_ADS && (
@@ -361,15 +364,6 @@ export function MobileHome({
           </div>
           )}
 
-          {/* ─ 주요 서비스 ─ */}
-          <MainServices onSelect={goContent}/>
-
-          {/* ─ 지역 소식 (PC와 같은 위젯) ─ */}
-          <div className="mx-3 mb-3">
-            <Suspense fallback={<Spinner/>}>
-              <RegionalNewsWidget variant="mobile" onMoreClick={()=>goContent('news',null)} onOpenNews={(id)=>onBoardOpen?.('news',id)}/>
-            </Suspense>
-          </div>
 
           {/* ─ 광고 (SHOW_ADS 로 켜고 끔) ─ */}
           {SHOW_ADS && <div className="px-3 mb-3">
@@ -622,24 +616,99 @@ function TabStrip({active, onSelect}) {
   );
 }
 
-/* ── 서비스 아이콘 한 줄: 은은한 색 바탕 (안 보이는 건 옆으로 밀어서) ── */
-function ServiceIconRow({onSelect}) {
+/* ── 홈 메뉴 한 줄 (네이버 '메일·카페·쇼핑 | 뉴스·엔터' 처럼) ── */
+const PILL_ICONS = [
+  {tab:'visa',      label:'비자/서류', Icon:FileText,      color:'text-sky-500'},
+  {tab:'education', label:'교육',      Icon:GraduationCap, color:'text-indigo-500'},
+  {tab:'auto',      label:'자동차',    Icon:Car,           color:'text-teal-500'},
+  {tab:'community', label:'게시판',    Icon:MessageCircle, color:'text-violet-500', page:'chinalife'},
+];
+const PILL_TEXTS = [
+  {tab:'news', label:'중국소식'}, {tab:'securities', label:'증권'}, {tab:'realestate', label:'부동산'},
+  {tab:'market', label:'중고장터'}, {tab:'yellow', label:'엘로우 페이지'}, {tab:'koreanbiz', label:'재중 기업'},
+  {tab:'hospital', label:'병원'}, {tab:'daechi', label:'대치동 학원'},
+];
+function PillMenu({onSelect}) {
+  const btn = 'shrink-0 flex items-center gap-1.5 px-2.5 py-3.5 text-[16px] text-gray-800 whitespace-nowrap active:text-gray-500 [-webkit-tap-highlight-color:transparent]';
   return (
-    <div className="bg-white mx-3 mb-3 rounded-2xl border border-gray-200 py-3">
-      <div className="sv-noswipe flex overflow-x-auto scrollbar-hide px-1.5" style={{scrollbarWidth:'none'}}>
-        {SERVICE_ICONS.map(svc=>(
-          <button key={svc.id} onClick={()=>onSelect(svc.tab, svc.page)}
-            className="shrink-0 w-[74px] flex flex-col items-center gap-1.5 group [-webkit-tap-highlight-color:transparent]">
-            <span className={`w-12 h-12 rounded-2xl flex items-center justify-center group-active:scale-95 transition ${svc.tone}`}>
-              <svc.Icon className="w-6 h-6" strokeWidth={1.8}/>
-            </span>
-            <span className="text-[12.5px] font-medium text-gray-700 whitespace-nowrap tracking-tight">{svc.label}</span>
+    <div className="mx-3 mb-3 bg-white rounded-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+      <div className="sv-noswipe flex items-center overflow-x-auto scrollbar-hide px-2" style={{scrollbarWidth:'none'}}>
+        {PILL_ICONS.map(p => (
+          <button key={p.tab} onClick={() => onSelect(p.tab, p.page)} className={btn}>
+            <p.Icon className={`w-[22px] h-[22px] ${p.color}`} strokeWidth={2}/>{p.label}
           </button>
+        ))}
+        <span className="shrink-0 w-px h-5 bg-gray-200 mx-1.5"/>
+        {PILL_TEXTS.map(p => (
+          <button key={p.tab} onClick={() => onSelect(p.tab, null)} className={btn}>{p.label}</button>
         ))}
       </div>
     </div>
   );
 }
+
+/* ── 날씨 · 환율 한 줄 (아침 브리핑 자료: 내 지역이 있으면 그 도시, 없으면 첫 도시) ── */
+function WeatherRateRow({region, onWeather, onRate}) {
+  const [d, setD] = useState<MorningBriefing | null>(null);
+  useEffect(() => { fetchMorningBriefing().then(setD); }, []);
+  if (!d || (!d.rate && !d.weather.length)) return null;
+  const w = d.weather.find(x => region && (region.includes(x.city) || x.city.includes(region))) || d.weather[0];
+  const diff = d.rate?.prev ? d.rate.krwPerCny - d.rate.prev : null;
+  const icon = !w ? '' : /비|소나기/.test(w.desc) ? '🌧️' : /눈/.test(w.desc) ? '🌨️' : /흐림|구름/.test(w.desc) ? '☁️' : '☀️';
+  return (
+    <div className="mx-3 mb-3 bg-white rounded-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex items-center px-2 py-1">
+      {w && (
+        <button onClick={onWeather} className="flex items-center gap-2 px-2.5 py-2.5 shrink-0 [-webkit-tap-highlight-color:transparent]">
+          <span className="text-[22px] leading-none">{icon}</span>
+          <span className="text-[16px] text-gray-900"><b className="font-semibold">{w.max}°</b> {w.city}</span>
+        </button>
+      )}
+      {w && d.rate && <span className="w-px h-5 bg-gray-200 mx-1 shrink-0"/>}
+      {d.rate && (
+        <button onClick={onRate} className="flex-1 min-w-0 flex items-center gap-1.5 px-2.5 py-2.5 truncate [-webkit-tap-highlight-color:transparent]">
+          <span className="text-[15px] text-gray-600 shrink-0">위안/원</span>
+          <b className="text-[16px] font-semibold text-gray-900">{d.rate.krwPerCny.toFixed(2)}</b>
+          {diff !== null && Math.abs(diff) >= 0.01 && (
+            <span className={`text-[14px] ${diff > 0 ? 'text-red-500' : 'text-blue-500'}`}>{diff > 0 ? '▲' : '▼'}{Math.abs(diff).toFixed(2)}</span>
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* ── 사진 카드 2칸: 중국소식(사진 있는 것)과 게시판 사진 글을 번갈아, '더 보기'로 이어서 ── */
+function PhotoFeed({region, onNews, onPost}) {
+  const { items } = useBoardItems('news', region);
+  const posts = useCommunityPosts();
+  const [n, setN] = useState(8);
+  const news = items.filter(i => i.thumb).map(i => ({ key: 'n'+i.id, img: i.thumb, title: i.title, tag: i.city || i.sub || '중국소식', open: () => onNews(i.id) }));
+  const pics = posts
+    .filter(p => p.badgeType !== 'notice' && (p.story?.[0]?.img || p.images?.[0]))
+    .map(p => ({ key: 'p'+p.id, img: p.story?.[0]?.img || p.images[0], title: p.title, tag: p.category || '게시판', open: () => onPost(p.id) }));
+  const all = [];
+  for (let i = 0; i < Math.max(news.length, pics.length); i++) { if (news[i]) all.push(news[i]); if (pics[i]) all.push(pics[i]); }
+  if (!all.length) return null;
+  return (
+    <div className="mx-3 mb-3">
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-4">
+        {all.slice(0, n).map(c => (
+          <button key={c.key} onClick={c.open} className="self-start flex flex-col text-left active:opacity-80 [-webkit-tap-highlight-color:transparent]">
+            <span className="relative block aspect-square overflow-hidden rounded-[18px] bg-gray-200">
+              <img src={c.img} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>
+              <span className="absolute left-2 bottom-2 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white">{c.tag}</span>
+            </span>
+            <span className="mt-2 px-0.5 text-[15px] leading-snug text-gray-900 line-clamp-2 break-keep">{c.title}</span>
+          </button>
+        ))}
+      </div>
+      {all.length > n && (
+        <button onClick={() => setN(v => v + 8)} className="mt-4 w-full rounded-full bg-white py-3 text-[14.5px] font-medium text-gray-700 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">더 보기</button>
+      )}
+    </div>
+  );
+}
+
 
 function ServiceIconGrid({onSelect}) {
   return (

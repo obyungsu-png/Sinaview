@@ -37,7 +37,7 @@ export const STUDY_ADS: StudyAd[] = [
     badge: 'HSK',
     title: 'HSK 급수별 모의고사로 실력 확인',
     description: '중국어 능력 시험 준비 · 모의고사 · 학습 자료',
-    image: IMG('photo-1517309230475-6736d926b979'),
+    image: IMG('photo-1795012388248-932491650d6b'), // 밝은 원고지 위 만년필·한자
   },
   {
     page: 'schools',
@@ -120,31 +120,23 @@ export function MobileStudyAd({ onNavigate }: { onNavigate?: (page: string) => v
   }, [i]);
   const ad = STUDY_ADS[i];
   return (
-    <div className="px-3 mb-3">
-      <div className="relative overflow-hidden pl-2 pt-2 pb-2">
-        <div className="pointer-events-none absolute -top-5 -right-5 w-[100px] h-[100px] rounded-full bg-[#03c75a]/[0.08]" />
-        <button onClick={() => onNavigate?.(ad.page)} className="relative z-10 w-full flex items-center gap-3 text-left active:scale-[0.98] transition">
-          <span className="relative shrink-0">
-            <img src={SQUARE(ad.image)} alt="" className="w-16 h-16 rounded-[20px] object-cover block" />
-            <span className="absolute -top-1.5 -left-1.5 rounded-full bg-[#03c75a] px-1.5 py-[2px] text-[9px] font-extrabold text-white shadow-[0_2px_8px_rgba(3,199,90,0.4)]">{ad.badge}</span>
+    <div className="px-4 mb-3">
+      <button onClick={() => onNavigate?.(ad.page)} className="w-full flex items-center gap-4 text-left active:opacity-80 transition [-webkit-tap-highlight-color:transparent]">
+        <span className="relative shrink-0">
+          <img src={SQUARE(ad.image)} alt="" className="w-[84px] h-[84px] rounded-[18px] object-cover block bg-gray-200" />
+          <span className="absolute left-1.5 top-1.5 rounded-md bg-black/45 px-1.5 py-[1px] text-[9.5px] font-bold text-white">{ad.badge}</span>
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="text-[16.5px] font-bold text-gray-900 leading-snug line-clamp-1">{ad.title}</span>
+          <span className="mt-1 text-[13.5px] text-gray-600 leading-snug line-clamp-1">{ad.description}</span>
+          <span className="mt-2 flex gap-1">
+            {STUDY_ADS.map((x, n) => <span key={x.page} className={`h-1 rounded-full transition-all duration-300 ${n === i ? 'w-3.5 bg-gray-500' : 'w-1 bg-gray-300'}`} />)}
           </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-[10px] text-[#aaa] mb-[3px]">sinaview 학습센터</span>
-            <span className="text-[14px] font-extrabold text-[#1a1a1a] leading-[1.3] mb-1 line-clamp-2 break-keep">{ad.title}</span>
-            <span className="text-[11px] text-[#888] leading-[1.4] line-clamp-1">{ad.description}</span>
-          </span>
-          <span className="shrink-0 inline-flex items-center whitespace-nowrap rounded-full bg-[#03c75a] pl-2.5 pr-1.5 py-1 text-[11.5px] font-bold text-white">
-            바로가기 <ChevronRight className="w-3.5 h-3.5" />
-          </span>
-        </button>
-        <div className="relative z-10 mt-2 flex items-center justify-center">
-          {STUDY_ADS.map((a, n) => (
-            <button key={a.page} aria-label={`${a.badge} 광고 보기`} onClick={() => setI(n)} className="px-0.5 py-1.5">
-              <span className={`block h-1 rounded-full transition-all duration-300 ${n === i ? 'w-4 bg-[#03c75a]' : 'w-1 bg-[#e0e0e0]'}`} />
-            </button>
-          ))}
-        </div>
-      </div>
+        </span>
+        <span className="shrink-0 w-7 h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center">
+          <ChevronRight className="w-4 h-4 text-gray-500" />
+        </span>
+      </button>
     </div>
   );
 }

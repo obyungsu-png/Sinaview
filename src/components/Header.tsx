@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, Menu, User, Keyboard, TrendingUp, Clock, MapPin, ExternalLink, Zap, MessageCircle } from 'lucide-react@0.487.0';
+import { Search, Menu, User, Keyboard, TrendingUp, Clock, MapPin, ExternalLink, Zap, MessageCircle, Sparkles } from 'lucide-react@0.487.0';
+import { askAi, openAi } from '../utils/aiAssistant';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { UserProfileDropdown } from './UserProfileDropdown';
@@ -26,6 +27,16 @@ interface HeaderProps {
   currentUser?: { id: string; name: string; username?: string; region?: string } | null;
   onMobileTabSelect?: (tabId: string) => void;
   onOpenBoard?: (board: 'visa' | 'education' | 'auto' | 'news', id?: string, sub?: string) => void; // 게시판 분류로 바로
+}
+
+/** 휴대폰 머리 줄 가운데 인사 (날짜에 따라 바뀜, 해당 없으면 빈칸) */
+function seasonGreeting(d = new Date()) {
+  const m = d.getMonth() + 1, day = d.getDate(), y = d.getFullYear();
+  if (m === 1 && day <= 15) return `🎍 ${y}년 새해 복 많이 받으세요`;
+  if (m === 12 && day >= 20) return '🎄 따뜻한 연말 보내세요';
+  if (y === 2027 && m === 2 && day >= 3 && day <= 10) return '🧧 즐거운 설 보내세요';
+  if (m === 9 && day >= 10 && day <= 20) return '🌕 풍성한 추석 보내세요';
+  return '';
 }
 
 export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, currentPage = 'main', onNStudyHubToggle, isNStudyHubOpen = false, userRegion, onLoginClick, currentUser, onMobileTabSelect, onOpenBoard }: HeaderProps) {
@@ -180,11 +191,11 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
   const navHighlight = 'max-sm:hidden '+'whitespace-nowrap flex items-center justify-center gap-0.5 sm:gap-1 px-2 sm:px-3 py-1.5 rounded-lg sm:bg-gradient-to-r sm:from-purple-50 sm:to-pink-50 sm:border sm:border-purple-200 sm:text-purple-600 sm:font-semibold sm:hover:shadow-md max-sm:px-1 max-sm:text-gray-900 max-sm:font-bold max-sm:active:bg-gray-100 max-sm:outline-none max-sm:focus:outline-none [-webkit-tap-highlight-color:transparent] transition-all';
 
   return (
-    <header className="bg-white border-b border-gray-200">
+    <header className="bg-white border-b border-gray-200 max-sm:border-0 max-sm:bg-gradient-to-b max-sm:from-[#e9f0fa] max-sm:to-[#f3f5f8]">
 
 
       {/* Main Header */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-4 max-sm:flex max-sm:flex-col max-sm:pt-1 max-sm:pb-3">
         <div className="flex items-center gap-2 sm:gap-0 sm:justify-between">
           {/* Logo — 휴대폰에서는 숨기고 그 자리를 검색창이 씀 (네이버 모바일처럼) */}
           <div className="flex items-center flex-shrink-0 max-sm:hidden">
@@ -202,7 +213,9 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
           {/* Search Bar */}
           <div className="flex-1 min-w-0 max-w-2xl mx-0 sm:mx-8" ref={searchRef}>
             <div className="relative">
-              <div className="relative flex items-center bg-white rounded-full shadow-sm sm:shadow-lg border border-gray-200 max-sm:border-2 max-sm:border-[#03c75a] max-sm:shadow-none hover:shadow-md sm:hover:shadow-xl transition-shadow duration-200">
+              <div className="relative flex items-center bg-white rounded-full shadow-sm sm:shadow-lg border border-gray-200 max-sm:border-[1.5px] max-sm:border-[#bcd3ef] max-sm:shadow-[0_3px_12px_rgba(70,120,200,0.10)] hover:shadow-md sm:hover:shadow-xl transition-shadow duration-200">
+                {/* 휴대폰: 검색창 왼쪽 sinaview 표시 */}
+                <Zap className="sm:hidden ml-4 w-5 h-5 text-purple-600 shrink-0" fill="currentColor" />
                 {/* Search Input */}
                 <input
                   ref={inputRef}
@@ -217,7 +230,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   onKeyDown={handleKeyDown}
                   placeholder="검색어를 입력하세요"
                   aria-label="검색"
-                  className="flex-1 py-2 sm:py-4 px-3 sm:px-5 bg-transparent border-none outline-none text-sm sm:text-base min-w-0 max-sm:placeholder:text-gray-400"
+                  className="flex-1 py-2 sm:py-4 px-3 sm:px-5 bg-transparent border-none outline-none text-sm sm:text-base min-w-0 max-sm:py-3.5 max-sm:px-2.5 max-sm:text-[16px] max-sm:placeholder:text-gray-400"
                   autoComplete="off"
                 />
                 
@@ -228,11 +241,18 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
                   </button>
                   <button 
                     onClick={handleSearch}
-                    className="p-1.5 sm:p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                    className="max-sm:hidden p-1.5 sm:p-2 hover:bg-gray-100 rounded-lg transition-colors"
                   >
                     <Search className="w-4 h-4 sm:w-6 sm:h-6 text-gray-600" />
                   </button>
-                  {/* 휴대폰 로그인은 아래 바의 「로그인」에서 (검색창 안에는 버튼 없음) */}
+                  {/* 휴대폰: AI 버튼 (검색어가 있으면 그대로 AI 에게 물어봄, 없으면 AI 창만 엶) */}
+                  <button
+                    onClick={() => { const q = searchValue.trim(); if (q) askAi({ label: q, prompt: q }); else openAi(); }}
+                    className="sm:hidden h-10 pl-2.5 pr-3.5 rounded-full bg-[#eef3fa] active:bg-[#e2eaf6] flex items-center gap-1.5 text-[15px] font-bold text-gray-800 [-webkit-tap-highlight-color:transparent]"
+                  >
+                    <Sparkles className="w-[18px] h-[18px] text-[#4f7cf0]" />
+                    AI
+                  </button>
                 </div>
               </div>
 
@@ -344,7 +364,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
           </div>
 
           {/* Mobile Menu */}
-          <div className="md:hidden flex items-center space-x-2">
+          <div className="max-sm:hidden md:hidden flex items-center space-x-2">
             <button
               onClick={onNStudyHubToggle}
               className={`text-xs bg-gradient-to-r from-blue-500 to-purple-500 bg-clip-text font-medium cursor-pointer ${
@@ -358,8 +378,24 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
         </div>
 
         {/* Service Navigation - 모바일: 5칸 2줄(위아래 칸 맞춤, 흰 바탕) / 데스크탑: 한 줄 */}
-        <nav className="mt-1.5 sm:mt-4">
-          <div className="sv-nav sv-keep max-sm:!flex max-sm:justify-end grid grid-cols-[1.05fr_0.75fr_1.4fr_1.05fr_1.1fr] items-center gap-y-0.5 pb-1 text-[13px] max-[359px]:text-[11.5px] sm:flex sm:justify-start sm:gap-y-0 sm:space-x-8 sm:p-0 sm:pb-1.5 sm:text-base sm:overflow-x-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+        <nav className="mt-1.5 sm:mt-4 max-sm:order-first max-sm:mt-0 max-sm:mb-2.5">
+          <div className="sv-nav sv-keep max-sm:!flex max-sm:items-center max-sm:gap-1.5 grid grid-cols-[1.05fr_0.75fr_1.4fr_1.05fr_1.1fr] items-center gap-y-0.5 pb-1 text-[13px] max-[359px]:text-[11.5px] sm:flex sm:justify-start sm:gap-y-0 sm:space-x-8 sm:p-0 sm:pb-1.5 sm:text-base sm:overflow-x-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+            {/* 휴대폰 머리 줄: ☰ 전체 메뉴 */}
+            <button onClick={() => onMobileTabSelect?.('service')} aria-label="전체 메뉴" className="sm:hidden order-1 -ml-1 p-1.5 rounded-full active:bg-black/5 [-webkit-tap-highlight-color:transparent]">
+              <Menu className="w-6 h-6 text-gray-800" strokeWidth={1.8} />
+            </button>
+            {/* 휴대폰 머리 줄: 가운데 인사 · 오른쪽 지역 · 로그인(로그인 후엔 내정보) */}
+            <span className="sm:hidden order-3 flex-1 min-w-0 truncate text-center text-[12.5px] font-semibold text-[#3d5a8a]">{seasonGreeting()}</span>
+            <span className="sm:hidden order-4 flex items-center gap-1.5">
+              {currentUser?.region && <RegionPicker region={currentUser.region} small />}
+              {currentUser ? (
+                <button onClick={() => onMobileTabSelect?.('my')} aria-label="내정보" className="w-9 h-9 rounded-full bg-white/80 border border-gray-200 flex items-center justify-center [-webkit-tap-highlight-color:transparent]">
+                  <User className="w-[18px] h-[18px] text-gray-700" />
+                </button>
+              ) : (
+                <button onClick={onLoginClick} className="h-8 px-3 rounded-full bg-white/80 border border-gray-200 text-[13px] font-semibold text-gray-800 [-webkit-tap-highlight-color:transparent]">로그인</button>
+              )}
+            </span>
             <button 
               onClick={() => navTab('visa', 'visa-documents', 'visa-documents-mobile')}
               className={navItem}
@@ -425,7 +461,7 @@ export function Header({ onCategorySelect, onYellowPagesSelect, onNavigate, curr
             {/* 학습 센터 드롭다운 */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className={`${navItem.replace('max-sm:hidden ', '')} flex items-center justify-center gap-0.5 sm:gap-1 max-sm:!px-3 max-sm:!py-1 max-sm:rounded-full max-sm:bg-gradient-to-r max-sm:from-violet-50 max-sm:to-sky-50 max-sm:!text-violet-700 max-sm:!font-semibold max-sm:text-[12.5px]`}>
+                <button className={`${navItem.replace('max-sm:hidden ', '')} max-sm:order-2 flex items-center justify-center gap-0.5 sm:gap-1 max-sm:!px-3 max-sm:!py-1 max-sm:rounded-full max-sm:bg-white/80 max-sm:border max-sm:border-violet-100 max-sm:!text-violet-700 max-sm:!font-semibold max-sm:text-[12.5px]`}>
                   <span>학습센터</span>
                   <span className="text-gray-400 text-[9px] sm:text-[10px]">▼</span>
                 </button>

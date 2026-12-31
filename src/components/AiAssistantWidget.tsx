@@ -4,7 +4,7 @@ import { X, Sparkles, Send, Bot, User } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { serverUrl } from '../utils/supabase/client';
-import { getAiContext, getAiTopic, onAiAsk, onAiContextChange, onAiTopicChange, type AiContext, type AiTopic } from '../utils/aiAssistant';
+import { getAiContext, getAiTopic, onAiAsk, onAiOpen, onAiContextChange, onAiTopicChange, type AiContext, type AiTopic } from '../utils/aiAssistant';
 import AiTutorRobot, { useDraggableFab } from './AiTutorRobot.single';
 
 interface ChatMessage {
@@ -222,6 +222,7 @@ export function AiAssistantWidget({ hideFab = false, page = 'main' }: { hideFab?
 
   // 지금 보고 있는 화면(예: 운전면허 문제)을 알고 있으면 바로 물어볼 수 있게
   useEffect(() => onAiContextChange(() => setContext(getAiContext())), []);
+  useEffect(() => onAiOpen(() => setIsOpen(true)), []);
   useEffect(
     () =>
       onAiAsk(({ label, prompt, fresh }) => {

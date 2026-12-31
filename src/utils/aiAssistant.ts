@@ -64,3 +64,13 @@ export function onAiTopicChange(listener: () => void) {
   window.addEventListener(TOPIC_EVENT, listener);
   return () => window.removeEventListener(TOPIC_EVENT, listener);
 }
+
+// AI 창만 열기 (휴대폰 검색창의 AI 버튼)
+const OPEN_EVENT = 'ai-assistant:open';
+export function openAi() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+export function onAiOpen(listener: () => void) {
+  window.addEventListener(OPEN_EVENT, listener);
+  return () => window.removeEventListener(OPEN_EVENT, listener);
+}

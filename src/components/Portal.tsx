@@ -428,7 +428,7 @@ export function Portal() {
 
   return (
     <CommunityNavContext.Provider value={communityNav}>
-    <div className="sv-read min-h-screen bg-gray-50">
+    <div className="sv-read min-h-screen bg-gray-50 max-sm:bg-[#f3f5f8]">
       <Header 
         key={currentUser?.region || 'no-user'}
         onCategorySelect={setActiveNewsCategory} 
@@ -449,7 +449,7 @@ export function Portal() {
       </div>
       
       {/* 휴대폰: 양옆 여백은 카드(mx-3)만 — 화면을 넓게 씀 */}
-      <main className="max-w-7xl mx-auto px-0.5 py-3 lg:px-4 lg:py-6">
+      <main className="max-w-7xl mx-auto px-0.5 py-3 max-sm:pt-0 lg:px-4 lg:py-6">
         {/* Desktop Layout */}
         <div className="hidden lg:block space-y-6">
           <div className="grid grid-cols-10 gap-6">
@@ -628,6 +628,8 @@ export function Portal() {
       </main>
 
       {authModals}
+      {/* 홈: 로봇 버튼은 안 보이고, 휴대폰 검색창의 AI 버튼으로 AI 창을 엶 */}
+      <AiAssistantWidget hideFab page="main" />
 
       <footer className="bg-white border-t border-gray-200 mt-6 lg:mt-12">
         <div className="max-w-7xl mx-auto px-4 py-8">

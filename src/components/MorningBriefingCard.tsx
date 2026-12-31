@@ -6,7 +6,7 @@ import { fetchMorningBriefing, MorningBriefing } from '../utils/aiContent';
  * 아침 브리핑 - 매일 오전 8시(중국 시간) AI 자동 작성: 환율 + 도시별 날씨 + 오늘의 소식
  * 평소에는 한 줄로 접어 두고, 누르면 전체가 펼쳐진다.
  */
-export function MorningBriefingCard() {
+export function MorningBriefingCard({ compact = false }: { compact?: boolean }) {
   const [data, setData] = useState<MorningBriefing | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => { fetchMorningBriefing().then(setData); }, []);
@@ -16,6 +16,34 @@ export function MorningBriefingCard() {
   const showDiff = diff !== null && Math.abs(diff) >= 0.01;
   const [, month, day] = data.date.split('.');
   const firstWeather = data.weather[0];
+
+  if (compact) return (
+    <div className="bg-white rounded-[20px] shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full flex items-center gap-2 px-4 py-3.5 text-left [-webkit-tap-highlight-color:transparent]">
+        <Sun className="w-5 h-5 text-orange-400 shrink-0" />
+        <span className="text-[15px] font-bold text-gray-900 shrink-0">아침 브리핑</span>
+        <span className="flex-1 min-w-0 truncate text-[14px] text-gray-600">{open ? `${Number(month)}월 ${Number(day)}일` : data.lines[0] || `${Number(month)}월 ${Number(day)}일`}</span>
+        <ChevronDown className={`w-5 h-5 text-gray-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 -mt-1">
+          {data.lines.length > 0 && (
+            <ul className="space-y-1.5">
+              {data.lines.map((line, i) => (
+                <li key={i} className="text-[15px] text-gray-800 leading-relaxed flex gap-1.5"><span className="text-orange-400">•</span>{line}</li>
+              ))}
+            </ul>
+          )}
+          {data.weather.length > 1 && (
+            <div className="flex flex-wrap gap-1.5 mt-3">
+              {data.weather.map(w => <span key={w.city} className="text-[13px] bg-gray-50 rounded-full px-2.5 py-1 text-gray-600">{w.city} {w.desc} {w.min}~{w.max}°</span>)}
+            </div>
+          )}
+          <p className="text-[12px] text-gray-400 mt-2.5">매일 오전 8시(중국 시간) AI가 자동 작성합니다.</p>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="bg-white rounded-2xl lg:rounded-xl border border-gray-200">

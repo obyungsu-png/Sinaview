@@ -18,7 +18,11 @@ export interface MorningBriefing {
   createdAt: string;
 }
 
-export async function fetchMorningBriefing(): Promise<MorningBriefing | null> {
+let morningP: Promise<MorningBriefing | null> | null = null;
+export function fetchMorningBriefing(): Promise<MorningBriefing | null> {
+  return (morningP ??= loadMorningBriefing().then((r) => { if (!r) morningP = null; return r; })); // 실패하면 다음에 다시
+}
+async function loadMorningBriefing(): Promise<MorningBriefing | null> {
   try {
     const res = await serverFetch('/daily/morning');
     return res.success && res.briefing ? res.briefing : null;
