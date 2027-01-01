@@ -1471,12 +1471,25 @@ async function fetchMofaBoards(boards: MofaBoard[], counts: Record<string, numbe
 }
 const fetchEmbassyNotices = (counts?: Record<string, number>) => fetchMofaBoards(EMBASSY_BOARDS, counts);
 
-async function embassyArticleBody(url: string) {
+async function embassyArticleBody(url: string, errs?: string[]) {
   try {
     const res = await mofaOpen(new URL(url).pathname + new URL(url).search);
-    return embassyBodyText(await res.text());
-  } catch {
+    const html = await res.text();
+    const text = embassyBodyText(html);
+    if (!text) errs?.push(`본문 칸 없음 (${html.length}자)`);
+    return text;
+  } catch (e) {
+    errs?.push(String(e?.message || e).slice(0, 80));
     return "";
+  }
+}
+
+// 공관 글 본문은 한 건씩 차례로 (한꺼번에 여러 건 열면 사이트가 막는 듯함), 정해진 시간 안에서만
+async function embassyBodies(list: any[], errs: string[], budgetMs = 40000) {
+  const started = Date.now();
+  for (const r of list) {
+    if (Date.now() - started > budgetMs) break;
+    r.body = await embassyArticleBody(r.url, errs);
   }
 }
 
@@ -1584,11 +1597,13 @@ async function runChinaNews() {
     .map((r) => ({ ...r, _topic: koreanTopic(r.city) }));
   // 대사관·총영사관 공지는 가장 중요해서 맨 앞 (새 글만, 대사관·칭다오·선양 돌아가며 한 번에 최대 3건, 본문은 쿠키 붙여 따로 읽음)
   const embassy = pickByCity(embassyRaws.filter((r) => !known.has(r.url)), EMBASSY_PER_RUN);
-  await Promise.all(embassy.map(async (r) => { r.body = await embassyArticleBody(r.url); r._topic = mofaTopic(r.source); }));
+  const mofaErrs: string[] = [];
+  await embassyBodies(embassy, mofaErrs);
+  for (const r of embassy) r._topic = mofaTopic(r.source);
   const embassyOk = embassy.filter((r) => r.body);
   await kv.set("automation:last:china-news-sources", {
     at: new Date().toISOString(),
-    공관게시판: mofaCounts, 공관새글: embassyOk.length, 한인사회후보: koreanRaws.length, KOTRA후보: kotraRaws.length, 도시언론후보: cityRaws.length, 전국후보: raws.length,
+    공관게시판: mofaCounts, 공관새글: embassy.length, 공관본문읽음: embassyOk.length, 공관본문오류: mofaErrs.slice(0, 3), 한인사회후보: koreanRaws.length, KOTRA후보: kotraRaws.length, 도시언론후보: cityRaws.length, 전국후보: raws.length,
   }).catch(() => {});
   // KOTRA 중국 무역관 글 (새 글만 한 번에 1건)
   const kotra = kotraRaws.filter((r) => !known.has(r.url)).slice(0, KOTRA_PER_RUN);
@@ -1741,8 +1756,14 @@ async function runVisaNotices() {
   const cached = await kv.get(VISA_NOTICES_KEY).catch(() => null);
   const known = new Set([...(cached?.items || []).map((i: any) => i.url), ...(cached?.skippedUrls || [])]);
   const fresh = raws.filter((r) => !known.has(r.url));
-  await Promise.all(fresh.map(async (r) => { r.body = r._mofa ? await embassyArticleBody(r.url) : await fetchPageText(r.url).catch(() => ""); }));
-  await kv.set("automation:last:visa-sources", { at: new Date().toISOString(), 공관게시판: visaCounts, 후보: raws.length, 새글: fresh.length }).catch(() => {});
+  const visaErrs: string[] = [];
+  const freshMofa = fresh.filter((r) => r._mofa).slice(0, 4); // 한 번에 4건까지 (다음 실행에 나머지)
+  await embassyBodies(freshMofa, visaErrs);
+  await Promise.all(fresh.filter((r) => !r._mofa).map(async (r) => { r.body = await fetchPageText(r.url).catch(() => ""); }));
+  await kv.set("automation:last:visa-sources", {
+    at: new Date().toISOString(), 공관게시판: visaCounts, 후보: raws.length, 새글: fresh.length,
+    공관본문읽음: freshMofa.filter((r) => r.body).length, 공관본문오류: visaErrs.slice(0, 3),
+  }).catch(() => {});
   return writeAndStoreArticles(VISA_NOTICES_KEY, fresh.filter((r) => r.body), VISA_TOPIC, 2, AI_ARTICLES_MAX_STORED);
 }
 
