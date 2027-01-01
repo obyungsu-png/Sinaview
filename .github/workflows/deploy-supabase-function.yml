@@ -1,6 +1,6 @@
 # 서버 코드(src/supabase/functions/server)가 main 에 올라오면 Supabase Edge Function 에 자동 배포
 # 준비: GitHub 저장소 Settings → Secrets and variables → Actions → New repository secret
-#       이름 SUPABASE_ACCESS_TOKEN, 값은 Supabase → Account → Access Tokens 에서 만든 토큰
+#       이름 OBS1234 (또는 SUPABASE_ACCESS_TOKEN), 값은 Supabase → Account → Access Tokens 에서 만든 토큰
 name: Deploy Supabase function
 
 on:
@@ -18,7 +18,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      # 새 토큰은 OBS1234 이름으로 저장됨 (없으면 예전 SUPABASE_ACCESS_TOKEN)
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.OBS1234 || secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: rpxmiyieukfuyhldqdto
       FUNCTION_NAME: make-server-c6687586
     steps:
