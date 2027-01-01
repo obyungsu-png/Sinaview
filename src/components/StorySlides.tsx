@@ -19,6 +19,20 @@ const ARROW =
 /** 배경 음악: 글마다 고를 수 있음 (기본 「风过中韩街」 public/audio/story-bgm.mp3), 글을 열면 바로 켜짐 · 버튼으로 끔 · 반복 재생 · 부드럽게 커지고 작아짐
  *  auto=true 면 화면이 열리자마자 재생 (브라우저가 막으면 꺼진 상태로 두고 버튼으로 켬) */
 export const BGM = '/audio/story-bgm.mp3'; // 글에 음악을 따로 안 정하면 이 음악
+// 사이트 전체에서 음악은 한 곡만: 새 곡이 켜지면 다른 곡은 멈추고, 다른 페이지로 넘어가면 이전 페이지 곡은 멈춤
+type BgmPlayer = { halt: () => void; mountedAt: number };
+const players = new Set<BgmPlayer>();
+const haltOthers = (me: BgmPlayer) => players.forEach((p) => p !== me && p.halt());
+if (typeof window !== 'undefined') {
+  // 주소(#/...)가 바뀌면 = 다른 페이지: 방금(1.5초 안) 열린 새 페이지의 음악만 남기고 멈춤
+  const onPageChange = () => {
+    const now = Date.now();
+    players.forEach((p) => now - p.mountedAt > 1500 && p.halt());
+  };
+  window.addEventListener('hashchange', onPageChange);
+  window.addEventListener('popstate', onPageChange);
+}
+
 export function useBgm(src: string, auto = false) {
   const [on, setOn] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -37,8 +51,22 @@ export function useBgm(src: string, auto = false) {
     }, 60);
   };
   const disarm = useRef(() => {}); // 브라우저가 막았을 때 '첫 클릭에 켜기' 대기를 푸는 함수
+  // 다른 곡이 켜지거나 페이지가 바뀌면 바로 멈춤 (첫 클릭 대기도 풀어서 나중에 갑자기 켜지지 않게)
+  const me = useRef<BgmPlayer>({ halt: () => {}, mountedAt: Date.now() });
+  me.current.halt = () => {
+    disarm.current();
+    window.clearInterval(fade.current);
+    audio.current?.pause();
+    setOn(false);
+  };
+  useEffect(() => {
+    const player = me.current;
+    players.add(player);
+    return () => { players.delete(player); };
+  }, []);
   const start = () => {
     disarm.current();
+    haltOthers(me.current);
     if (!audio.current) {
       audio.current = new Audio(src);
       audio.current.loop = true;
@@ -83,6 +111,7 @@ export function useBgm(src: string, auto = false) {
     const a = audio.current;
     a.volume = 0;
     setOn(true);
+    haltOthers(me.current);
     a.play().then(() => ramp(0.6)).catch(() => arm()); // 막혀도 켜진 상태로 두고 첫 클릭·터치 때 소리
     return () => {
       off();

@@ -1,5 +1,5 @@
 // 다른 사이트(학교 자료·HSK 등)를 sinaview 안에서 화면 전체로 그대로 보여 줌 (복사가 아니라 창으로 연결: 내용은 그 사이트 서버에서 옴).
-// 주소창에는 sinaview 주소만 보이고, 위의 'sinaview' 버튼으로 메인 화면으로 돌아감.
+// 주소창에는 sinaview 주소만 보이고, 맨 위 얇은 줄의 'sinaview' 버튼으로 메인 화면으로 돌아감 (사이트 화면과 겹치지 않음).
 import { useEffect, useState } from 'react';
 import { Home } from 'lucide-react';
 
@@ -31,28 +31,32 @@ export function EmbedSitePage({ url, fallback, title, onBack }: { url: string; f
     return () => { live = false; };
   }, [url, fallback]);
   return (
-    <div className="fixed inset-0 z-30 bg-white">
-      {!loaded && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white">
-          <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[#37a7f0]" />
-        </div>
-      )}
-      {src && <iframe
-        src={src}
-        title={title}
-        onLoad={() => setLoaded(true)}
-        className="absolute inset-0 h-full w-full border-0"
-        allow="clipboard-write; fullscreen"
-      />}
-      {/* 임베드 사이트 화면 위에 떠 있는 sinaview 홈 버튼 — 위쪽 띠를 없애 사이트가 화면 전체를 씀 */}
-      <button
-        onClick={onBack}
-        className="fixed left-3 top-3 z-40 inline-flex items-center gap-1.5 rounded-full border-2 border-[#37a7f0] bg-white/95 px-3.5 py-1.5 text-[13px] sm:text-sm font-medium text-[#2a8bc9] shadow-[0_2px_8px_rgba(15,23,42,0.2)] backdrop-blur hover:bg-white transition"
-        aria-label="sinaview 메인으로 가기"
-      >
-        <Home className="h-3.5 w-3.5" />
-        sinaview
-      </button>
+    <div className="fixed inset-0 z-30 flex flex-col bg-white">
+      {/* 얇은 sinaview 줄 — 다른 사이트 화면과 겹치지 않게 사이트는 이 줄 아래에 보여 줌 */}
+      <div className="h-9 shrink-0 flex items-center px-2 border-b border-gray-100 bg-white">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-[#2a8bc9] hover:bg-sky-50 transition"
+          aria-label="sinaview 메인으로 가기"
+        >
+          <Home className="h-3.5 w-3.5" />
+          sinaview
+        </button>
+      </div>
+      <div className="relative flex-1 min-h-0">
+        {!loaded && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white">
+            <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[#37a7f0]" />
+          </div>
+        )}
+        {src && <iframe
+          src={src}
+          title={title}
+          onLoad={() => setLoaded(true)}
+          className="absolute inset-0 h-full w-full border-0"
+          allow="clipboard-write; fullscreen"
+        />}
+      </div>
     </div>
   );
 }
