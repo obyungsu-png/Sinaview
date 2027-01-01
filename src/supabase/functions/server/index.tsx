@@ -3,7 +3,7 @@ import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
 import * as kv from "./kv_store.tsx";
 import { mergeRecords, sanitizeRecords } from "./driver_license_records.ts";
-import { KOREAN_CITY_SOURCES, parseKoreanList, koreanArticleText, mergeKoreanLists } from "./korean_city_news.ts";
+import { KOREAN_CITY_SOURCES, CITY_NAMES, parseKoreanList, koreanArticleText, mergeKoreanLists } from "./korean_city_news.ts";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3@3";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3";
 import OpenAI from "npm:openai";
@@ -1343,27 +1343,46 @@ async function fetchKoreanCityNews() {
   return mergeKoreanLists(lists);
 }
 
-// --- 주중국 대한민국 대사관 영사부 (cn.mofa.go.kr): 영사소식 · 공지사항 → 중국소식 맨 앞
-// 이 사이트는 처음 들어오면 쿠키를 주고 같은 주소로 다시 보냄(307) → 쿠키를 붙여 다시 요청
+// --- 주중국 대한민국 대사관 · 총영사관 (외교부 공관 사이트) → 중국소식 맨 앞 (총영사관 글은 그 도시 지역 소식)
+// 같은 사이트가 주소 세 개로 열림: 서버에서 열리는 것부터 차례로 시도하고, 기사 주소는 늘 첫 주소로 적어 같은 글이 두 번 안 올라가게 함
+// 처음 들어오면 쿠키를 주고 같은 주소로 다시 보냄(307) → 쿠키를 붙여 다시 요청
 // 목록의 글은 링크가 아니라 f_view('글번호') 버튼이라 글번호·제목·날짜를 표에서 직접 읽는다
-const EMBASSY_BASE = "https://cn.mofa.go.kr/cn-ko/brd";
-const EMBASSY_BOARDS = [
-  { id: "m_1237", name: "영사소식" },
-  { id: "m_23095", name: "공지사항" },
+const MOFA_HOSTS = ["https://cn.mofa.go.kr", "https://www.mofa.go.kr", "https://overseas.mofa.go.kr"];
+const EMBASSY = "주중국 대한민국 대사관";
+interface MofaBoard {
+  mission: string;   // 공관 주소 칸 (cn-ko = 대사관, cn-qingdao-ko = 칭다오 총영사관 …)
+  id: string;        // 게시판 번호
+  name: string;      // 게시판 이름
+  source: string;    // 기사에 적는 출처
+  city?: string;     // 총영사관 글: 이 도시 지역 소식 (제목에 관할 다른 도시가 나오면 그 도시)
+  cities?: string[];
+}
+const QINGDAO = { mission: "cn-qingdao-ko", source: "주칭다오 대한민국 총영사관", city: "칭다오", cities: ["옌타이", "웨이하이", "칭다오"] };
+const SHENYANG = { mission: "cn-shenyang-ko", source: "주선양 대한민국 총영사관", city: "선양", cities: ["대련", "선양"] };
+const EMBASSY_BOARDS: MofaBoard[] = [
+  { mission: "cn-ko", id: "m_1237", name: "영사소식", source: EMBASSY },
+  { mission: "cn-ko", id: "m_23095", name: "공지사항", source: EMBASSY },
+  { mission: "cn-ko", id: "m_26911", name: "해외여행안전정보", source: EMBASSY },
+  { ...QINGDAO, id: "m_24477", name: "일반 공지" },
+  { ...QINGDAO, id: "m_26553", name: "안전 공지" },
+  { ...SHENYANG, id: "m_638", name: "공지사항" },
 ];
-const EMBASSY_MAX_AGE_MS = 30 * 24 * 3600 * 1000; // 대사관 글은 드물어서 30일까지
-const EMBASSY_PER_RUN = 2;
-const EMBASSY_TOPIC: ArticleTopic = {
+const EMBASSY_VISA_BOARD: MofaBoard = { mission: "cn-ko", id: "m_1248", name: "사증 관련 공지사항", source: EMBASSY }; // → 비자/서류
+const EMBASSY_MAX_AGE_MS = 30 * 24 * 3600 * 1000; // 공관 글은 드물어서 30일까지
+const EMBASSY_PER_RUN = 3; // 대사관·총영사관 돌아가며
+const mofaTopic = (source: string): ArticleTopic => ({
   writer: "한국어 영사·안전 안내 담당자",
-  relevance: "재중 한국인에게 필요한 영사 안내, 비자·출입국·여권, 안전 공지, 법·제도 변화, 사기·해킹 주의 안내이면 true, 대사·공관 행사나 인사 소식이면 false",
-  categories: ["영사 공지", "안전", "출입국", "생활"],
-  extraRule: "주중국 대한민국 대사관(영사부) 공지입니다. 날짜·대상·해야 할 일·연락처·사이트 주소가 있으면 빠짐없이 그대로 쓰고, 공지에 없는 내용은 덧붙이지 마세요. 제목 앞에 [대사관]을 붙이세요.",
-};
+  relevance: "재중 한국인에게 필요한 영사 안내, 비자·출입국·여권, 안전 공지, 법·제도 변화, 사기·해킹 주의, 항공편·순회영사 안내, " +
+    "또는 공관이 한인회·교민·유학생·한국 기업과 함께한 행사·교류 소식이면 true, 채용·입찰·공사 공고나 외교 의전·인사 소식이면 false",
+  categories: ["영사 공지", "안전", "출입국", "한인사회", "생활"],
+  extraRule: `${source} 공지입니다. 날짜·대상·해야 할 일·연락처·사이트 주소가 있으면 빠짐없이 그대로 쓰고, 공지에 없는 내용은 덧붙이지 마세요. ` +
+    `제목 앞에 ${source === EMBASSY ? "[대사관]" : "[총영사관]"}을 붙이세요.`,
+});
 
-async function mofaFetch(url: string) {
+async function mofaFetch(url: string, timeout = 10000) {
   const headers: Record<string, string> = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36" };
   for (let i = 0; i < 4; i++) {
-    const res = await fetchWithTimeout(url, { headers, redirect: "manual" }, 10000);
+    const res = await fetchWithTimeout(url, { headers, redirect: "manual" }, timeout);
     if (res.status < 300 || res.status >= 400) return res;
     const cookie = res.headers.get("set-cookie");
     if (cookie) headers["Cookie"] = cookie.split(/,(?=\s*\w+=)/).map((c) => c.split(";")[0].trim()).join("; ");
@@ -1372,18 +1391,44 @@ async function mofaFetch(url: string) {
   throw new Error("대사관 사이트 이동이 너무 많음");
 }
 
-export function parseEmbassyList(html: string, board: { id: string; name: string }) {
+// 공관 사이트의 한 화면(/cn-ko/brd/… 꼴의 경로)을 열리는 주소로 — 한 번 열린 주소는 공관마다 기억
+const mofaHostFor: Record<string, string> = {};
+async function mofaOpen(path: string) {
+  const mission = path.split("/")[1];
+  const hosts = [...new Set([mofaHostFor[mission], ...MOFA_HOSTS].filter(Boolean))] as string[];
+  let last: any = null;
+  for (const host of hosts) {
+    try {
+      const res = await mofaFetch(host + path, 8000);
+      if (res.ok) { mofaHostFor[mission] = host; return res; }
+      last = new Error(`HTTP ${res.status}`);
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last || new Error("공관 사이트를 열지 못함");
+}
+
+const boardPath = (b: MofaBoard) => `/${b.mission}/brd/${b.id}`;
+function mofaCity(b: MofaBoard, title: string) {
+  if (!b.city) return undefined;
+  return (b.cities || []).find((c) => (CITY_NAMES[c] || [c]).some((n) => title.includes(n))) || b.city;
+}
+
+export function parseEmbassyList(html: string, board: MofaBoard) {
   const out: any[] = [];
   for (const m of html.matchAll(/f_view\('(\d+)'\)[^"]*"[^>]*>([\s\S]*?)<\/a>([\s\S]{0,1500}?)<\/tr>/g)) {
     const date = m[3].match(/(20\d\d)-(\d\d)-(\d\d)/);
     const title = m[2].replace(/<span[^>]*>\s*NEW\s*<\/span>/gi, "").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").replace(/^NEW\s*/, "").trim();
     if (!date || title.length < 4) continue;
+    const city = mofaCity(board, title);
     out.push({
       title, intro: "", lang: "ko",
-      url: `${EMBASSY_BASE}/${board.id}/view.do?seq=${m[1]}`,
-      source: "주중국 대한민국 대사관",
+      url: `${MOFA_HOSTS[0]}${boardPath(board)}/view.do?seq=${m[1]}`,
+      source: board.source,
       board: board.name,
       publishedAt: new Date(`${date[1]}-${date[2]}-${date[3]}T10:00:00+08:00`).toISOString(),
+      ...(city ? { city } : {}),
     });
   }
   return out;
@@ -1393,7 +1438,8 @@ export function embassyBodyText(html: string) {
   const k = html.indexOf('class="bo_con"');
   if (k < 0) return "";
   const i = html.indexOf(">", k) + 1;
-  const end = html.indexOf('class="bo_util"', i);
+  const util = html.indexOf('class="bo_util"', i);
+  const end = util > i ? html.lastIndexOf("<", util) : -1; // 다음 칸의 여는 태그 앞에서 끊음
   return html.slice(i, end > i ? end : i + 60000)
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, "")
     .replace(/<(br|\/p|\/div|\/tr|\/li)[^>]*>/gi, "\n")
@@ -1402,13 +1448,18 @@ export function embassyBodyText(html: string) {
     .join("\n").slice(0, 5000);
 }
 
-async function fetchEmbassyNotices() {
-  const lists = await Promise.all(EMBASSY_BOARDS.map(async (b) => {
+// 게시판마다 읽은 글 수 (자동화 상태에 남겨 어느 게시판이 안 읽히는지 볼 수 있게)
+async function fetchMofaBoards(boards: MofaBoard[], counts: Record<string, number> = {}) {
+  const lists = await Promise.all(boards.map(async (b) => {
+    const label = `${b.source.replace(/^주| 대한민국/g, "")} ${b.name}`;
     try {
-      const res = await mofaFetch(`${EMBASSY_BASE}/${b.id}/list.do`);
-      return res.ok ? parseEmbassyList(await res.text(), b) : [];
+      const res = await mofaOpen(`${boardPath(b)}/list.do`);
+      const list = parseEmbassyList(await res.text(), b);
+      counts[label] = list.length;
+      return list;
     } catch (e) {
-      console.error(`Embassy board failed (${b.name}): ${e.message}`);
+      console.error(`Embassy board failed (${label}): ${e.message}`);
+      counts[label] = -1;
       return [];
     }
   }));
@@ -1418,11 +1469,12 @@ async function fetchEmbassyNotices() {
     .filter((r) => !seen.has(r.title) && !seen.has(r.url) && seen.add(r.title) && seen.add(r.url)) // 맨 위 고정 글·두 게시판에 같은 글이 함께 올라옴
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
+const fetchEmbassyNotices = (counts?: Record<string, number>) => fetchMofaBoards(EMBASSY_BOARDS, counts);
 
 async function embassyArticleBody(url: string) {
   try {
-    const res = await mofaFetch(url);
-    return res.ok ? embassyBodyText(await res.text()) : "";
+    const res = await mofaOpen(new URL(url).pathname + new URL(url).search);
+    return embassyBodyText(await res.text());
   } catch {
     return "";
   }
@@ -1507,11 +1559,12 @@ function pickByCity(raws: any[], max: number) {
 }
 
 async function runChinaNews() {
+  const mofaCounts: Record<string, number> = {};
   const [raws, cityRaws, koreanRaws, embassyRaws, kotraRaws] = await Promise.all([
     fetchChineseNews(CHINA_NEWS_SOURCES),
     fetchCityNews().catch(() => []),
     fetchKoreanCityNews().catch(() => []),
-    fetchEmbassyNotices().catch(() => []),
+    fetchEmbassyNotices(mofaCounts).catch(() => []),
     fetchKotraChina().catch((e) => { console.error(`KOTRA failed: ${e.message}`); return []; }),
   ]);
   await addWeeklyIssuePool(raws).catch((e) => console.error(`주간 이슈 후보 저장 실패: ${e.message}`));
@@ -1529,10 +1582,14 @@ async function runChinaNews() {
   // 한인사회 소식(한국어 언론)은 드물어서 맨 먼저, 도시마다 돌아가며 최대 3건 — 도시 주제로 따로 판단
   const korean = pickByCity(koreanRaws.filter((r) => !known.has(r.url)), KOREAN_NEWS_PER_RUN)
     .map((r) => ({ ...r, _topic: koreanTopic(r.city) }));
-  // 대사관 영사부 공지는 가장 중요해서 맨 앞 (새 글만, 한 번에 최대 2건, 본문은 쿠키 붙여 따로 읽음)
-  const embassy = embassyRaws.filter((r) => !known.has(r.url)).slice(0, EMBASSY_PER_RUN);
-  for (const r of embassy) { r.body = await embassyArticleBody(r.url); r._topic = EMBASSY_TOPIC; }
+  // 대사관·총영사관 공지는 가장 중요해서 맨 앞 (새 글만, 대사관·칭다오·선양 돌아가며 한 번에 최대 3건, 본문은 쿠키 붙여 따로 읽음)
+  const embassy = pickByCity(embassyRaws.filter((r) => !known.has(r.url)), EMBASSY_PER_RUN);
+  await Promise.all(embassy.map(async (r) => { r.body = await embassyArticleBody(r.url); r._topic = mofaTopic(r.source); }));
   const embassyOk = embassy.filter((r) => r.body);
+  await kv.set("automation:last:china-news-sources", {
+    at: new Date().toISOString(),
+    공관게시판: mofaCounts, 공관새글: embassyOk.length, 한인사회후보: koreanRaws.length, KOTRA후보: kotraRaws.length, 도시언론후보: cityRaws.length, 전국후보: raws.length,
+  }).catch(() => {});
   // KOTRA 중국 무역관 글 (새 글만 한 번에 1건)
   const kotra = kotraRaws.filter((r) => !known.has(r.url)).slice(0, KOTRA_PER_RUN);
   for (const r of kotra) { r.body = await kotraArticleBody(r.url); r._topic = KOTRA_TOPIC; }
@@ -1623,12 +1680,8 @@ async function runWeeklyIssue({ force = false } = {}) {
 
 // --- 비자/서류 공지 (17:00): 새 공지가 있을 때만 ---
 const VISA_NOTICES_KEY = "notices:visa";
+// 대사관 '사증 관련 공지사항'은 fetchMofaBoards 로 따로 읽음 (목록이 링크가 아니라 버튼이라 아래 방식으로는 못 읽음)
 const VISA_SOURCES = [
-  {
-    name: "주중국 대한민국 대사관",
-    url: "https://overseas.mofa.go.kr/cn-ko/brd/m_1157/list.do",
-    link: /view\.do\?seq=\d+/,
-  },
   {
     name: "중국 국가이민관리국",
     url: "https://www.nia.gov.cn/n741440/n741567/index.html",
@@ -1669,6 +1722,9 @@ async function fetchPageText(url: string) {
 
 async function runVisaNotices() {
   const raws: any[] = [];
+  // 대사관 사증 공지 (새 글만, 본문은 쿠키 붙여 따로 읽음) → 맨 앞
+  const visaCounts: Record<string, number> = {};
+  for (const r of await fetchMofaBoards([EMBASSY_VISA_BOARD], visaCounts).catch(() => [])) raws.push({ ...r, _mofa: true });
   for (const src of VISA_SOURCES) {
     try {
       const res = await fetchWithTimeout(src.url, {}, 10000);
@@ -1685,7 +1741,8 @@ async function runVisaNotices() {
   const cached = await kv.get(VISA_NOTICES_KEY).catch(() => null);
   const known = new Set([...(cached?.items || []).map((i: any) => i.url), ...(cached?.skippedUrls || [])]);
   const fresh = raws.filter((r) => !known.has(r.url));
-  for (const r of fresh) r.body = await fetchPageText(r.url).catch(() => "");
+  await Promise.all(fresh.map(async (r) => { r.body = r._mofa ? await embassyArticleBody(r.url) : await fetchPageText(r.url).catch(() => ""); }));
+  await kv.set("automation:last:visa-sources", { at: new Date().toISOString(), 공관게시판: visaCounts, 후보: raws.length, 새글: fresh.length }).catch(() => {});
   return writeAndStoreArticles(VISA_NOTICES_KEY, fresh.filter((r) => r.body), VISA_TOPIC, 2, AI_ARTICLES_MAX_STORED);
 }
 
@@ -1848,7 +1905,7 @@ app.post("/make-server-c6687586/automation/run/:job", async (c) => {
 
 // 자동화 상태 확인 (마지막 실행 결과)
 app.get("/make-server-c6687586/automation/status", async (c) => {
-  const jobs = [...Object.keys(AUTOMATION_JOBS), "market-news", "claude"];
+  const jobs = [...Object.keys(AUTOMATION_JOBS), "market-news", "claude", "china-news-sources", "visa-sources"];
   const results = await Promise.all(jobs.map((j) => kv.get(`automation:last:${j}`).catch(() => null)));
   return c.json({ success: true, status: Object.fromEntries(jobs.map((j, i) => [j, results[i]])) });
 });
