@@ -33,13 +33,13 @@ export function EmbedSitePage({ url, fallback, title, onBack }: { url: string; f
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-white">
       {/* 얇은 sinaview 줄 — 다른 사이트 화면과 겹치지 않게 사이트는 이 줄 아래에 보여 줌 */}
-      <div className="h-9 shrink-0 flex items-center px-2 border-b border-gray-100 bg-white">
+      <div className="h-7 shrink-0 flex items-center px-1.5 border-b border-gray-100 bg-white">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-[#2a8bc9] hover:bg-sky-50 transition"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[12.5px] leading-none font-semibold text-[#2a8bc9] hover:bg-sky-50 transition"
           aria-label="sinaview 메인으로 가기"
         >
-          <Home className="h-3.5 w-3.5" />
+          <Home className="h-3 w-3" />
           sinaview
         </button>
       </div>
