@@ -1343,6 +1343,158 @@ async function fetchKoreanCityNews() {
   return mergeKoreanLists(lists);
 }
 
+// --- 주중국 대한민국 대사관 영사부 (cn.mofa.go.kr): 영사소식 · 공지사항 → 중국소식 맨 앞
+// 이 사이트는 처음 들어오면 쿠키를 주고 같은 주소로 다시 보냄(307) → 쿠키를 붙여 다시 요청
+// 목록의 글은 링크가 아니라 f_view('글번호') 버튼이라 글번호·제목·날짜를 표에서 직접 읽는다
+const EMBASSY_BASE = "https://cn.mofa.go.kr/cn-ko/brd";
+const EMBASSY_BOARDS = [
+  { id: "m_1237", name: "영사소식" },
+  { id: "m_23095", name: "공지사항" },
+];
+const EMBASSY_MAX_AGE_MS = 30 * 24 * 3600 * 1000; // 대사관 글은 드물어서 30일까지
+const EMBASSY_PER_RUN = 2;
+const EMBASSY_TOPIC: ArticleTopic = {
+  writer: "한국어 영사·안전 안내 담당자",
+  relevance: "재중 한국인에게 필요한 영사 안내, 비자·출입국·여권, 안전 공지, 법·제도 변화, 사기·해킹 주의 안내이면 true, 대사·공관 행사나 인사 소식이면 false",
+  categories: ["영사 공지", "안전", "출입국", "생활"],
+  extraRule: "주중국 대한민국 대사관(영사부) 공지입니다. 날짜·대상·해야 할 일·연락처·사이트 주소가 있으면 빠짐없이 그대로 쓰고, 공지에 없는 내용은 덧붙이지 마세요. 제목 앞에 [대사관]을 붙이세요.",
+};
+
+async function mofaFetch(url: string) {
+  const headers: Record<string, string> = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36" };
+  for (let i = 0; i < 4; i++) {
+    const res = await fetchWithTimeout(url, { headers, redirect: "manual" }, 10000);
+    if (res.status < 300 || res.status >= 400) return res;
+    const cookie = res.headers.get("set-cookie");
+    if (cookie) headers["Cookie"] = cookie.split(/,(?=\s*\w+=)/).map((c) => c.split(";")[0].trim()).join("; ");
+    url = new URL(res.headers.get("location") || url, url).toString();
+  }
+  throw new Error("대사관 사이트 이동이 너무 많음");
+}
+
+export function parseEmbassyList(html: string, board: { id: string; name: string }) {
+  const out: any[] = [];
+  for (const m of html.matchAll(/f_view\('(\d+)'\)[^"]*"[^>]*>([\s\S]*?)<\/a>([\s\S]{0,1500}?)<\/tr>/g)) {
+    const date = m[3].match(/(20\d\d)-(\d\d)-(\d\d)/);
+    const title = m[2].replace(/<span[^>]*>\s*NEW\s*<\/span>/gi, "").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").replace(/^NEW\s*/, "").trim();
+    if (!date || title.length < 4) continue;
+    out.push({
+      title, intro: "", lang: "ko",
+      url: `${EMBASSY_BASE}/${board.id}/view.do?seq=${m[1]}`,
+      source: "주중국 대한민국 대사관",
+      board: board.name,
+      publishedAt: new Date(`${date[1]}-${date[2]}-${date[3]}T10:00:00+08:00`).toISOString(),
+    });
+  }
+  return out;
+}
+
+export function embassyBodyText(html: string) {
+  const k = html.indexOf('class="bo_con"');
+  if (k < 0) return "";
+  const i = html.indexOf(">", k) + 1;
+  const end = html.indexOf('class="bo_util"', i);
+  return html.slice(i, end > i ? end : i + 60000)
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<(br|\/p|\/div|\/tr|\/li)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&[a-z]+;/g, "")
+    .split("\n").map((l) => l.replace(/\s+/g, " ").replace(/ ([,.)])/g, "$1").trim()).filter(Boolean)
+    .join("\n").slice(0, 5000);
+}
+
+async function fetchEmbassyNotices() {
+  const lists = await Promise.all(EMBASSY_BOARDS.map(async (b) => {
+    try {
+      const res = await mofaFetch(`${EMBASSY_BASE}/${b.id}/list.do`);
+      return res.ok ? parseEmbassyList(await res.text(), b) : [];
+    } catch (e) {
+      console.error(`Embassy board failed (${b.name}): ${e.message}`);
+      return [];
+    }
+  }));
+  const seen = new Set<string>();
+  return lists.flat()
+    .filter((r) => Date.now() - new Date(r.publishedAt).getTime() <= EMBASSY_MAX_AGE_MS)
+    .filter((r) => !seen.has(r.title) && !seen.has(r.url) && seen.add(r.title) && seen.add(r.url)) // 맨 위 고정 글·두 게시판에 같은 글이 함께 올라옴
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+}
+
+async function embassyArticleBody(url: string) {
+  try {
+    const res = await mofaFetch(url);
+    return res.ok ? embassyBodyText(await res.text()) : "";
+  } catch {
+    return "";
+  }
+}
+
+// --- KOTRA 해외시장뉴스 (dream.kotra.or.kr) 중국 무역관 글만 → 중국소식
+// 목록은 페이지가 부르는 JSON 주소를 그대로 씀 (나라 코드 156 = 중국). 칭다오·다롄 무역관 글은 그 도시 '지역 소식'으로
+const KOTRA_BASE = "https://dream.kotra.or.kr";
+const KOTRA_BBS = "242,244,322,245,246,444,464,518,505,484,519"; // 해외시장뉴스 전체 분류
+const KOTRA_MAX_AGE_MS = 7 * 24 * 3600 * 1000; // 7일 안의 새 글만, 없으면 그날은 건너뜀
+const KOTRA_PER_RUN = 1; // 한 번 실행 시간(150초) 안에 끝나게
+const KOTRA_CITY: Record<string, string> = { 칭다오무역관: "칭다오", 다롄무역관: "대련" };
+const KOTRA_TOPIC: ArticleTopic = {
+  writer: "재중 한인을 위한 한국어 경제·생활 기자",
+  relevance: "중국에 사는 한국인·한국 기업에 도움이 되는 중국 경제정책, 세금·규제, 투자 환경, 지역 경제, 소비·산업 동향이면 true, " +
+    "중국과 관계가 적거나 특정 원자재 시세만 다루는 글이면 false",
+  categories: ["경제", "규제·세금", "투자", "산업", "생활"],
+  extraRule: "원문은 KOTRA 중국 무역관 보고서입니다. 문장을 그대로 베끼지 말고 핵심 사실과 숫자만 새로 정리하고, 마지막 문단에 재중 한국인·한국 기업에 어떤 의미인지 쓰세요. 투자 권유는 하지 마세요.",
+};
+
+const decodeEntities = (s: string) => s
+  .replace(/&middot;/g, "·").replace(/&hellip;/g, "…").replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+
+async function fetchKotraChina() {
+  const form = new URLSearchParams({
+    SITE_NO: "3", MENU_ID: "70", CONTENTS_NO: "1", bbsGbn: "00", bbsSn: KOTRA_BBS, pNewsGbn: KOTRA_BBS,
+    pageNo: "1", pagePerCnt: "10", pRegnCd: "01", pNatCd: "156",
+  });
+  const res = await fetchWithTimeout(`${KOTRA_BASE}/ajaxf/frNews/getKotraBoardList.do`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest", "User-Agent": "Mozilla/5.0" },
+    body: form.toString(),
+  }, 10000);
+  if (!res.ok) throw new Error(`KOTRA HTTP ${res.status}`);
+  const list: any[] = (await res.json())?.data?.list || [];
+  return list
+    .filter((x) => x.NAT === "중국" && x.NTT_SN && x.NTT_SJ)
+    .map((x) => ({
+      title: decodeEntities(String(x.NTT_SJ)).trim(),
+      intro: decodeEntities(String(x.SMMAR_CN || "")).replace(/\s+/g, " ").trim(),
+      url: `${KOTRA_BASE}/kotranews/cms/news/actionKotraBoardDetail.do?SITE_NO=3&MENU_ID=70&CONTENTS_NO=1&bbsGbn=${x.BBS_SN}&bbsSn=${x.BBS_SN}&pNttSn=${x.NTT_SN}`,
+      source: `KOTRA ${x.KBC || "중국"}`,
+      lang: "ko",
+      city: KOTRA_CITY[x.KBC] || undefined,
+      publishedAt: new Date(`${String(x.OTHBC_DT || x.REG_DT).slice(0, 10)}T10:00:00+08:00`).toISOString(),
+    }))
+    .filter((r) => Date.now() - new Date(r.publishedAt).getTime() <= KOTRA_MAX_AGE_MS);
+}
+
+export function kotraBodyText(html: string) {
+  const k = html.indexOf('class="view_txt"');
+  if (k < 0) return "";
+  const i = html.indexOf(">", k) + 1;
+  const end = html.indexOf("txt_copyRightHolder", i);
+  return decodeEntities(html.slice(i, end > i ? end : i + 60000)
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, ""))
+    .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean)
+    .join("\n").slice(0, 6000);
+}
+
+async function kotraArticleBody(url: string) {
+  try {
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0" } }, 10000);
+    return res.ok ? kotraBodyText(await res.text()) : "";
+  } catch {
+    return "";
+  }
+}
+
 // 도시마다 하나씩 돌아가며 고름 (한 도시 소식만 몰리지 않게)
 function pickByCity(raws: any[], max: number) {
   const byCity = new Map<string, any[]>();
@@ -1355,10 +1507,12 @@ function pickByCity(raws: any[], max: number) {
 }
 
 async function runChinaNews() {
-  const [raws, cityRaws, koreanRaws] = await Promise.all([
+  const [raws, cityRaws, koreanRaws, embassyRaws, kotraRaws] = await Promise.all([
     fetchChineseNews(CHINA_NEWS_SOURCES),
     fetchCityNews().catch(() => []),
     fetchKoreanCityNews().catch(() => []),
+    fetchEmbassyNotices().catch(() => []),
+    fetchKotraChina().catch((e) => { console.error(`KOTRA failed: ${e.message}`); return []; }),
   ]);
   await addWeeklyIssuePool(raws).catch((e) => console.error(`주간 이슈 후보 저장 실패: ${e.message}`));
   const cached = (await kv.get(CHINA_NEWS_KEY).catch(() => null)) || {};
@@ -1375,8 +1529,16 @@ async function runChinaNews() {
   // 한인사회 소식(한국어 언론)은 드물어서 맨 먼저, 도시마다 돌아가며 최대 3건 — 도시 주제로 따로 판단
   const korean = pickByCity(koreanRaws.filter((r) => !known.has(r.url)), KOREAN_NEWS_PER_RUN)
     .map((r) => ({ ...r, _topic: koreanTopic(r.city) }));
+  // 대사관 영사부 공지는 가장 중요해서 맨 앞 (새 글만, 한 번에 최대 2건, 본문은 쿠키 붙여 따로 읽음)
+  const embassy = embassyRaws.filter((r) => !known.has(r.url)).slice(0, EMBASSY_PER_RUN);
+  for (const r of embassy) { r.body = await embassyArticleBody(r.url); r._topic = EMBASSY_TOPIC; }
+  const embassyOk = embassy.filter((r) => r.body);
+  // KOTRA 중국 무역관 글 (새 글만 한 번에 1건)
+  const kotra = kotraRaws.filter((r) => !known.has(r.url)).slice(0, KOTRA_PER_RUN);
+  for (const r of kotra) { r.body = await kotraArticleBody(r.url); r._topic = KOTRA_TOPIC; }
+  const kotraOk = kotra.filter((r) => r.body);
   // 그다음 도시 소식(도시마다 최대 2건), 전국 생활·정책 소식은 매번 2건을 유지한다
-  return writeAndStoreArticles(CHINA_NEWS_KEY, [...korean, ...local, ...general], CHINA_TOPIC, korean.length + 2 + cityCount * CITY_NEWS_PER_RUN, AI_ARTICLES_MAX_STORED);
+  return writeAndStoreArticles(CHINA_NEWS_KEY, [...embassyOk, ...kotraOk, ...korean, ...local, ...general], CHINA_TOPIC, embassyOk.length + kotraOk.length + korean.length + 2 + cityCount * CITY_NEWS_PER_RUN, AI_ARTICLES_MAX_STORED);
 }
 
 // --- 주간 이슈 (일요일 20:00, 주간 인기글 다음): Claude 가 지난 일주일 소식 중 재중 한국인·외국인의 눈길을 끌 것만 골라 씀
