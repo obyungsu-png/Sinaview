@@ -1471,15 +1471,36 @@ async function fetchMofaBoards(boards: MofaBoard[], counts: Record<string, numbe
 }
 const fetchEmbassyNotices = (counts?: Record<string, number>) => fetchMofaBoards(EMBASSY_BOARDS, counts);
 
-async function embassyArticleBody(url: string, errs?: string[]) {
+// 화면 모양을 몰라도: 본문 안에서 글 제목을 찾아 그 아래 글자를 '이전글·다음글·목록' 전까지 읽음
+export function textAfterTitle(html: string, title: string) {
+  const clean = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<head[\s\S]*?<\/head>/gi, "");
+  const key = title.replace(/\s+/g, " ").trim().slice(0, 12);
+  if (key.length < 4) return "";
+  const lines = clean
+    .replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d|\/dd|\/dt)[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&[a-z]+;/g, "")
+    .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const at = lines.findIndex((l) => l.includes(key));
+  if (at < 0) return "";
+  const out: string[] = [];
+  for (const l of lines.slice(at + 1)) {
+    if (/^(이전글|다음글|이전 글|다음 글|목록|첨부파일 ?없음|공공누리|이 페이지에서 제공하는 정보에 만족|담당부서)/.test(l)) break;
+    out.push(l);
+    if (out.join("\n").length > 5000) break;
+  }
+  return out.join("\n").slice(0, 5000);
+}
+
+async function embassyArticleBody(url: string, errs?: string[], title = "") {
   try {
     const res = await mofaOpen(new URL(url).pathname + new URL(url).search);
     const html = await res.text();
-    const text = embassyBodyText(html);
-    if (text) return text;
+    const text = embassyBodyText(html) || (title ? textAfterTitle(html, title) : "");
+    if (text.length >= 40) return text;
     // 공관마다 글 화면 모양이 조금 달라 본문 칸(bo_con)이 없으면: 한글 문단(<p>)만 모아 씀 + 다음에 고칠 수 있게 칸 이름을 남김
-    const classes = [...new Set([...html.matchAll(/class="([^"]*(?:con|view|txt|cont)[^"]*)"/gi)].map((m) => m[1]))].slice(0, 8).join(",");
-    errs?.push(`${new URL(url).pathname.split("/")[1]} 본문 칸 없음 (${html.length}자; ${classes})`.slice(0, 200));
+    const pageTitle = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/\s+/g, " ").trim().slice(0, 50);
+    const hasTitle = title ? html.includes(title.slice(0, 12)) : false;
+    errs?.push(`${new URL(url).pathname.split("/")[1]} 본문 못 읽음 (${html.length}자, 화면 제목 '${pageTitle}', 글 제목 ${hasTitle ? "있음" : "없음"})`.slice(0, 200));
     const rest = koreanArticleText(html).split("\n")
       .filter((l) => !/주소|전화|팩스|우편번호|copyright|개인정보|저작권|대표번호|이메일|근무시간|바로가기/i.test(l)).join("\n");
     return rest.length >= 120 ? rest : ""; // 사이트 아래쪽 안내 글만 남으면 버림
@@ -1494,7 +1515,7 @@ async function embassyBodies(list: any[], errs: string[], budgetMs = 40000) {
   const started = Date.now();
   for (const r of list) {
     if (Date.now() - started > budgetMs) break;
-    r.body = await embassyArticleBody(r.url, errs);
+    r.body = await embassyArticleBody(r.url, errs, r.title);
   }
 }
 
@@ -1611,7 +1632,7 @@ async function runChinaNews() {
   const mofaStarted = Date.now();
   for (const r of embassy) {
     if (embassyOk.length >= EMBASSY_PER_RUN || Date.now() - mofaStarted > 40000) break;
-    r.body = await embassyArticleBody(r.url, mofaErrs);
+    r.body = await embassyArticleBody(r.url, mofaErrs, r.title);
     r._topic = mofaTopic(r.source);
     if (r.body) embassyOk.push(r);
   }
