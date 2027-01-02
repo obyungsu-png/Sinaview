@@ -1312,7 +1312,7 @@ async function fetchCityNews() {
 }
 
 // --- 재중 한인사회 소식 (한국어 언론: 아주경제 [중국 옌타이를 알다] 연재, 재외동포신문 도시 검색) → 그 도시 '지역 소식'
-const KOREAN_NEWS_PER_RUN = 3; // 한 번 실행에 새로 쓰는 한인사회 기사 수 (드물게 올라와서 적게)
+const KOREAN_NEWS_PER_RUN = 4; // 한 번 실행에 새로 쓰는 한인사회 기사 수 (드물게 올라와서 적게)
 const koreanTopic = (city: string): ArticleTopic => ({
   writer: "재중 한인사회 소식 기자",
   relevance: `기사가 중국 ${city}(그 도시의 한인회·한인상공회·한국학교·한국 기업·한중 교류·한국 관광객·항공편·생활 정보 포함)에 관한 내용이면 true, ` +
@@ -1597,8 +1597,11 @@ async function runChinaNews() {
   const localUrls = new Set(local.map((raw) => raw.url));
   const general = raws.filter((raw) => !localUrls.has(raw.url));
   const cityCount = new Set(local.map((raw) => raw.city)).size;
-  // 한인사회 소식(한국어 언론)은 드물어서 맨 먼저, 도시마다 돌아가며 최대 3건 — 도시 주제로 따로 판단
-  const korean = pickByCity(koreanRaws.filter((r) => !known.has(r.url)), KOREAN_NEWS_PER_RUN)
+  // 한인사회 소식(한국어 언론)은 드물어서 맨 먼저, 도시마다 돌아가며 최대 4건 (옌타이 먼저) — 도시 주제로 따로 판단
+  // 옌타이(sinaview 기본 지역, 아주경제 연재)가 먼저 차례를 받게 — 나머지 도시는 최신순으로 돌아가며
+  const koreanFresh = koreanRaws.filter((r) => !known.has(r.url))
+    .sort((a, b) => Number(b.city === "옌타이") - Number(a.city === "옌타이") || Number(b.source === "아주경제") - Number(a.source === "아주경제"));
+  const korean = pickByCity(koreanFresh, KOREAN_NEWS_PER_RUN)
     .map((r) => ({ ...r, _topic: koreanTopic(r.city) }));
   // 대사관·총영사관 공지는 가장 중요해서 맨 앞 (새 글만, 대사관·칭다오·선양 돌아가며 한 번에 최대 3건, 본문은 쿠키 붙여 따로 읽음)
   // 본문을 못 읽은 글이 있으면 다음 후보로 (같은 글에 막혀 그 공관 글이 계속 밀리지 않게)
