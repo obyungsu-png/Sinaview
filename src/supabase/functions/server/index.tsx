@@ -1476,8 +1476,13 @@ async function embassyArticleBody(url: string, errs?: string[]) {
     const res = await mofaOpen(new URL(url).pathname + new URL(url).search);
     const html = await res.text();
     const text = embassyBodyText(html);
-    if (!text) errs?.push(`본문 칸 없음 (${html.length}자)`);
-    return text;
+    if (text) return text;
+    // 공관마다 글 화면 모양이 조금 달라 본문 칸(bo_con)이 없으면: 한글 문단(<p>)만 모아 씀 + 다음에 고칠 수 있게 칸 이름을 남김
+    const classes = [...new Set([...html.matchAll(/class="([^"]*(?:con|view|txt|cont)[^"]*)"/gi)].map((m) => m[1]))].slice(0, 8).join(",");
+    errs?.push(`${new URL(url).pathname.split("/")[1]} 본문 칸 없음 (${html.length}자; ${classes})`.slice(0, 200));
+    const rest = koreanArticleText(html).split("\n")
+      .filter((l) => !/주소|전화|팩스|우편번호|copyright|개인정보|저작권|대표번호|이메일|근무시간|바로가기/i.test(l)).join("\n");
+    return rest.length >= 120 ? rest : ""; // 사이트 아래쪽 안내 글만 남으면 버림
   } catch (e) {
     errs?.push(String(e?.message || e).slice(0, 80));
     return "";
@@ -1596,11 +1601,17 @@ async function runChinaNews() {
   const korean = pickByCity(koreanRaws.filter((r) => !known.has(r.url)), KOREAN_NEWS_PER_RUN)
     .map((r) => ({ ...r, _topic: koreanTopic(r.city) }));
   // 대사관·총영사관 공지는 가장 중요해서 맨 앞 (새 글만, 대사관·칭다오·선양 돌아가며 한 번에 최대 3건, 본문은 쿠키 붙여 따로 읽음)
-  const embassy = pickByCity(embassyRaws.filter((r) => !known.has(r.url)), EMBASSY_PER_RUN);
+  // 본문을 못 읽은 글이 있으면 다음 후보로 (같은 글에 막혀 그 공관 글이 계속 밀리지 않게)
+  const embassy = pickByCity(embassyRaws.filter((r) => !known.has(r.url)), EMBASSY_PER_RUN * 2);
   const mofaErrs: string[] = [];
-  await embassyBodies(embassy, mofaErrs);
-  for (const r of embassy) r._topic = mofaTopic(r.source);
-  const embassyOk = embassy.filter((r) => r.body);
+  const embassyOk: any[] = [];
+  const mofaStarted = Date.now();
+  for (const r of embassy) {
+    if (embassyOk.length >= EMBASSY_PER_RUN || Date.now() - mofaStarted > 40000) break;
+    r.body = await embassyArticleBody(r.url, mofaErrs);
+    r._topic = mofaTopic(r.source);
+    if (r.body) embassyOk.push(r);
+  }
   await kv.set("automation:last:china-news-sources", {
     at: new Date().toISOString(),
     공관게시판: mofaCounts, 공관새글: embassy.length, 공관본문읽음: embassyOk.length, 공관본문오류: mofaErrs.slice(0, 3), 한인사회후보: koreanRaws.length, KOTRA후보: kotraRaws.length, 도시언론후보: cityRaws.length, 전국후보: raws.length,
